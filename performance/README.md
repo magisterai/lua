@@ -1,8 +1,16 @@
 # Performance
 
 Measurements cover the supported source workloads and matching hand-authored kernels, not a complete Lua
-implementation. The refreshed three-engine comparison compiles identical source in every engine. Historical
+implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
+
+## Shopify go-lua comparison
+
+The [four-engine comparison](shopify-comparison.md) adds the pinned Shopify Lua 5.2 implementation alongside
+native C Lua, our current implementation, and the original MagisterAI Go fork. All four are measured together
+with identical source and checked results. Shopify's numeric-error behavior prevents a valid ProtectedFailure
+measurement; that cell is explicitly not comparable. The harness records its exclusion and keeps upstream source
+unchanged. The linked report contains the complete table, allocation measurements, and repeat-run evidence.
 
 ## Interpreter loop
 
