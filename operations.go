@@ -62,5 +62,8 @@ func (state *State) concatenate(left, right Value) (Value, error) {
 	if err != nil {
 		return Nil(), err
 	}
+	if err := state.reserve(len(first) + len(second)); err != nil {
+		return Nil(), err
+	}
 	return state.intern(first + second), nil
 }

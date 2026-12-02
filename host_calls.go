@@ -86,7 +86,7 @@ func (thread *executionThread) invokeHost(position int) (int, error) {
 // Like one instruction, each step consumes one unit of the instruction budget.
 func (thread *executionThread) advanceHost(boundary int) (done bool, start, count int, err error) {
 	if thread.remaining == 0 {
-		return false, 0, 0, ErrInstructionLimit
+		return false, 0, 0, thread.exhaustion()
 	}
 	thread.remaining--
 	position := len(thread.frames) - 1

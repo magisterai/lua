@@ -79,8 +79,7 @@ type functionObject struct {
 func (state *State) plainFunction(code *loadedCode, index int) Value {
 	value := code.functions[index]
 	if value.Kind() != FunctionKind || state.functions.find(value) == nil {
-		value = state.functions.allocate(
-			functionObject{code: code, routine: &code.routines[index]}, FunctionKind, state.owner)
+		value = state.newFunction(functionObject{code: code, routine: &code.routines[index]})
 		code.functions[index] = value
 	}
 	return value
@@ -97,9 +96,9 @@ func (thread *executionThread) closure(parent Value, index, base int) Value {
 			captures[position] = function.upvalues[specification.Index]
 		}
 	}
-	return thread.functions.allocate(functionObject{
+	return thread.newFunction(functionObject{
 		code: function.code, routine: &function.code.routines[index], upvalues: captures,
-	}, FunctionKind, thread.owner)
+	})
 }
 
 type LoadedProgram struct {
@@ -164,9 +163,9 @@ func (state *State) LoadWithEnvironment(program *Program, environment Value) (*L
 					return nil, err
 				}
 			}
-			function = state.functions.allocate(functionObject{
+			function = state.newFunction(functionObject{
 				code: code, routine: &code.routines[index], upvalues: []*upvalue{{value: environment}},
-			}, FunctionKind, state.owner)
+			})
 		} else {
 			continue
 		}
@@ -180,6 +179,10 @@ func (state *State) LoadWithEnvironment(program *Program, environment Value) (*L
 		if index == 0 {
 			loaded.root = root
 		}
+	}
+	if err := state.memoryError(); err != nil {
+		loaded.Close()
+		return nil, err
 	}
 	return loaded, nil
 }

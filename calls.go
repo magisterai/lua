@@ -81,7 +81,10 @@ func (state *State) NewHostFunction(function HostFunction) (Value, error) {
 	if function == nil {
 		return Nil(), fmt.Errorf("host function is nil")
 	}
-	return state.functions.allocate(functionObject{host: function}, FunctionKind, state.owner), nil
+	if err := state.reserve(functionBytes); err != nil {
+		return Nil(), err
+	}
+	return state.newFunction(functionObject{host: function}), nil
 }
 
 // SetLimits configures positive per-call instruction and frame limits.
@@ -175,6 +178,19 @@ func (thread *executionThread) resizeStack(size int) {
 	thread.stackTop = size
 }
 
+// growFrames keeps frame storage inside the memory limit. like growStack, it reports a
+// refusal by spending the instruction budget.
+//
+//go:noinline
+func (thread *executionThread) growFrames() {
+	before := cap(thread.frames)
+	thread.frames = slices.Grow(thread.frames, 1)
+	thread.charge((cap(thread.frames) - before) * frameBytes)
+	if thread.memoryError() != nil {
+		thread.remaining = 0
+	}
+}
+
 // stackHeadroom is the spare capacity, in values, reserved whenever the stack allocates.
 const stackHeadroom = 64
 
@@ -182,12 +198,17 @@ const stackHeadroom = 64
 //
 //go:noinline
 func (thread *executionThread) growStack(required int) {
-	if required > cap(thread.stack) {
-		// A new thread's first call asks twice, for its arguments and then its registers.
-		// Without headroom the second request would reallocate the first allocation.
+	before := cap(thread.stack)
+	if required > before {
+		// a new thread's first call asks twice, for its arguments and then its registers.
+		// without headroom the second request would reallocate the first allocation.
 		thread.stack = slices.Grow(thread.stack, required-len(thread.stack)+stackHeadroom)
 	}
 	thread.stack = append(thread.stack, make([]Value, required-len(thread.stack))...)
+	thread.charge((cap(thread.stack) - before) * valueBytes)
+	if thread.memoryError() != nil {
+		thread.remaining = 0
+	}
 }
 
 // Call may supply its already checked object; bytecode calls pass nil for resolution here.
@@ -262,6 +283,9 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 	if reuse && len(thread.frames) != 0 {
 		thread.frames[len(thread.frames)-1] = frame
 	} else {
+		if len(thread.frames) == cap(thread.frames) {
+			thread.growFrames()
+		}
 		thread.frames = append(thread.frames, frame)
 	}
 	return nil

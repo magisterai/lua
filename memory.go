@@ -1,0 +1,92 @@
+package lua
+
+import (
+	"errors"
+	"fmt"
+)
+
+var ErrMemoryLimit = errors.New("memory limit exceeded")
+
+// accounting sizes are fixed estimates, not measurements of the go heap. each is at least
+// the size of the storage it stands for, so the limit errs toward refusing.
+const (
+	valueBytes          = 16
+	tableEntryBytes     = 2 * valueBytes
+	stringOverheadBytes = 64
+	tableOverheadBytes  = 128
+	functionBytes       = 64
+	frameBytes          = 64
+	captureBytes        = 32
+)
+
+// SetMemoryLimit bounds the bytes charged to this state's strings, tables, functions, and value
+// stack. zero removes the limit. garbage stays charged until Collect releases it.
+func (state *State) SetMemoryLimit(bytes uint64) error {
+	if state.closed {
+		return ErrClosedState
+	}
+	if state.thread.executing {
+		return fmt.Errorf("limits must be changed outside execution")
+	}
+	state.memoryLimit = bytes
+	return nil
+}
+
+func (state *State) MemoryUsage() (used, limit uint64) { return state.memoryUsed, state.memoryLimit }
+
+func (state *State) charge(bytes int) { state.memoryUsed += uint64(bytes) }
+
+func (state *State) release(bytes int) { state.memoryUsed -= uint64(bytes) }
+
+func (state *State) memoryError() error {
+	if state.memoryLimit != 0 && state.memoryUsed > state.memoryLimit {
+		return ErrMemoryLimit
+	}
+	return nil
+}
+
+// reserve refuses an allocation whose size is known before it is made.
+func (state *State) reserve(bytes int) error {
+	if state.memoryLimit != 0 && state.memoryUsed+uint64(bytes) > state.memoryLimit {
+		return ErrMemoryLimit
+	}
+	return nil
+}
+
+func (table *tableObject) footprint() int {
+	return cap(table.array)*valueBytes + len(table.entries.slots)*tableEntryBytes
+}
+
+func (function *functionObject) footprint() int {
+	return functionBytes + len(function.upvalues)*captureBytes
+}
+
+func (state *State) newFunction(function functionObject) Value {
+	state.charge(function.footprint())
+	return state.functions.allocate(function, FunctionKind, state.owner)
+}
+
+// exhaustion names the limit behind a spent budget. stack growth cannot return an error
+// through its inlined caller, so growStack spends the budget instead and execution stops here.
+func (thread *executionThread) exhaustion() error {
+	if err := thread.memoryError(); err != nil {
+		return err
+	}
+	return ErrInstructionLimit
+}
+
+// store is the accounted table write. growth is charged after it happens, so one write can
+// exceed the limit by the storage that write allocated.
+func (state *State) store(table *tableObject, key, value Value) error {
+	if slot := table.arraySlot(key); slot != nil {
+		*slot = value
+		return nil
+	}
+	before := table.footprint()
+	table.set(key, value)
+	if after := table.footprint(); after != before {
+		state.memoryUsed += uint64(after - before)
+		return state.memoryError()
+	}
+	return nil
+}

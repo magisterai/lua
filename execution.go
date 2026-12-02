@@ -39,7 +39,7 @@ activation:
 		for {
 			if remaining == 0 {
 				thread.remaining, frame.instruction = 0, position
-				return 0, 0, ErrInstructionLimit
+				return 0, 0, thread.exhaustion()
 			}
 			remaining--
 			instruction := code[position]
@@ -56,9 +56,9 @@ activation:
 				continue
 			case bytecode.LoadFunction:
 				function := &thread.functions.at(frame.function.index()).value
-				result = thread.plainFunction(function.code, instruction.Index())
+				result, err = thread.plainFunction(function.code, instruction.Index()), thread.memoryError()
 			case bytecode.LoadClosure:
-				result = thread.closure(frame.function, instruction.Index(), base)
+				result, err = thread.closure(frame.function, instruction.Index(), base), thread.memoryError()
 			case bytecode.GetUpvalue:
 				function := &thread.functions.at(frame.function.index()).value
 				result = capturedValue(function.upvalues[instruction.Left()])
@@ -74,7 +74,7 @@ activation:
 				thread.closeUpvalues(base + destination)
 				continue
 			case bytecode.CreateTable:
-				result = thread.newTable(0)
+				result, err = thread.newTable(0), thread.memoryError()
 			case bytecode.Add:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				var decided bool

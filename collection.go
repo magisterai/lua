@@ -78,9 +78,14 @@ func (state *State) Collect() (CollectionStats, error) {
 	tracer.clearWeakValues()
 	tracer.clearWeakKeys()
 	stats := CollectionStats{}
-	stats.Released += state.strings.sweep(func(object stringObject) { delete(state.interned, object.text) })
-	stats.Released += state.tables.sweep(nil)
-	stats.Released += state.functions.sweep(nil)
+	stats.Released += state.strings.sweep(func(object *stringObject) {
+		delete(state.interned, object.text)
+		state.release(stringOverheadBytes + len(object.text))
+	})
+	stats.Released += state.tables.sweep(func(object *tableObject) {
+		state.release(tableOverheadBytes + object.footprint())
+	})
+	stats.Released += state.functions.sweep(func(object *functionObject) { state.release(object.footprint()) })
 	state.runFinalizers(pending, &stats)
 	return stats, nil
 }
@@ -132,6 +137,7 @@ func (state *State) Close() (CollectionStats, error) {
 	state.thread.openUpvalues, state.thread.argumentScratch = nil, nil
 	state.weakTables, state.finalizerTables = nil, nil
 	state.thread.hostRoots, state.thread.pendingFailure = nil, nil
+	state.memoryUsed = 0
 	return stats, nil
 }
 

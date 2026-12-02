@@ -29,6 +29,9 @@ func (state *State) NewTable(arrayCapacity int) (Value, error) {
 	if arrayCapacity < 0 || arrayCapacity > maximumArraySlots {
 		return Nil(), errors.New("array capacity outside experimental limit")
 	}
+	if err := state.reserve(tableOverheadBytes + arrayCapacity*valueBytes); err != nil {
+		return Nil(), err
+	}
 	return state.newTable(arrayCapacity), nil
 }
 
@@ -37,6 +40,7 @@ func (state *State) newTable(arrayCapacity int) Value {
 	if arrayCapacity != 0 {
 		table.array = make([]Value, arrayCapacity)
 	}
+	state.charge(tableOverheadBytes + table.footprint())
 	return state.tables.allocate(table, TableKind, state.owner)
 }
 
@@ -118,8 +122,7 @@ func (state *State) Set(tableValue, key, value Value) error {
 	if err != nil {
 		return err
 	}
-	table.set(key, value)
-	return nil
+	return state.store(table, key, value)
 }
 
 func (table *tableObject) set(key, value Value) {

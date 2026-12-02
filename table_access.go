@@ -25,8 +25,7 @@ func (state *State) rawSet(tableValue, key, value Value) error {
 			return err
 		}
 	}
-	state.tables.at(tableValue.index()).value.set(key, value)
-	return nil
+	return state.store(&state.tables.at(tableValue.index()).value, key, value)
 }
 
 // setList stores an open result list starting at stack index first into consecutive array keys.

@@ -64,7 +64,7 @@ func (storage *arena[Object]) clearMarks() {
 	}
 }
 
-func (storage *arena[Object]) sweep(beforeRelease func(Object)) int {
+func (storage *arena[Object]) sweep(beforeRelease func(*Object)) int {
 	released := 0
 	for index := uint32(0); index < storage.count; index++ {
 		slot := storage.at(index)
@@ -72,7 +72,7 @@ func (storage *arena[Object]) sweep(beforeRelease func(Object)) int {
 			continue
 		}
 		if beforeRelease != nil {
-			beforeRelease(slot.value)
+			beforeRelease(&slot.value)
 		}
 		var zero Object
 		slot.value, slot.occupied = zero, false

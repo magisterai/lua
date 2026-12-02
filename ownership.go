@@ -28,6 +28,8 @@ type State struct {
 	weakTables      []Value
 	finalizerTables []Value
 	collecting      bool
+	memoryUsed      uint64
+	memoryLimit     uint64
 	thread          executionThread
 }
 
@@ -72,6 +74,9 @@ func (state *State) String(text string) (Value, error) {
 	if state.closed {
 		return Nil(), ErrClosedState
 	}
+	if err := state.reserve(len(text)); err != nil {
+		return Nil(), err
+	}
 	return state.intern(text), nil
 }
 
@@ -81,6 +86,7 @@ func (state *State) intern(text string) Value {
 	}
 	value := state.strings.allocate(stringObject{text: text}, StringKind, state.owner)
 	state.interned[text] = value
+	state.charge(stringOverheadBytes + len(text))
 	return value
 }
 

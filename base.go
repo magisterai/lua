@@ -22,7 +22,9 @@ func (state *State) OpenBase(environment Value) error {
 		if err != nil {
 			return err
 		}
-		table.set(state.intern(entry.name), function)
+		if err := state.store(table, state.intern(entry.name), function); err != nil {
+			return err
+		}
 	}
 	return nil
 }

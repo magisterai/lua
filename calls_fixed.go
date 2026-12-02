@@ -30,6 +30,9 @@ func (thread *executionThread) enterFixed(function Value, arguments, count, retu
 	for index := available; index < len(window); index++ {
 		window[index] = Nil()
 	}
+	if len(thread.frames) == cap(thread.frames) {
+		thread.growFrames()
+	}
 	thread.frames = append(thread.frames, callFrame{
 		function: function, routine: routine, base: base,
 		returnBase: returnBase, expectedResults: int32(expected),
