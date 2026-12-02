@@ -101,3 +101,13 @@ each inherited lookup left the instruction loop; following `__index` tables insi
 existing field without a second lookup, brought it to 198.3 µs. The float loop is 3.26 times C. Its additions
 move each operand between integer and floating-point registers, which is the likely cause; it is not confirmed.
 This is one complete run on one machine. The programs cover the supported subset, not full-language performance.
+
+## Constant keys
+
+A later pass gave field writes, method lookups, global accesses, and table constructors a constant key operand
+where they had loaded the key into a register first. The method-call program runs 10 instructions per iteration
+instead of 12. Seven alternating runs against the previous commit measured the method call at 203.4 to 191.9 µs
+(-5.6%) and the `ipairs` loop at 36.8 to 35.1 µs (-4.6%). The numeric and array loops measured 3–5% slower,
+although their bytecode is unchanged; moving the new case within the switch did not change that. Other programs
+were within 3%. A one-multiply hash for object keys was measured in the same pass and not adopted: it helped the
+method call by a further 7% and slowed the single-field read by 7%.

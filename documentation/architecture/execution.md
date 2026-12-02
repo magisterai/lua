@@ -27,7 +27,7 @@ this is an internal encoding, not the C Lua binary chunk format.
 | Indexed | Destination; sixteen-bit index | Constant and function loads |
 | Unconditional branch | Signed twenty-four-bit displacement | Jump |
 | Conditional branch | Condition register; signed sixteen-bit displacement | Jump if false |
-| Constant operand | Destination, source register, eight-bit constant index | Add and field lookup |
+| Constant operand | Destination, source register, eight-bit constant index | Add, field lookup, field write |
 | Fused comparison | Comparison flags and two operands, followed by a Jump word | Compare and branch |
 
 Branch displacements are relative to the following instruction. The verifier validates these forms and rejects
