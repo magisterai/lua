@@ -36,7 +36,8 @@ A fused comparison consumes its displacement word without another dispatch or bu
 line/column metadata uses two uint32 fields (8 bytes); each routine stores its source name once.
 
 Arithmetic covers addition, subtraction, multiplication, floating division, floor division, modulo, raw equality,
-and numeric less-than. Unsupported coercions and metamethods return explicit errors. Table instructions use
+and numeric less-than. Unsupported coercions return explicit errors. An operation its raw rule cannot finish
+continues through its metamethod, as [language features](language-features.md) describes. Table instructions use
 trusted raw operations after the verifier and checked host boundaries have established
 operand lifetime and ownership. Dynamic Lua types and key semantics remain checked. Public methods validate first
 and delegate to the same underlying table implementation.
@@ -113,9 +114,14 @@ The interpreter applies it directly, and the complete operation (`AddValues`, `V
 semantics that a complete operation owns. New semantics such as metamethods belong in the operation's single
 case and its complete operation, not in a parallel fast path.
 
+No value computed per instruction may stay live across a call. The compiler would otherwise store it to the
+stack on every instruction: one such value cost the call benchmarks about 8%. A case that needs an operand after a
+call reads it first. A failed instruction returns through `recover`, which rereads the instruction from the frame,
+continues it through its metamethod where one applies, and asks `run` to enter the interpreter again.
+
 The instruction budget stays exact. One unit is one instruction or one host activation; a fused comparison and
-its branch word are one unit. A test pins the exact units consumed by all 22 workloads, which are unchanged from
-the previous loop.
+its branch word are one unit, and a numeric loop spends one unit per iteration. A test pins the exact units
+consumed by all 25 workloads.
 
 ## Dispatch decision
 
@@ -129,9 +135,9 @@ A separate fast loop in front of the general switch was faster on calls and fiel
 common operation twice. The [interpreter loop review](interpreter-loop-review.md) records both.
 
 Native-code compilation can wait. Constant operands and comparison/branch fusion are implemented.
-The next execution work is semantic: metamethod fallback,
-Lua close behavior, and resumable calls. Protected calls and rooted errors are implemented. Closing captured
+The next execution work is semantic: Lua close behavior and resumable calls. Protected calls, rooted errors,
+loops, and metamethod dispatch are implemented. Closing captured
 locals during cleanup is not an implementation of Lua `__close` or coroutine unwinding.
 
 The [continuation protocol](continuations.md) describes result delivery, error ownership, protected calls,
-host reentry, and the remaining boundary for metamethods and yieldable callbacks.
+host reentry, comparison handlers, and the remaining boundary for yieldable callbacks.

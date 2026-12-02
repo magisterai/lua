@@ -39,8 +39,10 @@ and `kernel_test.go` for internal bytecode fixtures. Opcode constructors are not
 Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
 
-`State.OpenBase(environment)` explicitly installs `error` and `pcall`. Host callbacks can call Lua through their
-active `CallContext.Call`, sharing execution limits. Errors escaping to Go own a `LuaError` root that must be closed
+`State.OpenBase(environment)` explicitly installs the implemented base functions, including `pcall`, `pairs`,
+and `setmetatable`. `State.SetMemoryLimit` bounds the memory a state's Lua values may hold.
+Host callbacks can call Lua through their active `CallContext.Call`, sharing execution limits.
+Errors escaping to Go own a `LuaError` root that must be closed
 when handled or discarded. See [calls and error ownership](documentation/architecture/continuations.md).
 
 An optional differential test runs the same source against an explicitly selected C Lua 5.5 interpreter:

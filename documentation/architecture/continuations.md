@@ -73,10 +73,13 @@ are also embedding interruptions. Host callback wall-clock time is not bounded.
 
 ## Implemented library surface and next extension
 
-`State.OpenBase(environment)` explicitly installs only `error` and `pcall`. Loading a chunk never installs
+`State.OpenBase(environment)` explicitly installs the implemented base functions. Loading a chunk never installs
 libraries implicitly. `error` supports an optional integral diagnostic level; general numeric-string coercion
-remains unsupported. `xpcall`, other standard-library functions, yield/resume, metamethods, and `__close` remain
-future work. These APIs establish the error and call boundary, not complete Lua conformance.
+remains unsupported. `xpcall`, other standard-library functions, yield/resume, and `__close` remain
+future work. A comparison handler returns through a third continuation tag: the receiving frame converts the
+result to a boolean and either stores it or takes the fused branch. Other handlers deliver their result as an
+ordinary call does, and `__call` is resolved when a frame is entered.
+These APIs establish the error and call boundary, not complete Lua conformance.
 
 Metamethod continuations should complete the interrupted instruction after the callable returns. Keep their
 operands in explicit runtime state, not Go closures. Raw arithmetic and table operations remain the fast path;

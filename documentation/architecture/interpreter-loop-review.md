@@ -70,9 +70,8 @@ Verification on the final build:
 
 The review also found limits of the sandbox that this revision neither introduced nor changed:
 
-- **Memory is not bounded.** A loop that doubles a string builds 64 MiB within a 200-unit budget. The budget limits
-  instructions, not allocation. Tables, strings, the value stack, and the frame stack need accounting before the
-  runtime can host untrusted source.
+- **Memory was not bounded.** A loop that doubles a string built 64 MiB within a 200-unit budget. Byte accounting
+  and `SetMemoryLimit` have since closed this; see [language features](language-features.md).
 - **Some single instructions do work proportional to their operands.** Concatenation, string comparison, table
   repartitioning, open result lists, and variable arguments each consume one unit regardless of size.
 - **A broken internal invariant is a Go panic.** The runtime restores its state and the panic reaches the host.

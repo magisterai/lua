@@ -18,6 +18,9 @@ representation, table baseline, and collection prototype. Full conformance remai
 | Tables | Dense array plus open-addressed hash; normalized numeric keys | Checked access, raw operations, and Next |
 | Ownership | Shared heap and separate execution thread | Main-thread API; coroutine exposure remains future work |
 | Collection | Lua reachability over ordinary Go-allocated storage | Explicit full-collection prototype |
+| Loops | Count-based numeric loops; iterator-call generic loops | Read-only control variable; matches C Lua 5.5 |
+| Metamethods | Raw rule first; a fallback outside the instruction loop | Index, arithmetic, comparison, call |
+| Limits | Instruction budget, frame limit, byte accounting | Memory released at collection only |
 | Dispatch | One switch, one case per operation, frame state in locals | Shared inlined rules; exact budget pinned |
 | Optimizations | Constant operands, fused branches, fixed calls, ordered captures | Validated and measured |
 
@@ -33,6 +36,7 @@ The performance tools are separate from the runtime.
 - [Protected execution review](continuations-review.md)
 - [Table partitioning review](table-partitioning.md)
 - [Interpreter loop review](interpreter-loop-review.md)
+- [Memory limits, loops, and metamethods](language-features.md)
 - [Call continuation design](continuations.md)
 - [Execution and bytecode](execution.md)
 - [Source compilation and embedding](source.md)
@@ -44,11 +48,12 @@ The performance tools are separate from the runtime.
 ## Conformance boundaries
 
 The runtime implements source compilation, hand-authored bytecode, raw values/table operations, lexical closures,
-variable argument/result lists, frame reuse for tail calls, protected calls, host reentry, and bounded execution.
-Only `error` and `pcall` are supplied from the base library. Missing features include
-`for`/`goto`, some operators and coercions, metamethod dispatch, coroutines, userdata, standard libraries,
-debug hooks, local attributes/to-be-closed variables, and Lua collector controls.
-Prototype host finalizers are not Lua `__gc` metamethods.
+variable argument/result lists, frame reuse for tail calls, protected calls, host reentry, numeric and generic
+`for` loops, metamethod dispatch, and execution bounded by instruction, frame, and memory limits.
+The base library supplies eleven functions; see [language features](language-features.md). Missing features
+include `goto`, some operators and coercions, coroutines, userdata, the standard libraries, debug hooks,
+local attributes/to-be-closed variables, and Lua collector controls.
+Prototype host finalizers are not Lua `__gc` metamethods, and `__gc`, `__close`, and `__tostring` are not dispatched.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,
 debug observability, and `__close` must remain correct when faster paths are introduced. Coroutine state belongs
