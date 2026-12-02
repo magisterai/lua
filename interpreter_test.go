@@ -12,11 +12,12 @@ import (
 // One unit is one instruction or one host activation; a fused comparison and its branch are one.
 // A change here alters what untrusted code can execute under a given limit.
 var exactInstructionBudgets = map[string]uint64{
-	"Numeric": 12293, "Array": 16389, "Field": 16389, "LuaCall": 32773, "HostCall": 28677,
-	"Float": 12297, "Branches": 25946, "ArrayWrite": 32773, "HashMiss": 24581, "Sparse": 24581,
-	"ClosureCall": 36869, "TailCall": 774, "Varargs": 49157, "MultipleResults": 40965,
-	"StringCompare": 20487, "ClosureAllocation": 1285, "TableAllocation": 1029, "ShortStrings": 773,
-	"LongStrings": 646, "ProtectedSuccess": 61445, "ProtectedFailure": 4869, "HostReentry": 40965,
+	"Numeric": 8199, "Array": 12294, "Field": 12294, "LuaCall": 28679, "HostCall": 24583,
+	"WhileLoop": 12293, "Float": 8202, "Branches": 21851, "ArrayWrite": 28678, "HashMiss": 20486,
+	"Sparse": 20486, "GenericFor": 12299, "ClosureCall": 32775, "MethodCall": 49163, "TailCall": 774,
+	"Varargs": 45063, "MultipleResults": 36871, "StringCompare": 16392, "ClosureAllocation": 1159,
+	"TableAllocation": 903, "ShortStrings": 647, "LongStrings": 520, "ProtectedSuccess": 57351,
+	"ProtectedFailure": 4615, "HostReentry": 36871,
 }
 
 func budgetWorkloads(test *testing.T) map[string]kernelWorkload {

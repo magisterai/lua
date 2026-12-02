@@ -14,30 +14,30 @@ type Workload struct {
 
 var All = []Workload{
 	{Name: "Numeric", Input: "", Iterations: 4096, Expected: 8386560, Source: `return function(limit)
-		local total,index=0,0
-		while index<limit do total=total+index; index=index+1 end
+		local total=0
+		for index=0,limit-1 do total=total+index end
 		return total
 	end`},
 	{Name: "Array", Input: "array", Iterations: 4096, Expected: 8390656, Source: `return function(items,limit)
-		local total,index=0,0
-		while index<limit do index=index+1; total=total+items[index] end
+		local total=0
+		for index=1,limit do total=total+items[index] end
 		return total
 	end`},
 	{Name: "Field", Input: "field", Iterations: 4096, Expected: 28672, Source: `return function(item,limit)
-		local total,index=0,0
-		while index<limit do total=total+item.field; index=index+1 end
+		local total=0
+		for _=1,limit do total=total+item.field end
 		return total
 	end`},
 	{Name: "LuaCall", Iterations: 4096, Expected: 8390656,
 		Source: `local function increment(value) return value+1 end
 		return function(limit)
-			local total,index=0,0
-			while index<limit do total=total+increment(index); index=index+1 end
+			local total=0
+			for index=0,limit-1 do total=total+increment(index) end
 			return total
 		end`},
 	{Name: "HostCall", Input: "host", Iterations: 4096, Expected: 8390656, Source: `return function(limit,increment)
-		local total,index=0,0
-		while index<limit do total=total+increment(index); index=index+1 end
+		local total=0
+		for index=0,limit-1 do total=total+increment(index) end
 		return total
 	end`},
 }

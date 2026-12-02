@@ -41,7 +41,7 @@ func TestFailedAssignmentPreservesCapturedLocal(test *testing.T) {
 }
 
 func TestCompiledNumericLoopInstructionBudget(test *testing.T) {
-	program, err := Compile("numeric.lua", sourceWorkloads["Numeric"])
+	program, err := Compile("numeric.lua", sourceWorkloads["WhileLoop"])
 	if err != nil {
 		test.Fatal(err)
 	}

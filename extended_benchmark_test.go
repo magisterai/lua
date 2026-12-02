@@ -9,14 +9,18 @@ import (
 func prepareExtendedWorkload(test testing.TB, specification benchmarks.Workload) kernelWorkload {
 	test.Helper()
 	state := newTestState(test)
-	loaded, chunk := compileTestSource(test, state, specification.Source)
+	var chunk Value
+	if specification.Base {
+		chunk = compileControlSource(test, state, specification.Source, nil)
+	} else {
+		_, chunk = compileTestSource(test, state, specification.Source)
+	}
 	created, err := state.Call(chunk, nil, nil)
 	if err != nil || len(created) != 1 {
 		test.Fatalf("workload factory: %v", err)
 	}
 	function := created[0]
 	retainTestValue(test, state, function)
-	loaded.Close()
 	arguments := []Value{Integer(int64(specification.Iterations))}
 	if specification.Input != "" {
 		capacity := 0
@@ -46,10 +50,13 @@ func prepareExtendedWorkload(test testing.TB, specification benchmarks.Workload)
 	return kernelWorkload{state: state, function: function, arguments: arguments, expected: specification.Expected}
 }
 
+// these three need the host fixtures BenchmarkControl prepares.
+var controlWorkloads = map[string]bool{"ProtectedSuccess": true, "ProtectedFailure": true, "HostReentry": true}
+
 func extendedWorkloads(lifecycle bool) []benchmarks.Workload {
 	var result []benchmarks.Workload
 	for index, specification := range benchmarks.All {
-		if index < 5 || specification.Base || specification.Input == "reentry" || specification.Collect != lifecycle {
+		if index < 5 || controlWorkloads[specification.Name] || specification.Collect != lifecycle {
 			continue
 		}
 		result = append(result, specification)
