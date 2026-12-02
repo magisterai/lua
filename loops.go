@@ -108,3 +108,42 @@ func advanceFloatLoop(control *[3]Value) bool {
 	}
 	return false
 }
+
+// iterate advances a generic loop whose iterator, state, and control value start at stack index
+// first. ipairs' and pairs' own iterators step here without a host call; any other iterator, or a
+// step that needs a handler or fails, is called, with the three values moved up one window so its
+// results land on the loop variables. it reports whether a frame was entered.
+func (thread *executionThread) iterate(first, variables int) (entered bool, err error) {
+	window := thread.stack[first : first+2+max(variables, 3)]
+	iterator, subject, control := window[0], window[1], window[2]
+	key, value, stepped := Nil(), Nil(), false
+	switch {
+	case iterator.Kind() != FunctionKind:
+	case iterator == thread.iterators.array && control.Kind() == IntegerKind:
+		key = Integer(int64(control.payload) + 1)
+		if value, err = thread.read(subject, key, false); err == nil {
+			stepped = true
+			if value.Kind() == NilKind {
+				key = Nil()
+			}
+		}
+	case iterator == thread.iterators.next:
+		var found bool
+		if key, value, found, err = thread.Next(subject, control); err == nil {
+			stepped = true
+			if !found {
+				key, value = Nil(), Nil()
+			}
+		}
+	}
+	if !stepped {
+		window[4], window[3], window[2] = control, subject, iterator
+		return true, thread.enterFixed(iterator, first+3, 2, first+2, variables)
+	}
+	clear(window[2 : 2+variables])
+	window[2] = key
+	if variables > 1 {
+		window[3] = value
+	}
+	return false, nil
+}

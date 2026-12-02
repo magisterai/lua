@@ -14,6 +14,7 @@ var (
 type tableObject struct {
 	array            []Value
 	entries          tableEntries
+	metatable        Value
 	weakKeys         bool
 	weakValues       bool
 	weakTracked      bool
@@ -95,6 +96,20 @@ func (state *State) Get(tableValue, key Value) (Value, error) {
 func (table *tableObject) arraySlot(key Value) *Value {
 	if key.Kind() == IntegerKind && key.payload-1 < uint64(len(table.array)) {
 		return &table.array[key.payload-1]
+	}
+	return nil
+}
+
+// present returns the storage of a canonical key that currently holds a value.
+func (table *tableObject) present(key Value) *Value {
+	if slot := table.arraySlot(key); slot != nil {
+		if slot.Kind() == NilKind {
+			return nil
+		}
+		return slot
+	}
+	if position := table.entries.find(key); position >= 0 && table.entries.slots[position].value.Kind() != NilKind {
+		return &table.entries.slots[position].value
 	}
 	return nil
 }

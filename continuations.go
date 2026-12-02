@@ -8,6 +8,7 @@ const (
 	continuationNone continuationKind = iota
 	continuationProtectedWaiting
 	continuationProtectedReady
+	continuationComparison
 )
 
 func (thread *executionThread) finish(start, count, boundary int) (bool, int, int) {
@@ -32,11 +33,16 @@ func (thread *executionThread) finish(start, count, boundary int) (bool, int, in
 	}
 	caller := &thread.frames[len(thread.frames)-2]
 	end := frame.returnBase + expected
-	if caller.continuation == continuationProtectedWaiting {
+	switch caller.continuation {
+	case continuationProtectedWaiting:
 		thread.stack[caller.base] = Boolean(true)
 		caller.top = int32(end - caller.base)
 		caller.continuation = continuationProtectedReady
-	} else {
+	case continuationComparison:
+		caller.continuation = continuationNone
+		thread.completeComparison(caller, thread.stack[frame.returnBase].Truth())
+		end = caller.base + caller.routine.Registers
+	default:
 		if frame.expectedResults < 0 {
 			caller.top = int32(end - caller.base)
 		}
@@ -65,6 +71,9 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 		start, count, err := thread.execute(boundary)
 		if err == nil {
 			return start, count, nil
+		}
+		if err == errResume {
+			continue
 		}
 		if executionInterrupted(err) {
 			thread.interrupted = err

@@ -1,0 +1,323 @@
+package lua
+
+import (
+	"errors"
+
+	"magisterai/lua/internal/bytecode"
+)
+
+type metaEvent uint8
+
+const (
+	eventIndex metaEvent = iota
+	eventNewIndex
+	eventCall
+	eventAdd
+	eventSubtract
+	eventMultiply
+	eventDivide
+	eventFloorDivide
+	eventModulo
+	eventNegate
+	eventConcatenate
+	eventLength
+	eventEqual
+	eventLessThan
+	eventLessEqual
+	eventMetatable
+	eventMode
+	eventPairs
+	eventCount
+)
+
+var eventNames = [eventCount]string{
+	"__index", "__newindex", "__call", "__add", "__sub", "__mul", "__div", "__idiv", "__mod", "__unm",
+	"__concat", "__len", "__eq", "__lt", "__le", "__metatable", "__mode", "__pairs",
+}
+
+var (
+	ErrHandlerChain        = errors.New("metamethod chain too long; possibly a loop")
+	ErrProtectedMetatable  = errors.New("cannot change a protected metatable")
+	ErrConcatenateOperands = errors.New("string or number required for concatenation")
+
+	// errMetamethod reports that a raw operation finished but lua semantics still require
+	// consulting a metatable. it never leaves the interpreter.
+	errMetamethod = errors.New("metamethod required")
+)
+
+const maximumHandlerChain = 2000
+
+// the event names are interned when a state first assigns a metatable. no handler can be
+// looked up before then, and states that never use metatables hold no extra strings.
+func (state *State) internEvents() {
+	if state.events != nil {
+		return
+	}
+	state.events = new([eventCount]Value)
+	for event, name := range eventNames {
+		state.events[event] = state.intern(name)
+	}
+}
+
+func (state *State) metatable(value Value) Value {
+	if value.Kind() != TableKind {
+		return Nil()
+	}
+	return state.tables.at(value.index()).value.metatable
+}
+
+func (state *State) handler(value Value, event metaEvent) Value {
+	metatable := state.metatable(value)
+	if metatable.Kind() == NilKind {
+		return Nil()
+	}
+	return state.tables.at(metatable.index()).value.get(state.events[event])
+}
+
+func (state *State) eitherHandler(left, right Value, event metaEvent) Value {
+	if handler := state.handler(left, event); handler.Kind() != NilKind {
+		return handler
+	}
+	return state.handler(right, event)
+}
+
+// SetMetatable assigns or, with nil, removes a table's metatable. it ignores __metatable
+// protection, which applies to Lua code, and applies the metatable's __mode.
+func (state *State) SetMetatable(tableValue, metatable Value) error {
+	table, err := state.table(tableValue)
+	if err != nil {
+		return err
+	}
+	weakKeys, weakValues := false, false
+	state.internEvents()
+	if metatable.Kind() != NilKind {
+		definition, err := state.table(metatable)
+		if err != nil {
+			return err
+		}
+		if mode := definition.get(state.events[eventMode]); mode.Kind() == StringKind {
+			for _, character := range state.strings.at(mode.index()).value.text {
+				weakKeys, weakValues = weakKeys || character == 'k', weakValues || character == 'v'
+			}
+		}
+	}
+	table.metatable = metatable
+	return state.SetWeakness(tableValue, weakKeys, weakValues)
+}
+
+func (state *State) Metatable(value Value) (Value, error) {
+	if err := state.validate(value); err != nil {
+		return Nil(), err
+	}
+	return state.metatable(value), nil
+}
+
+// settles reports that an array slot decides a read or write without consulting a metatable:
+// the slot holds a value, or the table has no metatable. it inlines into the interpreter.
+func (table *tableObject) settles(slot *Value) bool {
+	return slot.Kind() != NilKind || table.metatable.Kind() == NilKind
+}
+
+// comparableObjects reports the only operands for which unequal values may still be __eq.
+func comparableObjects(left, right Value) bool {
+	return left.Kind() == TableKind && right.Kind() == TableKind
+}
+
+// callHandler places the arguments above the live stack and enters the handler. the caller's
+// register window may move, so every caller restarts from the innermost frame afterwards.
+func (thread *executionThread) callHandler(handler Value, returnBase, expected int, arguments ...Value) error {
+	top := thread.stackTop
+	thread.resizeStack(top + len(arguments))
+	copy(thread.stack[top:], arguments)
+	return thread.enter(handler, nil, top, len(arguments), returnBase, expected, false)
+}
+
+// enterCallable resolves __call: each handler receives the called value before the arguments.
+func (thread *executionThread) enterCallable(callee Value, arguments, count, returnBase, expected int,
+	reuse bool) error {
+	for range maximumHandlerChain {
+		handler := thread.handler(callee, eventCall)
+		if handler.Kind() == NilKind || count >= maximumCallValues {
+			return ErrFunctionExpected
+		}
+		top := thread.stackTop
+		thread.resizeStack(top + count + 1)
+		copy(thread.stack[top+1:top+1+count], thread.stack[arguments:arguments+count])
+		thread.stack[top] = callee
+		arguments, count, callee = top, count+1, handler
+		if callee.Kind() == FunctionKind {
+			return thread.enter(callee, nil, arguments, count, returnBase, expected, reuse)
+		}
+	}
+	return ErrHandlerChain
+}
+
+// errResume asks run to enter the interpreter again. it never leaves this package.
+var errResume = errors.New("resume execution")
+
+// recover is the interpreter's only exit for a failed instruction. the interpreter returns its
+// result directly, so nothing in the instruction loop outlives this call: a recovered instruction
+// publishes its value here and resumes through run.
+func (thread *executionThread) recover(frame *callFrame, cause error) error {
+	instruction := frame.routine.Instructions[frame.instruction-1]
+	result, restart, err := thread.fallback(frame, instruction, cause)
+	if err != nil {
+		return err
+	}
+	if !restart {
+		thread.stack[frame.base+instruction.Destination()] = result
+	}
+	return errResume
+}
+
+// fallback continues an operation whose raw rule could not finish it. it either produces the
+// operation's value, or changes the frame stack or the frame's position and asks for a restart.
+// with no applicable handler the original failure stands.
+func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.Instruction,
+	cause error) (result Value, restart bool, err error) {
+	if cause != errMetamethod && cause != ErrNumberExpected && cause != ErrTableExpected &&
+		cause != ErrConcatenateOperands {
+		return Nil(), false, cause
+	}
+	register := func(operand int) Value { return thread.stack[frame.base+operand] }
+	destination := frame.base + instruction.Destination()
+	left, right := register(instruction.Left()), Nil()
+	operation := instruction.Operation()
+	if operation != bytecode.AddConstant && operation != bytecode.GetTableConstant {
+		right = register(instruction.Right())
+	} else {
+		right = frame.routine.constants[instruction.Right()]
+	}
+	switch operation {
+	case bytecode.GetTable, bytecode.GetTableConstant:
+		return thread.indexFallback(left, right, destination, cause)
+	case bytecode.SetTable:
+		return Nil(), true, thread.assignFallback(register(instruction.Destination()), left, right, cause)
+	case bytecode.Length, bytecode.Negate:
+		event := eventLength
+		if operation == bytecode.Negate {
+			event = eventNegate
+		}
+		handler := thread.handler(left, event)
+		if handler.Kind() == NilKind {
+			if operation == bytecode.Length && left.Kind() == TableKind {
+				return Integer(thread.tables.at(left.index()).value.length()), false, nil
+			}
+			return Nil(), false, operandError(cause)
+		}
+		return Nil(), true, thread.callHandler(handler, destination, 1, left, left)
+	case bytecode.Equal, bytecode.LessThan, bytecode.LessEqual, bytecode.CompareJump:
+		return thread.compareFallback(frame, instruction, cause)
+	}
+	event, arithmetic := arithmeticEvents[operation]
+	if !arithmetic || cause == errMetamethod {
+		return Nil(), false, operandError(cause)
+	}
+	handler := thread.eitherHandler(left, right, event)
+	if handler.Kind() == NilKind {
+		return Nil(), false, cause
+	}
+	return Nil(), true, thread.callHandler(handler, destination, 1, left, right)
+}
+
+var arithmeticEvents = map[bytecode.Operation]metaEvent{
+	bytecode.Add: eventAdd, bytecode.AddConstant: eventAdd, bytecode.Subtract: eventSubtract,
+	bytecode.Multiply: eventMultiply, bytecode.Divide: eventDivide, bytecode.FloorDivide: eventFloorDivide,
+	bytecode.Modulo: eventModulo, bytecode.Concatenate: eventConcatenate,
+}
+
+// operandError keeps the internal sentinel from escaping when no handler applies.
+func operandError(cause error) error {
+	if cause == errMetamethod {
+		return ErrTableExpected
+	}
+	return cause
+}
+
+func (thread *executionThread) indexFallback(container, key Value, destination int, cause error) (Value, bool, error) {
+	for range maximumHandlerChain {
+		handler := thread.handler(container, eventIndex)
+		if container.Kind() == TableKind {
+			value, err := thread.rawGet(container, key)
+			if err != nil || value.Kind() != NilKind || handler.Kind() == NilKind {
+				return value, false, err
+			}
+		} else if handler.Kind() == NilKind {
+			return Nil(), false, operandError(cause)
+		}
+		if handler.Kind() == FunctionKind {
+			return Nil(), true, thread.callHandler(handler, destination, 1, container, key)
+		}
+		container = handler
+	}
+	return Nil(), false, ErrHandlerChain
+}
+
+func (thread *executionThread) assignFallback(container, key, value Value, cause error) error {
+	for range maximumHandlerChain {
+		handler := thread.handler(container, eventNewIndex)
+		if container.Kind() == TableKind {
+			existing, err := thread.rawGet(container, key)
+			if err != nil || existing.Kind() != NilKind || handler.Kind() == NilKind {
+				return thread.rawSet(container, key, value)
+			}
+		} else if handler.Kind() == NilKind {
+			return operandError(cause)
+		}
+		if handler.Kind() == FunctionKind {
+			// the handler's results are discarded; its return window is the argument area.
+			return thread.callHandler(handler, thread.stackTop, 0, container, key, value)
+		}
+		container = handler
+	}
+	return ErrHandlerChain
+}
+
+// compareFallback serves both the value-producing comparisons and the fused branch. a handler's
+// result reaches completeComparison through the frame's continuation when the handler returns.
+func (thread *executionThread) compareFallback(frame *callFrame, instruction bytecode.Instruction,
+	cause error) (Value, bool, error) {
+	left := thread.stack[frame.base+instruction.Left()]
+	var right Value
+	event, fused := eventEqual, instruction.Operation() == bytecode.CompareJump
+	switch {
+	case fused && instruction.Destination()&bytecode.CompareConstant != 0:
+		right = frame.routine.constants[instruction.Right()]
+	default:
+		right = thread.stack[frame.base+instruction.Right()]
+	}
+	switch comparison := instruction.Operation(); {
+	case comparison == bytecode.LessThan, fused && instruction.Destination()&3 == bytecode.CompareLess:
+		event = eventLessThan
+	case comparison == bytecode.LessEqual, fused && instruction.Destination()&3 == bytecode.CompareLessEqual:
+		event = eventLessEqual
+	}
+	handler := thread.eitherHandler(left, right, event)
+	if handler.Kind() == NilKind {
+		if event != eventEqual {
+			return Nil(), false, operandError(cause)
+		}
+		if !fused {
+			return Boolean(false), false, nil
+		}
+		thread.completeComparison(frame, false)
+		return Nil(), true, nil
+	}
+	frame.continuation = continuationComparison
+	return Nil(), true, thread.callHandler(handler, thread.stackTop, 1, left, right)
+}
+
+// completeComparison applies a comparison's truth to the instruction that requested it:
+// the fused form takes or skips its branch word, and the value forms store a boolean.
+func (thread *executionThread) completeComparison(frame *callFrame, holds bool) {
+	instruction := frame.routine.Instructions[frame.instruction-1]
+	if instruction.Operation() != bytecode.CompareJump {
+		thread.stack[frame.base+instruction.Destination()] = Boolean(holds)
+		return
+	}
+	extension := frame.routine.Instructions[frame.instruction]
+	frame.instruction++
+	if holds != (instruction.Destination()&bytecode.CompareInvert != 0) {
+		frame.instruction += extension.Displacement()
+	}
+}

@@ -10,7 +10,8 @@ import (
 type baseIterators struct{ next, array Value }
 
 // OpenBase installs the implemented base functions in environment: error, pcall, next, pairs,
-// and ipairs. Loading a chunk does not install libraries implicitly.
+// ipairs, setmetatable, getmetatable, rawget, rawset, rawequal, and rawlen.
+// loading a chunk does not install libraries implicitly.
 func (state *State) OpenBase(environment Value) error {
 	table, err := state.table(environment)
 	if err != nil {
@@ -29,6 +30,8 @@ func (state *State) OpenBase(environment Value) error {
 		function HostFunction
 	}{
 		{"error", baseError}, {"pcall", baseProtectedCall}, {"pairs", basePairs}, {"ipairs", baseArrayPairs},
+		{"setmetatable", baseSetMetatable}, {"getmetatable", baseGetMetatable}, {"rawget", baseRawGet},
+		{"rawset", baseRawSet}, {"rawequal", baseRawEqual}, {"rawlen", baseRawLength},
 	} {
 		function, err := state.NewHostFunction(entry.function)
 		if err != nil {
@@ -57,6 +60,15 @@ func baseNext(call CallContext) (int, error) {
 
 func basePairs(call CallContext) (int, error) {
 	table := call.Argument(0)
+	if handler := call.thread.handler(table, eventPairs); handler.Kind() != NilKind {
+		arguments, destination := [1]Value{table}, [3]Value{}
+		results, err := call.Call(handler, arguments[:], destination[:0])
+		if err != nil {
+			return 0, err
+		}
+		copy(destination[:], results[:min(len(results), 3)])
+		return call.setResults(destination[:]...)
+	}
 	if table.Kind() != TableKind {
 		return 0, ErrTableExpected
 	}
@@ -75,7 +87,7 @@ func baseArrayNext(call CallContext) (int, error) {
 	if !valid {
 		return 0, errors.New("bad argument #2 to 'ipairs' iterator (integer expected)")
 	}
-	value, err := call.thread.Get(call.Argument(0), Integer(index+1))
+	value, err := call.index(call.Argument(0), Integer(index+1))
 	if err != nil {
 		return 0, err
 	}

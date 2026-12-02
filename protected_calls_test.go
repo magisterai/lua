@@ -162,8 +162,10 @@ func TestProtectedFailedAssignments(test *testing.T) {
 }
 
 func FuzzProtectedExecution(fuzz *testing.F) {
-	for _, example := range protectedCases {
-		fuzz.Add(example.source)
+	for _, examples := range [][]sourceCase{protectedCases, loopCases, metamethodCases} {
+		for _, example := range examples {
+			fuzz.Add(example.source)
+		}
 	}
 	fuzz.Fuzz(func(test *testing.T, source string) {
 		if len(source) > 4096 {
@@ -175,6 +177,9 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 		}
 		state := newTestState(test)
 		if err := state.SetLimits(500, 16); err != nil {
+			test.Fatal(err)
+		}
+		if err := state.SetMemoryLimit(1 << 20); err != nil {
 			test.Fatal(err)
 		}
 		environment := newTestTable(test, state, 0)

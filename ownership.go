@@ -29,6 +29,7 @@ type State struct {
 	finalizerTables []Value
 	collecting      bool
 	iterators       baseIterators
+	events          *[eventCount]Value
 	memoryUsed      uint64
 	memoryLimit     uint64
 	thread          executionThread

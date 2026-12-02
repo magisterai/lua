@@ -6,7 +6,7 @@ import (
 	"magisterai/lua/internal/bytecode"
 )
 
-// The verifier rejects unknown operations; the interpreter still refuses to guess their meaning.
+// the verifier rejects unknown operations; the interpreter still refuses to guess their meaning.
 var errUnknownOperation = errors.New("unknown instruction operation")
 
 // registerWindow is the number of registers one instruction can address with eight-bit operands.
@@ -14,13 +14,17 @@ var errUnknownOperation = errors.New("unknown instruction operation")
 // registers convert to a fixed-size array and operand accesses need no further bounds checks.
 const registerWindow = 256
 
-// execute runs the frames above boundary until the boundary frame returns. Every operation has
-// exactly one case. Operations whose common operands are decided by an inlined rule apply that
+// execute runs the frames above boundary until the boundary frame returns. every operation has
+// exactly one case. operations whose common operands are decided by an inlined rule apply that
 // rule directly, and otherwise call the complete operation that begins with the same rule.
 //
-// The active frame's instruction position and the instruction budget live in locals. They are
+// the active frame's instruction position and the instruction budget live in locals. they are
 // stored back before anything else can observe them: an error, a call, a return, or a callback.
-// Frame-changing operations then restart from the innermost frame.
+// frame-changing operations then restart from the innermost frame.
+//
+// no value computed per instruction may stay live across a call: the compiler would then store it
+// to the stack on every instruction. a case that needs an operand after a call reads it first,
+// and the failure path rereads the instruction from the frame.
 func (thread *executionThread) execute(boundary int) (int, int, error) {
 activation:
 	for {
@@ -122,7 +126,12 @@ activation:
 			case bytecode.Concatenate:
 				result, err = thread.concatenate(registers[instruction.Left()], registers[instruction.Right()])
 			case bytecode.Equal:
-				result = Boolean(registers[instruction.Left()].Equal(registers[instruction.Right()]))
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				equal := left.Equal(right)
+				if !equal && comparableObjects(left, right) {
+					err = errMetamethod
+				}
+				result = Boolean(equal)
 			case bytecode.LessThan:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				less, integers := integerLess(left, right)
@@ -135,7 +144,7 @@ activation:
 				lessEqual, err = thread.lessEqual(registers[instruction.Left()], registers[instruction.Right()])
 				result = Boolean(lessEqual)
 			case bytecode.CompareJump:
-				// The destination operand is the comparison descriptor; the next word is the branch.
+				// the destination operand is the comparison descriptor; the next word is the branch.
 				left := registers[instruction.Left()]
 				var right Value
 				if destination&bytecode.CompareConstant != 0 {
@@ -148,6 +157,9 @@ activation:
 				case bytecode.CompareEqual:
 					if holds, decided = identicalValues(left, right); !decided {
 						holds = left.Equal(right)
+					}
+					if !holds && comparableObjects(left, right) {
+						err = errMetamethod
 					}
 				case bytecode.CompareLess:
 					if holds, decided = integerLess(left, right); !decided {
@@ -195,16 +207,15 @@ activation:
 				}
 				continue
 			case bytecode.GenericForCall:
-				// the iterator, state, and control value move up so the results land on the loop variables.
 				thread.remaining, frame.instruction = remaining, position
-				registers[destination+4], registers[destination+3] = registers[destination+2], registers[destination+1]
-				registers[destination+2] = registers[destination]
-				function := base + destination + 2
-				if err := thread.enterFixed(registers[destination+2], function+1, 2, function,
-					instruction.Left()); err != nil {
+				entered, err := thread.iterate(base+destination, instruction.Left())
+				if err != nil {
 					return 0, 0, err
 				}
-				continue activation
+				if entered {
+					continue activation
+				}
+				continue
 			case bytecode.GenericForLoop:
 				if registers[destination+2].Kind() != NilKind {
 					position += instruction.ConditionalDisplacement()
@@ -213,23 +224,25 @@ activation:
 			case bytecode.GetTable:
 				container, key := registers[instruction.Left()], registers[instruction.Right()]
 				if container.Kind() == TableKind {
-					if slot := thread.tables.at(container.index()).value.arraySlot(key); slot != nil {
+					table := &thread.tables.at(container.index()).value
+					if slot := table.arraySlot(key); slot != nil && table.settles(slot) {
 						result = *slot
 						break
 					}
 				}
-				result, err = thread.rawGet(container, key)
+				result, err = thread.read(container, key, false)
 			case bytecode.GetTableConstant:
-				result, err = thread.rawGet(registers[instruction.Left()], constants[instruction.Right()])
+				result, err = thread.read(registers[instruction.Left()], constants[instruction.Right()], false)
 			case bytecode.SetTable:
 				container, key := registers[destination], registers[instruction.Left()]
 				if container.Kind() == TableKind {
-					if slot := thread.tables.at(container.index()).value.arraySlot(key); slot != nil {
+					table := &thread.tables.at(container.index()).value
+					if slot := table.arraySlot(key); slot != nil && table.settles(slot) {
 						*slot = registers[instruction.Right()]
 						continue
 					}
 				}
-				if err = thread.rawSet(container, key, registers[instruction.Right()]); err == nil {
+				if err = thread.write(container, key, registers[instruction.Right()], false); err == nil {
 					continue
 				}
 			case bytecode.Call:
@@ -284,13 +297,13 @@ activation:
 				}
 				continue activation
 			case bytecode.LoadVarargs:
-				// A verified fixed count fits the frame. It still restarts, so every use of
+				// a verified fixed count fits the frame. it still restarts, so every use of
 				// variableArguments follows the one rule its open form requires.
 				thread.remaining, frame.instruction = remaining, position
 				thread.variableArguments(frame, base+destination, instruction.Left())
 				continue activation
 			case bytecode.LoadAllVarargs:
-				// An open list can grow the stack, which invalidates the register window.
+				// an open list can grow the stack, which invalidates the register window.
 				thread.remaining, frame.instruction = remaining, position
 				thread.variableArguments(frame, base+destination, -1)
 				continue activation
@@ -304,9 +317,9 @@ activation:
 			}
 			if err != nil {
 				thread.remaining, frame.instruction = remaining, position
-				return 0, 0, err
+				return 0, 0, thread.recover(frame, err)
 			}
-			// Publish a result only after success: the destination may be a captured local.
+			// publish a result only after success: the destination may be a captured local.
 			registers[destination] = result
 		}
 	}

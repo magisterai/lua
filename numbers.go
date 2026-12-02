@@ -6,7 +6,7 @@ import (
 )
 
 var (
-	ErrNumberExpected = errors.New("numeric operands required; coercion and metamethods are not implemented")
+	ErrNumberExpected = errors.New("numeric operands required")
 	ErrDivisionByZero = errors.New("integer division by zero")
 )
 

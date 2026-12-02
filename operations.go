@@ -38,7 +38,11 @@ func (state *State) length(value Value) (Value, error) {
 	if value.Kind() != TableKind {
 		return Nil(), ErrTableExpected
 	}
-	return Integer(state.tables.at(value.index()).value.length()), nil
+	table := &state.tables.at(value.index()).value
+	if table.metatable.Kind() != NilKind {
+		return Nil(), errMetamethod
+	}
+	return Integer(table.length()), nil
 }
 
 func (state *State) concatenate(left, right Value) (Value, error) {
@@ -51,7 +55,7 @@ func (state *State) concatenate(left, right Value) (Value, error) {
 		case FloatKind:
 			return "", fmt.Errorf("float-to-string concatenation is not implemented")
 		default:
-			return "", fmt.Errorf("string or number required for concatenation")
+			return "", ErrConcatenateOperands
 		}
 	}
 	first, err := text(left)

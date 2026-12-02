@@ -65,6 +65,11 @@ func (state *State) Collect() (CollectionStats, error) {
 	}
 	tracer.mark(state.iterators.next)
 	tracer.mark(state.iterators.array)
+	if state.events != nil {
+		for _, name := range state.events {
+			tracer.mark(name)
+		}
+	}
 	if failure := state.thread.pendingFailure; failure != nil {
 		tracer.mark(failure.value)
 	}
@@ -223,6 +228,7 @@ func (tracer *collector) drain() {
 			}
 		case TableKind:
 			table := &tracer.state.tables.find(value).value
+			tracer.mark(table.metatable)
 			for _, element := range table.array {
 				if !table.weakValues || !weakCollectible(element) {
 					tracer.mark(element)

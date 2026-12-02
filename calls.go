@@ -217,7 +217,7 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 	arguments, count, returnBase, expected int, reuse bool) error {
 	if object == nil {
 		if function.Kind() != FunctionKind {
-			return ErrFunctionExpected
+			return thread.enterCallable(function, arguments, count, returnBase, expected, reuse)
 		}
 		object = &thread.functions.at(function.index()).value
 	}

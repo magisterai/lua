@@ -3,29 +3,81 @@ package lua
 // Interpreter operands are live, same-state values established by checked host boundaries
 // and the verifier. Dynamic Lua types and key rules still need checking here.
 func (state *State) rawGet(tableValue, key Value) (Value, error) {
-	if tableValue.Kind() != TableKind {
-		return Nil(), ErrTableExpected
-	}
-	if !plainKey(key) {
-		var err error
-		if key, err = canonicalKey(key); err != nil {
-			return Nil(), nil
-		}
-	}
-	return state.tables.at(tableValue.index()).value.get(key), nil
+	return state.read(tableValue, key, true)
 }
 
 func (state *State) rawSet(tableValue, key, value Value) error {
+	return state.write(tableValue, key, value, true)
+}
+
+// read is the one table read. unless raw, a missing key in a table that has a metatable
+// continues through __index tables here, which is how inherited methods are found. only a
+// handler that must be called reports errMetamethod.
+func (state *State) read(tableValue, key Value, raw bool) (Value, error) {
+	if tableValue.Kind() != TableKind {
+		return Nil(), ErrTableExpected
+	}
+	table := &state.tables.at(tableValue.index()).value
+	if !plainKey(key) {
+		canonical, err := canonicalKey(key)
+		if err != nil {
+			if raw || table.metatable.Kind() == NilKind {
+				return Nil(), nil
+			}
+			return Nil(), errMetamethod
+		}
+		key = canonical
+	}
+	value := table.get(key)
+	if value.Kind() != NilKind || raw || table.metatable.Kind() == NilKind {
+		return value, nil
+	}
+	return state.inherited(table, key)
+}
+
+// inherited follows a chain of __index tables for a canonical key missing from table.
+func (state *State) inherited(table *tableObject, key Value) (Value, error) {
+	for range maximumHandlerChain {
+		handler := state.tables.at(table.metatable.index()).value.get(state.events[eventIndex])
+		if handler.Kind() == NilKind {
+			return Nil(), nil
+		}
+		if handler.Kind() != TableKind {
+			return Nil(), errMetamethod
+		}
+		table = &state.tables.at(handler.index()).value
+		if value := table.get(key); value.Kind() != NilKind || table.metatable.Kind() == NilKind {
+			return value, nil
+		}
+	}
+	return Nil(), ErrHandlerChain
+}
+
+// write is the one raw table write. unless raw, a missing key in a table that has a metatable
+// reports errMetamethod instead of storing, so the caller continues with __newindex.
+func (state *State) write(tableValue, key, value Value, raw bool) error {
 	if tableValue.Kind() != TableKind {
 		return ErrTableExpected
 	}
+	table := &state.tables.at(tableValue.index()).value
 	if !plainKey(key) {
 		var err error
 		if key, err = canonicalKey(key); err != nil {
 			return err
 		}
 	}
-	return state.store(&state.tables.at(tableValue.index()).value, key, value)
+	if !raw && table.metatable.Kind() != NilKind {
+		slot := table.present(key)
+		if slot == nil {
+			return errMetamethod
+		}
+		if value.Kind() != NilKind {
+			// replacing a present value changes no counts, so the second lookup in store is skipped.
+			*slot = value
+			return nil
+		}
+	}
+	return state.store(table, key, value)
 }
 
 // setList stores an open result list starting at stack index first into consecutive array keys.
