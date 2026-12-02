@@ -15,9 +15,14 @@ func (compiler *functionCompiler) call(call *syntax.Call, destination, wanted in
 	firstArgument := destination + 1
 	if call.Receiver != nil {
 		compiler.expression(call.Receiver, firstArgument, 1)
-		key := compiler.reserve(1, at)
-		compiler.expression(call.Function.(*syntax.Index).Key, key, 1)
-		compiler.operation(bytecode.GetTable, destination, firstArgument, key, at)
+		method := call.Function.(*syntax.Index).Key
+		if key, constant := compiler.smallConstant(method); constant {
+			compiler.operation(bytecode.GetTableConstant, destination, firstArgument, key, at)
+		} else {
+			key := compiler.reserve(1, at)
+			compiler.expression(method, key, 1)
+			compiler.operation(bytecode.GetTable, destination, firstArgument, key, at)
+		}
 		firstArgument++
 	} else {
 		compiler.expression(call.Function, destination, 1)

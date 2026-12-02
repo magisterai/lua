@@ -193,6 +193,9 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 		return thread.indexFallback(left, right, destination, cause)
 	case bytecode.SetTable:
 		return Nil(), true, thread.assignFallback(register(instruction.Destination()), left, right, cause)
+	case bytecode.SetTableConstant:
+		key := frame.routine.constants[instruction.Left()]
+		return Nil(), true, thread.assignFallback(register(instruction.Destination()), key, right, cause)
 	case bytecode.Length, bytecode.Negate:
 		event := eventLength
 		if operation == bytecode.Negate {

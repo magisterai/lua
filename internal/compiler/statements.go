@@ -5,11 +5,13 @@ import (
 	"magisterai/lua/internal/syntax"
 )
 
+// a table target's key is a register, or a constant pool index when constantKey is set.
 type assignmentTarget struct {
-	binding variableBinding
-	table   int
-	key     int
-	isTable bool
+	binding     variableBinding
+	table       int
+	key         int
+	isTable     bool
+	constantKey bool
 }
 
 func (compiler *functionCompiler) target(expression syntax.Expression) assignmentTarget {
@@ -19,15 +21,23 @@ func (compiler *functionCompiler) target(expression syntax.Expression) assignmen
 			compiler.requireAssignable(name, binding)
 			return assignmentTarget{binding: binding}
 		}
-		table, key := compiler.reserve(1, at), compiler.reserve(1, at)
+		table := compiler.reserve(1, at)
 		environment, _ := compiler.lookup("_ENV", false)
 		compiler.read(environment, table, at)
+		if key, constant := compiler.smallText(name.Text, at); constant {
+			return assignmentTarget{table: table, key: key, isTable: true, constantKey: true}
+		}
+		key := compiler.reserve(1, at)
 		compiler.constant(key, bytecode.TextConstant(name.Text), at)
 		return assignmentTarget{table: table, key: key, isTable: true}
 	}
 	index := expression.(*syntax.Index)
-	table, key := compiler.reserve(1, at), compiler.reserve(1, at)
+	table := compiler.reserve(1, at)
 	compiler.expression(index.Table, table, 1)
+	if key, constant := compiler.smallConstant(index.Key); constant {
+		return assignmentTarget{table: table, key: key, isTable: true, constantKey: true}
+	}
+	key := compiler.reserve(1, at)
 	compiler.expression(index.Key, key, 1)
 	return assignmentTarget{table: table, key: key, isTable: true}
 }
@@ -73,7 +83,9 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 		compiler.values(statement.Values, first, len(targets), at)
 		for index := len(targets) - 1; index >= 0; index-- {
 			target := targets[index]
-			if target.isTable {
+			if target.constantKey {
+				compiler.operation(bytecode.SetTableConstant, target.table, target.key, first+index, at)
+			} else if target.isTable {
 				compiler.operation(bytecode.SetTable, target.table, target.key, first+index, at)
 			} else if target.binding.upvalue {
 				compiler.operation(bytecode.SetUpvalue, first+index, target.binding.index, 0, at)

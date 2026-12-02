@@ -198,20 +198,30 @@ func (compiler *functionCompiler) table(table *syntax.Table, destination int) {
 	arrayIndex := 1
 	for index, field := range table.Fields {
 		compiler.next = first
-		key := compiler.reserve(1, at)
-		value := compiler.reserve(1, at)
+		key, constant := 0, false
 		if field.Key == nil {
 			if index == len(table.Fields)-1 && multipleResults(field.Value) {
+				value := compiler.reserve(1, at)
 				compiler.expression(field.Value, value, -1)
 				compiler.operation(bytecode.SetListAll, destination, value, arrayIndex, at)
 				continue
 			}
-			compiler.constant(key, bytecode.Integer(int64(arrayIndex)), at)
+			key = compiler.constantIndex(bytecode.Integer(int64(arrayIndex)), at)
+			if constant = key < 256; !constant {
+				key = compiler.reserve(1, at)
+				compiler.constant(key, bytecode.Integer(int64(arrayIndex)), at)
+			}
 			arrayIndex++
-		} else {
+		} else if key, constant = compiler.smallConstant(field.Key); !constant {
+			key = compiler.reserve(1, at)
 			compiler.expression(field.Key, key, 1)
 		}
+		value := compiler.reserve(1, at)
 		compiler.expression(field.Value, value, 1)
-		compiler.operation(bytecode.SetTable, destination, key, value, at)
+		if constant {
+			compiler.operation(bytecode.SetTableConstant, destination, key, value, at)
+		} else {
+			compiler.operation(bytecode.SetTable, destination, key, value, at)
+		}
 	}
 }

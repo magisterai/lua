@@ -245,6 +245,11 @@ activation:
 				if err = thread.write(container, key, registers[instruction.Right()], false); err == nil {
 					continue
 				}
+			case bytecode.SetTableConstant:
+				if err = thread.write(registers[destination], constants[instruction.Left()],
+					registers[instruction.Right()], false); err == nil {
+					continue
+				}
 			case bytecode.Call:
 				thread.remaining, frame.instruction = remaining, position
 				function := base + destination

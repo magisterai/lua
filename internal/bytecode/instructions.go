@@ -47,6 +47,7 @@ const (
 	NumericForLoop
 	GenericForCall
 	GenericForLoop
+	SetTableConstant
 )
 
 // Instruction uses an 8-bit operation and three 8-bit operands.

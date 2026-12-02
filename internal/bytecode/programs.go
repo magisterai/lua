@@ -101,6 +101,8 @@ func validateRoutine(routine Routine, functionCount int) error {
 			valid = valid && register(left) && register(right)
 		case AddConstant, GetTableConstant:
 			valid = valid && register(left) && right < len(routine.Constants)
+		case SetTableConstant:
+			valid = valid && left < len(routine.Constants) && register(right)
 		case CompareJump:
 			if next >= len(routine.Instructions) || routine.Instructions[next].Operation() != Jump {
 				return fmt.Errorf("comparison at %d requires a jump extension", position)

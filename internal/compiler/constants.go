@@ -1,6 +1,9 @@
 package compiler
 
-import "magisterai/lua/internal/syntax"
+import (
+	"magisterai/lua/internal/bytecode"
+	"magisterai/lua/internal/syntax"
+)
 
 func (compiler *functionCompiler) beginLoop() *loopCompilation {
 	loop := &loopCompilation{registerBase: compiler.next, first: compiler.next}
@@ -18,4 +21,9 @@ func (compiler *functionCompiler) smallConstant(expression syntax.Expression) (i
 		return index, index < 256
 	}
 	return 0, false
+}
+
+func (compiler *functionCompiler) smallText(text string, at syntax.Position) (int, bool) {
+	index := compiler.constantIndex(bytecode.TextConstant(text), at)
+	return index, index < 256
 }

@@ -54,6 +54,10 @@ func (compiler *functionCompiler) name(name string, destination int, at syntax.P
 	}
 	table := compiler.reserve(1, at)
 	compiler.read(environment, table, at)
+	if key, constant := compiler.smallText(name, at); constant {
+		compiler.operation(bytecode.GetTableConstant, destination, table, key, at)
+		return
+	}
 	key := compiler.reserve(1, at)
 	compiler.constant(key, bytecode.TextConstant(name), at)
 	compiler.operation(bytecode.GetTable, destination, table, key, at)
