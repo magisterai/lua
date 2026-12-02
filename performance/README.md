@@ -4,6 +4,13 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Memory limits, loops, and metamethods
+
+The current [language-feature results](language-features.md) add a memory limit, `for` loops, and metamethod
+dispatch, and convert the shared workloads to `for` loops. Benchmarks whose workload is unchanged are up to 7.9%
+slower, inside the unchanged timing gate; one allocation-size check fails for a new state's first call.
+On the 21 converted and added programs, current time is 0.79–3.41 times native C with a median of 2.12.
+
 ## Shopify go-lua comparison
 
 The [four-engine comparison](shopify-comparison.md) adds the pinned Shopify Lua 5.2 implementation alongside
