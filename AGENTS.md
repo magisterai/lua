@@ -18,6 +18,13 @@ Downloaded reference checkouts under `refrences/` retain their upstream layout a
 - Target no more than 500 lines per file. Split larger files by responsibility within the existing package.
 - Do not shorten names or create unnecessary packages merely to satisfy a line or file-size target.
 
+## Comments
+
+- Write comments in lower case, including the first word. Identifiers keep their exact spelling.
+- Do not narrate code. A comment that restates what the next lines do should be deleted.
+- Add a comment only when the code cannot explain itself: an unusual choice made for performance,
+  an invariant another part of the code relies on, or a constraint imposed from outside.
+
 ## Packages and files
 
 - Group related behavior into cohesive packages with clear responsibilities.
