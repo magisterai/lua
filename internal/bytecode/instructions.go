@@ -1,0 +1,98 @@
+package bytecode
+
+// Operation identifies an experimental register instruction, not a C Lua bytecode opcode.
+type Operation uint8
+
+const (
+	LoadConstant Operation = iota + 1
+	LoadFunction
+	Move
+	Add
+	Subtract
+	Multiply
+	Divide
+	FloorDivide
+	Modulo
+	Equal
+	LessThan
+	Jump
+	JumpIfFalse
+	GetTable
+	SetTable
+	Call
+	TailCall
+	Return
+	LoadClosure
+	GetUpvalue
+	SetUpvalue
+	CloseUpvalues
+	CreateTable
+	Negate
+	Not
+	Length
+	LessEqual
+	Concatenate
+	CallAll
+	CallWithTailArguments
+	CallAllWithTailArguments
+	TailCallWithTailArguments
+	ReturnAll
+	LoadVarargs
+	LoadAllVarargs
+	SetListAll
+	AddConstant
+	GetTableConstant
+	CompareJump
+)
+
+// Instruction uses an 8-bit operation and three 8-bit operands.
+type Instruction uint32
+
+func Encode(operation Operation, destination, left, right uint8) Instruction {
+	return Instruction(operation) | Instruction(destination)<<8 | Instruction(left)<<16 | Instruction(right)<<24
+}
+
+func EncodeConstant(destination uint8, index uint16) Instruction {
+	return Instruction(LoadConstant) | Instruction(destination)<<8 | Instruction(index)<<16
+}
+
+func EncodeFunction(destination uint8, index uint16) Instruction {
+	return Instruction(LoadFunction) | Instruction(destination)<<8 | Instruction(index)<<16
+}
+
+func EncodeClosure(destination uint8, index uint16) Instruction {
+	return Instruction(LoadClosure) | Instruction(destination)<<8 | Instruction(index)<<16
+}
+
+// EncodeJump accepts a signed 24-bit displacement relative to the next instruction.
+func EncodeJump(displacement int32) Instruction {
+	if displacement < -1<<23 || displacement >= 1<<23 {
+		panic("jump displacement exceeds 24 bits")
+	}
+	return Instruction(Jump) | Instruction(uint32(displacement)<<8)
+}
+
+func EncodeConditionalJump(condition uint8, displacement int16) Instruction {
+	return Instruction(JumpIfFalse) | Instruction(condition)<<8 | Instruction(uint16(displacement))<<16
+}
+
+func (instruction Instruction) Operation() Operation { return Operation(instruction & 0xff) }
+func (instruction Instruction) Destination() int     { return int(instruction >> 8 & 0xff) }
+func (instruction Instruction) Left() int            { return int(instruction >> 16 & 0xff) }
+func (instruction Instruction) Right() int           { return int(instruction >> 24) }
+func (instruction Instruction) Index() int           { return int(instruction >> 16) }
+func (instruction Instruction) Displacement() int    { return int(int32(instruction) >> 8) }
+
+func (instruction Instruction) ConditionalDisplacement() int {
+	return int(int16(instruction >> 16))
+}
+
+// CompareJump consumes the following Jump word as its branch displacement.
+// The descriptor uses two comparison bits, an inversion bit, and a constant-right bit.
+const (
+	CompareEqual = iota
+	CompareLess
+	CompareLessEqual
+)
+const CompareInvert = 4
+const CompareConstant = 8

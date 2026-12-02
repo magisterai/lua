@@ -1,0 +1,35 @@
+# Downloaded source checkouts, reference documents, and reference tooling.
+/refrences/
+/references/
+
+# Local build outputs. Build executables into bin/ or build/.
+/bin/
+/build/
+*.test
+*.exe
+*.out
+
+# Local Go workspace overrides.
+go.work
+go.work.sum
+
+# Coverage reports and runtime profiles.
+/coverage/
+/coverage.out
+/coverage.html
+/performance/results/
+*.prof
+*.pprof
+
+# Local environment overrides; example configuration remains visible.
+.env
+.env.local
+.env.*.local
+
+# macOS metadata, editor settings, and editor temporary files.
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

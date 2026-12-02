@@ -1,0 +1,19 @@
+File: lua-continuations-final.test
+Type: alloc_objects
+Time: 2026-12-02 08:32:07 PST
+Showing nodes accounting for 77792610, 100% of 77801768 total
+Dropped 39 nodes (cum <= 389008)
+Showing top 12 nodes out of 16
+      flat  flat%   sum%        cum   cum%
+  30917031 39.74% 39.74%   39142175 50.31%  magisterai/lua.(*executionThread).describeFailure
+  16187514 20.81% 60.54%   16187514 20.81%  magisterai/lua.(*executionThread).receiveHostError
+   8225144 10.57% 71.12%    8225144 10.57%  magisterai/lua.(*executionThread).executionError (inline)
+   7618792  9.79% 80.91%   22462921 28.87%  magisterai/lua.CallContext.Raise
+   7503986  9.65% 90.55%    7503986  9.65%  errors.New (inline)
+   7340143  9.43%   100%    7340143  9.43%  fmt.Sprintf
+         0     0%   100%   77792610   100%  magisterai/lua.(*State).Call
+         0     0%   100%    7340143  9.43%  magisterai/lua.(*State).errorMessage
+         0     0%   100%   38650435 49.68%  magisterai/lua.(*executionThread).execute
+         0     0%   100%   77792610   100%  magisterai/lua.(*executionThread).invoke
+         0     0%   100%   38650435 49.68%  magisterai/lua.(*executionThread).invokeHost
+         0     0%   100%   77792610   100%  magisterai/lua.(*executionThread).run

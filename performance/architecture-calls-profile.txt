@@ -1,0 +1,22 @@
+File: lua-architecture-final.test
+Type: cpu
+Time: 2026-12-01 23:50:41 PST
+Duration: 3.75s, Total samples = 3.61s (96.37%)
+Showing nodes accounting for 3.60s, 99.72% of 3.61s total
+Dropped 1 node (cum <= 0.02s)
+      flat  flat%   sum%        cum   cum%
+     1.93s 53.46% 53.46%      3.61s   100%  magisterai/lua.(*executionThread).execute
+     0.60s 16.62% 70.08%      0.75s 20.78%  magisterai/lua.(*executionThread).enterFixed
+     0.32s  8.86% 78.95%      0.51s 14.13%  magisterai/lua.(*executionThread).finish
+     0.23s  6.37% 85.32%      0.23s  6.37%  runtime.memmove
+     0.21s  5.82% 91.14%      0.21s  5.82%  magisterai/lua.AddValues
+     0.13s  3.60% 94.74%      0.18s  4.99%  magisterai/lua.(*State).lessThan
+     0.08s  2.22% 96.95%      0.08s  2.22%  magisterai/lua.(*executionThread).resizeStack (inline)
+     0.05s  1.39% 98.34%      0.05s  1.39%  magisterai/lua.LessThanValues
+     0.03s  0.83% 99.17%      0.03s  0.83%  runtime.memclrNoHeapPointers
+     0.02s  0.55% 99.72%      0.02s  0.55%  magisterai/lua/internal/bytecode.Instruction.Destination (inline)
+         0     0% 99.72%      3.61s   100%  magisterai/lua.(*State).Call
+         0     0% 99.72%      3.61s   100%  magisterai/lua.(*executionThread).call
+         0     0% 99.72%      3.61s   100%  magisterai/lua.BenchmarkSource.func1
+         0     0% 99.72%      3.61s   100%  testing.(*B).launch
+         0     0% 99.72%      3.61s   100%  testing.(*B).runN

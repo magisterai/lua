@@ -1,0 +1,61 @@
+goos: darwin
+goarch: arm64
+pkg: magisterai/lua
+cpu: Apple M4 Pro
+BenchmarkRepresentationCopy/Handle16         	  412598	       851.2 ns/op	76996.95 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Handle16         	  448929	       570.9 ns/op	114790.86 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Handle16         	  433594	       632.0 ns/op	103702.54 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Handle16         	  476682	       770.9 ns/op	85012.31 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Handle16         	  328999	       678.6 ns/op	96575.15 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Handle16         	  488131	       590.2 ns/op	111044.44 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Handle16         	  419384	       588.5 ns/op	111354.82 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Pointer24        	  293805	       874.2 ns/op	112451.17 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Pointer24        	  299397	       845.2 ns/op	116312.04 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Pointer24        	  302125	       839.8 ns/op	117053.07 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Pointer24        	  304309	       886.0 ns/op	110954.17 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Pointer24        	  281817	       899.5 ns/op	109289.15 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Pointer24        	  269005	       847.5 ns/op	115996.09 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationCopy/Pointer24        	  299910	       835.9 ns/op	117605.17 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Handle16   	234479281	         1.096 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Handle16   	234218511	         1.007 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Handle16   	218891307	         1.006 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Handle16   	236706621	         0.9889 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Handle16   	237617684	         1.076 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Handle16   	208966246	         0.9680 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Handle16   	246799110	         0.9923 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Pointer24  	482614962	         0.5022 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Pointer24  	474327048	         0.5071 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Pointer24  	471593458	         0.5077 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Pointer24  	472872235	         0.5224 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Pointer24  	474356728	         0.5018 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Pointer24  	472037130	         0.5040 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationObjectRead/Pointer24  	478881007	         0.5032 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/Copy        	  467398	       610.8 ns/op	107294.25 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/Copy        	  474902	       593.2 ns/op	110487.78 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/Copy        	  476895	       605.7 ns/op	108199.78 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/Copy        	  448077	       695.1 ns/op	94279.86 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/Copy        	  479683	       594.7 ns/op	110199.88 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/Copy        	  455004	       579.5 ns/op	113085.57 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/Copy        	  445089	       602.5 ns/op	108771.41 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/ObjectRead  	475467999	         0.5052 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/ObjectRead  	475015894	         0.5110 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/ObjectRead  	474743403	         0.5057 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/ObjectRead  	475707925	         0.5063 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/ObjectRead  	473484063	         0.5053 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/ObjectRead  	476707930	         0.5054 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationPointer16/ObjectRead  	473310148	         0.5059 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Handle16     	    3198	     74071 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Handle16     	    3223	     74348 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Handle16     	    3267	     73196 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Handle16     	    2949	     71105 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Handle16     	    3349	     71174 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Handle16     	    3382	     70829 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Handle16     	    3376	     70807 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Pointer16    	      42	   6041086 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Pointer16    	      37	   5863340 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Pointer16    	      36	   5709259 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Pointer16    	      43	   5507665 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Pointer16    	      43	   5539126 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Pointer16    	      40	   5530806 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentationScalarGC/Pointer16    	      43	   5267533 ns/op	       0 B/op	       0 allocs/op
+PASS

@@ -1,0 +1,3992 @@
+{
+  "binaries": {
+    "after": {
+      "sha256": "ca4356a6c1fb9d3582311673c0585fba34cca073cd43fe6d526130a45cb00bd0",
+      "go_version": "go1.27.1",
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "DefaultGODEBUG": "tracebacklabels=0,x509sslcertoverrideplatform=0",
+        "GOARCH": "arm64",
+        "GOARM64": "v8.0",
+        "GOOS": "darwin"
+      }
+    },
+    "before": {
+      "sha256": "07a75031eb32301e538e1047a29fc3d86f4269fdd88d852ca75fdac8562cfd00",
+      "go_version": "go1.27.1",
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "DefaultGODEBUG": "tracebacklabels=0,x509sslcertoverrideplatform=0",
+        "GOARCH": "arm64",
+        "GOARM64": "v8.0",
+        "GOOS": "darwin"
+      }
+    }
+  },
+  "records": {
+    "after": {
+      "version": 1,
+      "recorded_at": "2026-12-02T17:08:20Z",
+      "go_version": "go1.27.1",
+      "operating_system": "darwin",
+      "architecture": "arm64",
+      "cpu": "Apple M4 Pro",
+      "machine": "yamato",
+      "processors": 1,
+      "pattern": "^BenchmarkTable(Partition|Traversal)",
+      "duration": "100ms",
+      "source_digest": "",
+      "settings": {
+        "CGO_ENABLED": "",
+        "GODEBUG": "",
+        "GOEXPERIMENT": "",
+        "GOFLAGS": "",
+        "GOGC": "",
+        "GOMEMLIMIT": ""
+      },
+      "benchmarks": {
+        "BenchmarkTablePartitionBuild/Stride1/Ascending": [
+          {
+            "nanoseconds": 217517,
+            "bytes": 96240,
+            "allocations": 33,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 211467,
+            "bytes": 96240,
+            "allocations": 33,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 208603,
+            "bytes": 96240,
+            "allocations": 33,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 212977,
+            "bytes": 96240,
+            "allocations": 33,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 213449,
+            "bytes": 96240,
+            "allocations": 33,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride1/Reverse": [
+          {
+            "nanoseconds": 177662,
+            "bytes": 65280,
+            "allocations": 8,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 174237,
+            "bytes": 65280,
+            "allocations": 8,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 172073,
+            "bytes": 65280,
+            "allocations": 8,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 173250,
+            "bytes": 65280,
+            "allocations": 8,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 176092,
+            "bytes": 65280,
+            "allocations": 8,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride1/Shuffled": [
+          {
+            "nanoseconds": 249471,
+            "bytes": 327424,
+            "allocations": 54,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 249559,
+            "bytes": 327424,
+            "allocations": 54,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 248599,
+            "bytes": 327424,
+            "allocations": 54,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 250766,
+            "bytes": 327424,
+            "allocations": 54,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 249898,
+            "bytes": 327424,
+            "allocations": 54,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride2/Ascending": [
+          {
+            "nanoseconds": 239348,
+            "bytes": 194656,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 239705,
+            "bytes": 194656,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 237561,
+            "bytes": 194656,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 241647,
+            "bytes": 194656,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 242131,
+            "bytes": 194656,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride2/Reverse": [
+          {
+            "nanoseconds": 190659,
+            "bytes": 130816,
+            "allocations": 9,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 189121,
+            "bytes": 130816,
+            "allocations": 9,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 188310,
+            "bytes": 130816,
+            "allocations": 9,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 193720,
+            "bytes": 130816,
+            "allocations": 9,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 190450,
+            "bytes": 130816,
+            "allocations": 9,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride2/Shuffled": [
+          {
+            "nanoseconds": 360976,
+            "bytes": 687744,
+            "allocations": 65,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 344657,
+            "bytes": 687744,
+            "allocations": 65,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 342678,
+            "bytes": 687744,
+            "allocations": 65,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 357895,
+            "bytes": 687744,
+            "allocations": 65,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 347955,
+            "bytes": 687744,
+            "allocations": 65,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride3/Ascending": [
+          {
+            "nanoseconds": 701946,
+            "bytes": 1960576,
+            "allocations": 167,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 704969,
+            "bytes": 1960576,
+            "allocations": 167,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 697500,
+            "bytes": 1960576,
+            "allocations": 167,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 694214,
+            "bytes": 1960576,
+            "allocations": 167,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 704272,
+            "bytes": 1960576,
+            "allocations": 167,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride3/Reverse": [
+          {
+            "nanoseconds": 229769,
+            "bytes": 229120,
+            "allocations": 11,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 230275,
+            "bytes": 229120,
+            "allocations": 11,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 228462,
+            "bytes": 229120,
+            "allocations": 11,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 233055,
+            "bytes": 229120,
+            "allocations": 11,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 230830,
+            "bytes": 229120,
+            "allocations": 11,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride3/Shuffled": [
+          {
+            "nanoseconds": 542797,
+            "bytes": 1340800,
+            "allocations": 75,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 537105,
+            "bytes": 1340800,
+            "allocations": 75,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 544193,
+            "bytes": 1340800,
+            "allocations": 75,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 551463,
+            "bytes": 1340800,
+            "allocations": 75,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 547414,
+            "bytes": 1340800,
+            "allocations": 75,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride4/Ascending": [
+          {
+            "nanoseconds": 643726,
+            "bytes": 1833344,
+            "allocations": 145,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 641979,
+            "bytes": 1833344,
+            "allocations": 145,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 653260,
+            "bytes": 1833344,
+            "allocations": 145,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 643733,
+            "bytes": 1833344,
+            "allocations": 145,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 654227,
+            "bytes": 1833344,
+            "allocations": 145,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride4/Reverse": [
+          {
+            "nanoseconds": 221652,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 221972,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 226113,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 224691,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 226256,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride4/Shuffled": [
+          {
+            "nanoseconds": 548588,
+            "bytes": 1471872,
+            "allocations": 76,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 546714,
+            "bytes": 1471872,
+            "allocations": 76,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 553546,
+            "bytes": 1471872,
+            "allocations": 76,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 553895,
+            "bytes": 1471872,
+            "allocations": 76,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 553911,
+            "bytes": 1471872,
+            "allocations": 76,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride64/Ascending": [
+          {
+            "nanoseconds": 471410,
+            "bytes": 1302272,
+            "allocations": 66,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 470616,
+            "bytes": 1302272,
+            "allocations": 66,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 475317,
+            "bytes": 1302272,
+            "allocations": 66,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 464197,
+            "bytes": 1302272,
+            "allocations": 66,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 466319,
+            "bytes": 1302272,
+            "allocations": 66,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride64/Reverse": [
+          {
+            "nanoseconds": 238190,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 238161,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 239046,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 237278,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 241923,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride64/Shuffled": [
+          {
+            "nanoseconds": 419163,
+            "bytes": 1091328,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 416241,
+            "bytes": 1091328,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 418660,
+            "bytes": 1091328,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 416878,
+            "bytes": 1091328,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 422671,
+            "bytes": 1091328,
+            "allocations": 42,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride8/Ascending": [
+          {
+            "nanoseconds": 620418,
+            "bytes": 1702400,
+            "allocations": 120,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 625228,
+            "bytes": 1702400,
+            "allocations": 120,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 653561,
+            "bytes": 1702400,
+            "allocations": 120,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 624597,
+            "bytes": 1702400,
+            "allocations": 120,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 622598,
+            "bytes": 1702400,
+            "allocations": 120,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride8/Reverse": [
+          {
+            "nanoseconds": 237382,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 238655,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 251261,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 244926,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 240140,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride8/Shuffled": [
+          {
+            "nanoseconds": 583947,
+            "bytes": 1471488,
+            "allocations": 68,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 546233,
+            "bytes": 1471488,
+            "allocations": 68,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 566160,
+            "bytes": 1471488,
+            "allocations": 68,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 542211,
+            "bytes": 1471488,
+            "allocations": 68,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 539570,
+            "bytes": 1471488,
+            "allocations": 68,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride1/Ascending": [
+          {
+            "nanoseconds": 4.412,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 3.829,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 4.109,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 3.98,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 4.028,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride1/Reverse": [
+          {
+            "nanoseconds": 4.032,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 3.755,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 4.46,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 3.979,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 4.051,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride1/Shuffled": [
+          {
+            "nanoseconds": 4.162,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 3.976,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 4.177,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 4.062,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          },
+          {
+            "nanoseconds": 3.795,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 32768
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride2/Ascending": [
+          {
+            "nanoseconds": 4.408,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 3.929,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 4.108,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 4.051,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 3.729,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride2/Reverse": [
+          {
+            "nanoseconds": 4.221,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 4.055,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 3.829,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 3.996,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 3.735,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride2/Shuffled": [
+          {
+            "nanoseconds": 4.292,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 4.064,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 3.974,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 3.976,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          },
+          {
+            "nanoseconds": 3.738,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 0,
+              "retained-B/table": 65536
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride3/Ascending": [
+          {
+            "nanoseconds": 6.69,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 6.933,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 6.593,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 7.165,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 7.217,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride3/Reverse": [
+          {
+            "nanoseconds": 7.187,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 7.06,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 7.257,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 7.052,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 7.231,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride3/Shuffled": [
+          {
+            "nanoseconds": 7.16,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 7.114,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 6.07,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 6.823,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          },
+          {
+            "nanoseconds": 6.974,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 4096,
+              "hash-slots/table": 1024,
+              "retained-B/table": 98304
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride4/Ascending": [
+          {
+            "nanoseconds": 4.219,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 3.733,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 3.728,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 4.117,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 4.16,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride4/Reverse": [
+          {
+            "nanoseconds": 4.23,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 3.733,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 3.726,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 4.258,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 4.07,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride4/Shuffled": [
+          {
+            "nanoseconds": 4.251,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 3.73,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 4.19,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 4.22,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 4.224,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 8192,
+              "hash-slots/table": 0,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride64/Ascending": [
+          {
+            "nanoseconds": 8.257,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.394,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.89,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.645,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.85,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride64/Reverse": [
+          {
+            "nanoseconds": 8.087,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.044,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.825,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.981,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.319,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride64/Shuffled": [
+          {
+            "nanoseconds": 8.174,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.017,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 7.969,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.651,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.249,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride8/Ascending": [
+          {
+            "nanoseconds": 8.272,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.446,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.899,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.529,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.962,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride8/Reverse": [
+          {
+            "nanoseconds": 7.831,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.139,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.142,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.618,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.276,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride8/Shuffled": [
+          {
+            "nanoseconds": 8.03,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.045,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.904,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.824,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.383,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTableTraversal/Stride1": [
+          {
+            "nanoseconds": 8959,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 9182,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 8785,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 9184,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 8301,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkTableTraversal/Stride2": [
+          {
+            "nanoseconds": 9805,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 9706,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 10186,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 10204,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 9729,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkTableTraversal/Stride64": [
+          {
+            "nanoseconds": 19239,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 23902,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 20379,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 20734,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 19051,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ]
+      }
+    },
+    "before": {
+      "version": 1,
+      "recorded_at": "2026-12-02T17:08:20Z",
+      "go_version": "go1.27.1",
+      "operating_system": "darwin",
+      "architecture": "arm64",
+      "cpu": "Apple M4 Pro",
+      "machine": "yamato",
+      "processors": 1,
+      "pattern": "^BenchmarkTable(Partition|Traversal)",
+      "duration": "100ms",
+      "source_digest": "",
+      "settings": {
+        "CGO_ENABLED": "",
+        "GODEBUG": "",
+        "GOEXPERIMENT": "",
+        "GOFLAGS": "",
+        "GOGC": "",
+        "GOMEMLIMIT": ""
+      },
+      "benchmarks": {
+        "BenchmarkTablePartitionBuild/Stride1/Ascending": [
+          {
+            "nanoseconds": 172870,
+            "bytes": 120048,
+            "allocations": 14,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          },
+          {
+            "nanoseconds": 170297,
+            "bytes": 120048,
+            "allocations": 14,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          },
+          {
+            "nanoseconds": 170814,
+            "bytes": 120048,
+            "allocations": 14,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          },
+          {
+            "nanoseconds": 168287,
+            "bytes": 120048,
+            "allocations": 14,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          },
+          {
+            "nanoseconds": 188669,
+            "bytes": 120048,
+            "allocations": 14,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride1/Reverse": [
+          {
+            "nanoseconds": 265099,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 256388,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 259665,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 253608,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 280779,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride1/Shuffled": [
+          {
+            "nanoseconds": 255246,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 257048,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 257586,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 253549,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 259680,
+            "bytes": 381936,
+            "allocations": 24,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride2/Ascending": [
+          {
+            "nanoseconds": 227992,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227041,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227648,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227138,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227662,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride2/Reverse": [
+          {
+            "nanoseconds": 224623,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227729,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228423,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227236,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 225682,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride2/Shuffled": [
+          {
+            "nanoseconds": 226063,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 237280,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227152,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 226983,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228803,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride3/Ascending": [
+          {
+            "nanoseconds": 227030,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229635,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227412,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 226661,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228576,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride3/Reverse": [
+          {
+            "nanoseconds": 226955,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227580,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227608,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227484,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229494,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride3/Shuffled": [
+          {
+            "nanoseconds": 224874,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228380,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228176,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 230118,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 233199,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride4/Ascending": [
+          {
+            "nanoseconds": 226840,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229012,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227532,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 230021,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 231147,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride4/Reverse": [
+          {
+            "nanoseconds": 227132,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227456,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228626,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 224779,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 230695,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride4/Shuffled": [
+          {
+            "nanoseconds": 228046,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229124,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229731,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 225436,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228962,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride64/Ascending": [
+          {
+            "nanoseconds": 227739,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228774,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228727,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227937,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 239445,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride64/Reverse": [
+          {
+            "nanoseconds": 227315,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 226594,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228970,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227986,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 232979,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride64/Shuffled": [
+          {
+            "nanoseconds": 229899,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 226620,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229707,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228203,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227564,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride8/Ascending": [
+          {
+            "nanoseconds": 229378,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 227770,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228221,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 226206,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228852,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride8/Reverse": [
+          {
+            "nanoseconds": 229564,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229075,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 230724,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 233516,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229476,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionBuild/Stride8/Shuffled": [
+          {
+            "nanoseconds": 227800,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228338,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 229701,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 230000,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 228195,
+            "bytes": 261888,
+            "allocations": 10,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride1/Ascending": [
+          {
+            "nanoseconds": 4.023,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          },
+          {
+            "nanoseconds": 3.77,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          },
+          {
+            "nanoseconds": 4.226,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          },
+          {
+            "nanoseconds": 3.73,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          },
+          {
+            "nanoseconds": 4.213,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 0,
+              "retained-B/table": 40960
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride1/Reverse": [
+          {
+            "nanoseconds": 4.074,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 4.243,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 4.235,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 4.184,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 4.223,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride1/Shuffled": [
+          {
+            "nanoseconds": 4.063,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 3.729,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 4.242,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 3.736,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          },
+          {
+            "nanoseconds": 4.212,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 2048,
+              "hash-slots/table": 4096,
+              "retained-B/table": 172032
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride2/Ascending": [
+          {
+            "nanoseconds": 8.954,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.031,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.708,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.256,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.376,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride2/Reverse": [
+          {
+            "nanoseconds": 8.551,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.382,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.901,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.035,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.557,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride2/Shuffled": [
+          {
+            "nanoseconds": 8.469,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.324,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.833,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.463,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.599,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride3/Ascending": [
+          {
+            "nanoseconds": 8.348,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.636,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.841,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.337,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.229,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride3/Reverse": [
+          {
+            "nanoseconds": 8.524,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.594,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.878,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.694,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.409,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride3/Shuffled": [
+          {
+            "nanoseconds": 8.638,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.155,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.624,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.376,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.708,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride4/Ascending": [
+          {
+            "nanoseconds": 8.926,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.443,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.311,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.555,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.518,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride4/Reverse": [
+          {
+            "nanoseconds": 8.738,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.134,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.512,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.469,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.51,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride4/Shuffled": [
+          {
+            "nanoseconds": 8.949,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.089,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.365,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 7.866,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.122,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride64/Ascending": [
+          {
+            "nanoseconds": 8.592,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 7.881,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.511,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.638,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.829,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride64/Reverse": [
+          {
+            "nanoseconds": 8.56,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.145,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.66,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.094,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.62,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride64/Shuffled": [
+          {
+            "nanoseconds": 8.379,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.037,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.501,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 7.928,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.153,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride8/Ascending": [
+          {
+            "nanoseconds": 8.413,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 7.955,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.534,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.022,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.002,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride8/Reverse": [
+          {
+            "nanoseconds": 8.652,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.295,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.63,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.26,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.985,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTablePartitionLookup/Stride8/Shuffled": [
+          {
+            "nanoseconds": 8.75,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.233,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 8.472,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 7.953,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          },
+          {
+            "nanoseconds": 9.343,
+            "bytes": 0,
+            "allocations": 0,
+            "metrics": {
+              "array-slots/table": 0,
+              "hash-slots/table": 4096,
+              "retained-B/table": 131072
+            }
+          }
+        ],
+        "BenchmarkTableTraversal/Stride1": [
+          {
+            "nanoseconds": 9726,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 10554,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 10213,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 10495,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 10551,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkTableTraversal/Stride2": [
+          {
+            "nanoseconds": 18724,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 20725,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 19612,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 20014,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 19943,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkTableTraversal/Stride64": [
+          {
+            "nanoseconds": 18876,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 19901,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 19821,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 19799,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 18580,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ]
+      }
+    }
+  }
+}

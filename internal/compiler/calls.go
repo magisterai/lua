@@ -1,0 +1,106 @@
+package compiler
+
+import (
+	"magisterai/lua/internal/bytecode"
+	"magisterai/lua/internal/syntax"
+)
+
+func (compiler *functionCompiler) call(call *syntax.Call, destination, wanted int, tail bool) {
+	at := call.Position()
+	argumentCount := len(call.Arguments)
+	if call.Receiver != nil {
+		argumentCount++
+	}
+	compiler.ensure(destination+max(1+argumentCount, wanted), at)
+	firstArgument := destination + 1
+	if call.Receiver != nil {
+		compiler.expression(call.Receiver, firstArgument, 1)
+		key := compiler.reserve(1, at)
+		compiler.expression(call.Function.(*syntax.Index).Key, key, 1)
+		compiler.operation(bytecode.GetTable, destination, firstArgument, key, at)
+		firstArgument++
+	} else {
+		compiler.expression(call.Function, destination, 1)
+	}
+	openArguments := false
+	for index, argument := range call.Arguments {
+		count := 1
+		if index == len(call.Arguments)-1 && multipleResults(argument) {
+			count, openArguments = -1, true
+		}
+		compiler.expression(argument, firstArgument+index, count)
+	}
+	operation := bytecode.Call
+	if tail {
+		operation = bytecode.TailCall
+		if openArguments {
+			operation = bytecode.TailCallWithTailArguments
+		}
+	} else if wanted < 0 {
+		operation = bytecode.CallAll
+		if openArguments {
+			operation = bytecode.CallAllWithTailArguments
+		}
+	} else if openArguments {
+		operation = bytecode.CallWithTailArguments
+	}
+	compiler.operation(operation, destination, argumentCount, max(0, wanted), at)
+}
+
+func (compiler *functionCompiler) values(values []syntax.Expression, destination, wanted int, at syntax.Position) {
+	compiler.ensure(destination+max(1, wanted), at)
+	for index, value := range values {
+		count := 1
+		if index == len(values)-1 {
+			count = max(0, wanted-index)
+		}
+		target := destination + index
+		if index >= wanted {
+			target = compiler.reserve(1, at)
+			count = 0
+		}
+		compiler.expression(value, target, count)
+	}
+	for index := len(values); index < wanted; index++ {
+		// A final expression already fills the entire requested result window.
+		if len(values) != 0 {
+			break
+		}
+		compiler.constant(destination+index, bytecode.Nil(), at)
+	}
+}
+
+func (compiler *functionCompiler) returnValues(statement *syntax.Return) {
+	at := statement.Position()
+	if len(statement.Values) == 0 {
+		compiler.operation(bytecode.Return, 0, 0, 0, at)
+		return
+	}
+	saved := compiler.next
+	defer func() { compiler.next = saved }()
+	if len(statement.Values) == 1 && !multipleResults(statement.Values[0]) {
+		first := compiler.operand(statement.Values[0])
+		compiler.operation(bytecode.Return, first, 1, 0, at)
+		return
+	}
+	first := compiler.reserve(len(statement.Values), at)
+	if len(statement.Values) == 1 {
+		if call, ok := statement.Values[0].(*syntax.Call); ok {
+			compiler.call(call, first, -1, true)
+			return
+		}
+	}
+	open := false
+	for index, value := range statement.Values {
+		count := 1
+		if index == len(statement.Values)-1 && multipleResults(value) {
+			count, open = -1, true
+		}
+		compiler.expression(value, first+index, count)
+	}
+	if open {
+		compiler.operation(bytecode.ReturnAll, first, 0, 0, at)
+	} else {
+		compiler.operation(bytecode.Return, first, len(statement.Values), 0, at)
+	}
+}

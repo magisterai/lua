@@ -1,0 +1,201 @@
+package lua
+
+import (
+	"fmt"
+	"math"
+	"sort"
+
+	"magisterai/lua/internal/bytecode"
+)
+
+// An upvalue is either an open (thread, integer stack index) or a closed Lua value.
+// A non-nil thread is the discriminator; the two states reuse value storage without unsafe.
+// No pointer addresses a slot inside the growable stack.
+type upvalue struct {
+	value  Value
+	thread *executionThread
+}
+
+func (capture *upvalue) stackIndex() int { return int(capture.value.payload) }
+
+func capturedValue(capture *upvalue) Value {
+	if capture.thread != nil {
+		return capture.thread.stack[capture.stackIndex()]
+	}
+	return capture.value
+}
+
+func (thread *executionThread) captureLocal(index int) *upvalue {
+	position := sort.Search(len(thread.openUpvalues), func(position int) bool {
+		return thread.openUpvalues[position].stackIndex() >= index
+	})
+	if position < len(thread.openUpvalues) && thread.openUpvalues[position].stackIndex() == index {
+		return thread.openUpvalues[position]
+	}
+	capture := &upvalue{value: Integer(int64(index)), thread: thread}
+	thread.openUpvalues = append(thread.openUpvalues, nil)
+	copy(thread.openUpvalues[position+1:], thread.openUpvalues[position:])
+	thread.openUpvalues[position] = capture
+	return capture
+}
+
+func (thread *executionThread) closeUpvalues(first int) {
+	for len(thread.openUpvalues) != 0 {
+		last := len(thread.openUpvalues) - 1
+		capture := thread.openUpvalues[last]
+		if capture.stackIndex() < first {
+			break
+		}
+		capture.value = thread.stack[capture.stackIndex()]
+		capture.thread = nil
+		thread.openUpvalues[last] = nil
+		thread.openUpvalues = thread.openUpvalues[:last]
+	}
+}
+
+type loadedRoutine struct {
+	*bytecode.Routine
+	constants []Value
+	// generalEntry routes calls through enter: variadic routines, and routines whose register
+	// window is large enough that enter's bulk copy and clear beat enterFixed's loops.
+	generalEntry bool
+}
+
+type loadedCode struct {
+	program  *bytecode.Program
+	routines []loadedRoutine
+	// This cache is weak: collection does not trace its handles.
+	functions []Value
+}
+
+// A Lua function refers directly to its loaded routine; a host function has none.
+type functionObject struct {
+	code     *loadedCode
+	routine  *loadedRoutine
+	upvalues []*upvalue
+	host     HostFunction
+}
+
+func (state *State) plainFunction(code *loadedCode, index int) Value {
+	value := code.functions[index]
+	if value.Kind() != FunctionKind || state.functions.find(value) == nil {
+		value = state.functions.allocate(
+			functionObject{code: code, routine: &code.routines[index]}, FunctionKind, state.owner)
+		code.functions[index] = value
+	}
+	return value
+}
+
+func (thread *executionThread) closure(parent Value, index, base int) Value {
+	function := &thread.functions.at(parent.index()).value
+	specifications := function.code.program.Routines[index].Captures
+	captures := make([]*upvalue, len(specifications))
+	for position, specification := range specifications {
+		if specification.Local {
+			captures[position] = thread.captureLocal(base + specification.Index)
+		} else {
+			captures[position] = function.upvalues[specification.Index]
+		}
+	}
+	return thread.functions.allocate(functionObject{
+		code: function.code, routine: &function.code.routines[index], upvalues: captures,
+	}, FunctionKind, thread.owner)
+}
+
+type LoadedProgram struct {
+	root      *Reference
+	roots     []*Reference
+	functions []Value
+}
+
+// Load materializes constants and supplies a fresh environment when the entry routine captures _ENV.
+func (state *State) Load(program *Program) (*LoadedProgram, error) {
+	return state.LoadWithEnvironment(program, Nil())
+}
+
+// LoadWithEnvironment binds the entry routine's sole upvalue to environment.
+// Nil requests a fresh table. Nested captured functions are created only by executing their parent.
+func (state *State) LoadWithEnvironment(program *Program, environment Value) (*LoadedProgram, error) {
+	if err := state.validate(environment); err != nil {
+		return nil, err
+	}
+	if program == nil || program.code == nil || len(program.code.Routines) == 0 {
+		return nil, fmt.Errorf("program is empty")
+	}
+	if len(program.code.Routines[0].Captures) > 1 {
+		return nil, fmt.Errorf("entry routine may capture only its environment")
+	}
+	code := &loadedCode{
+		program: program.code, routines: make([]loadedRoutine, len(program.code.Routines)),
+		functions: make([]Value, len(program.code.Routines)),
+	}
+	for position, routine := range program.code.Routines {
+		constants := make([]Value, len(routine.Constants))
+		for index, constant := range routine.Constants {
+			switch constant.Kind {
+			case bytecode.NilLiteral:
+				constants[index] = Nil()
+			case bytecode.BooleanLiteral:
+				constants[index] = Boolean(constant.Payload != 0)
+			case bytecode.IntegerLiteral:
+				constants[index] = Integer(int64(constant.Payload))
+			case bytecode.FloatLiteral:
+				constants[index] = Float(math.Float64frombits(constant.Payload))
+			case bytecode.StringLiteral:
+				constants[index] = state.intern(constant.Text)
+			}
+		}
+		code.routines[position] = loadedRoutine{
+			Routine: &program.code.Routines[position], constants: constants,
+			generalEntry: routine.Variadic || routine.Registers > fixedEntryRegisters,
+		}
+	}
+	loaded := &LoadedProgram{functions: make([]Value, len(program.code.Routines))}
+	for index, routine := range program.code.Routines {
+		var function Value
+		if len(routine.Captures) == 0 {
+			function = state.plainFunction(code, index)
+		} else if index == 0 {
+			if environment.Kind() == NilKind {
+				var err error
+				environment, err = state.NewTable(0)
+				if err != nil {
+					loaded.Close()
+					return nil, err
+				}
+			}
+			function = state.functions.allocate(functionObject{
+				code: code, routine: &code.routines[index], upvalues: []*upvalue{{value: environment}},
+			}, FunctionKind, state.owner)
+		} else {
+			continue
+		}
+		root, err := state.Retain(function)
+		if err != nil {
+			loaded.Close()
+			return nil, err
+		}
+		loaded.roots = append(loaded.roots, root)
+		loaded.functions[index] = function
+		if index == 0 {
+			loaded.root = root
+		}
+	}
+	return loaded, nil
+}
+
+func (program *LoadedProgram) Function(index int) (Value, error) {
+	if _, err := program.root.Value(); err != nil {
+		return Nil(), err
+	}
+	if index < 0 || index >= len(program.functions) || program.functions[index].Kind() != FunctionKind {
+		return Nil(), fmt.Errorf("function index is outside program or requires captured locals")
+	}
+	return program.functions[index], nil
+}
+
+func (program *LoadedProgram) Close() {
+	for _, root := range program.roots {
+		root.Close()
+	}
+}

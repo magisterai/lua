@@ -1,0 +1,77 @@
+{
+  "method": "Seven alternating pairs of the original and final compiled test binaries, direct execution, GOMAXPROCS=1, -test.cpu 1, 200ms, no race/coverage.",
+  "original": [
+    {
+      "nanoseconds": 865.3,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 630.4,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 614.3,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 624.3,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 694.7,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 741,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 874.8,
+      "bytes": 0,
+      "allocations": 0
+    }
+  ],
+  "current": [
+    {
+      "nanoseconds": 661.1,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 661.3,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 723.3,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 700.6,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 816,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 618.1,
+      "bytes": 0,
+      "allocations": 0
+    },
+    {
+      "nanoseconds": 614.5,
+      "bytes": 0,
+      "allocations": 0
+    }
+  ]
+}

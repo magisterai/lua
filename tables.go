@@ -1,0 +1,174 @@
+package lua
+
+import (
+	"errors"
+	"math"
+)
+
+var (
+	ErrTableExpected       = errors.New("table value required")
+	ErrInvalidIterationKey = errors.New("invalid key to next")
+	ErrInvalidKey          = errors.New("table key is nil or NaN")
+)
+
+type tableObject struct {
+	array            []Value
+	entries          tableEntries
+	weakKeys         bool
+	weakValues       bool
+	weakTracked      bool
+	finalizerTracked bool
+	finalizer        Finalizer
+	finalizerOrder   uint64
+}
+
+func (state *State) NewTable(arrayCapacity int) (Value, error) {
+	if state.closed {
+		return Nil(), ErrClosedState
+	}
+	if arrayCapacity < 0 || arrayCapacity > maximumArraySlots {
+		return Nil(), errors.New("array capacity outside experimental limit")
+	}
+	return state.newTable(arrayCapacity), nil
+}
+
+func (state *State) newTable(arrayCapacity int) Value {
+	table := tableObject{}
+	if arrayCapacity != 0 {
+		table.array = make([]Value, arrayCapacity)
+	}
+	return state.tables.allocate(table, TableKind, state.owner)
+}
+
+func (state *State) table(value Value) (*tableObject, error) {
+	slot := resolveSlot(state, &state.tables, value, TableKind)
+	if slot == nil {
+		return nil, state.objectError(value, ErrTableExpected)
+	}
+	return &slot.value, nil
+}
+
+// Only nil and float keys need normalization. plainKey inlines, so the interpreter skips the
+// call for every other key; canonicalKey remains the only normalization rule.
+func plainKey(key Value) bool { return key.Kind() != NilKind && key.Kind() != FloatKind }
+
+func canonicalKey(key Value) (Value, error) {
+	if plainKey(key) {
+		return key, nil
+	}
+	if key.Kind() == NilKind {
+		return Nil(), ErrInvalidKey
+	}
+	number := math.Float64frombits(key.payload)
+	if math.IsNaN(number) {
+		return Nil(), ErrInvalidKey
+	}
+	if integer, exact := exactInteger(number); exact {
+		return Integer(integer), nil
+	}
+	return key, nil
+}
+
+func (state *State) Get(tableValue, key Value) (Value, error) {
+	slot := resolveSlot(state, &state.tables, tableValue, TableKind)
+	if slot == nil {
+		return Nil(), state.objectError(tableValue, ErrTableExpected)
+	}
+	table := &slot.value
+	if err := state.validate(key); err != nil {
+		return Nil(), err
+	}
+	key, err := canonicalKey(key)
+	if err != nil {
+		// Reading with nil or NaN is a miss; assigning such keys is an error.
+		return Nil(), nil
+	}
+	return table.get(key), nil
+}
+
+// arraySlot is the only rule deciding whether a canonical key addresses the array part.
+// It inlines, so the interpreter applies it directly and get/set begin with the same call.
+func (table *tableObject) arraySlot(key Value) *Value {
+	if key.Kind() == IntegerKind && key.payload-1 < uint64(len(table.array)) {
+		return &table.array[key.payload-1]
+	}
+	return nil
+}
+
+func (table *tableObject) get(key Value) Value {
+	if slot := table.arraySlot(key); slot != nil {
+		return *slot
+	}
+	return table.entries.get(key)
+}
+
+func (state *State) Set(tableValue, key, value Value) error {
+	slot := resolveSlot(state, &state.tables, tableValue, TableKind)
+	if slot == nil {
+		return state.objectError(tableValue, ErrTableExpected)
+	}
+	table := &slot.value
+	if err := state.validate(key); err != nil {
+		return err
+	}
+	if err := state.validate(value); err != nil {
+		return err
+	}
+	key, err := canonicalKey(key)
+	if err != nil {
+		return err
+	}
+	table.set(key, value)
+	return nil
+}
+
+func (table *tableObject) set(key, value Value) {
+	if slot := table.arraySlot(key); slot != nil {
+		*slot = value
+		return
+	}
+	if key.Kind() == IntegerKind && key.payload == uint64(len(table.array))+1 &&
+		len(table.array) < maximumArraySlots && table.entries.live == 0 && value.Kind() != NilKind {
+		// A consecutive append with no hashed entries needs neither a scan nor migration.
+		table.array = append(table.array, value)
+		return
+	}
+	if position := table.entries.find(key); position >= 0 {
+		table.entries.replace(position, value)
+		return
+	}
+	if value.Kind() == NilKind {
+		return
+	}
+	if (table.entries.used+1)*4 >= len(table.entries.slots)*3 {
+		table.repartition(key)
+		if slot := table.arraySlot(key); slot != nil {
+			*slot = value
+			return
+		}
+	}
+	table.entries.insert(key, value)
+}
+
+// TableLength returns a valid Lua border. Sparse-table traversal order is unspecified.
+func (state *State) TableLength(tableValue Value) (int64, error) {
+	table, err := state.table(tableValue)
+	if err != nil {
+		return 0, err
+	}
+	return table.length(), nil
+}
+
+// SetWeakness configures the collection prototype directly; Lua metatables are not implemented yet.
+func (state *State) SetWeakness(tableValue Value, weakKeys, weakValues bool) error {
+	table, err := state.table(tableValue)
+	if err != nil {
+		return err
+	}
+	table.weakKeys, table.weakValues = weakKeys, weakValues
+	if (weakKeys || weakValues) && !table.weakTracked {
+		state.weakTables = append(state.weakTables, tableValue)
+		table.weakTracked = true
+	}
+	return nil
+}

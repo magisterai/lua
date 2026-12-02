@@ -1,0 +1,304 @@
+package lua
+
+import (
+	"errors"
+	"sort"
+)
+
+var ErrCollectionActive = errors.New("collection cannot run recursively or during state shutdown")
+
+// Finalizer is an experimental host callback, not yet a Lua __gc metamethod.
+type Finalizer func(*State, Value) error
+
+type CollectionStats struct {
+	Released  int
+	Finalized int
+	Warnings  []error
+}
+
+type finalization struct {
+	value    Value
+	callback Finalizer
+	order    uint64
+}
+
+func (state *State) SetFinalizer(tableValue Value, finalizer Finalizer) error {
+	table, err := state.table(tableValue)
+	if err != nil {
+		return err
+	}
+	state.finalizerOrder++
+	table.finalizer, table.finalizerOrder = finalizer, state.finalizerOrder
+	if finalizer != nil && !table.finalizerTracked {
+		state.finalizerTables = append(state.finalizerTables, tableValue)
+		table.finalizerTracked = true
+	}
+	return nil
+}
+
+// Collect is a full, synchronous collection prototype. No automatic or incremental collector exists yet.
+func (state *State) Collect() (CollectionStats, error) {
+	if state.closed {
+		return CollectionStats{}, ErrClosedState
+	}
+	if state.collecting {
+		return CollectionStats{}, ErrCollectionActive
+	}
+	state.collecting = true
+	defer func() { state.collecting = false }()
+	state.compactTrackedTables()
+	state.strings.clearMarks()
+	state.tables.clearMarks()
+	state.functions.clearMarks()
+	tracer := collector{state: state}
+	for _, value := range state.roots {
+		tracer.mark(value)
+	}
+	for _, value := range state.thread.stack[:state.thread.stackTop] {
+		tracer.mark(value)
+	}
+	for _, frame := range state.thread.frames {
+		tracer.mark(frame.function)
+	}
+	for _, value := range state.thread.hostRoots {
+		tracer.mark(value)
+	}
+	if failure := state.thread.pendingFailure; failure != nil {
+		tracer.mark(failure.value)
+	}
+	tracer.converge()
+	tracer.clearWeakValues()
+	pending := state.pendingFinalizers(false)
+	for _, finalizer := range pending {
+		tracer.mark(finalizer.value)
+	}
+	tracer.converge()
+	// Finalization may have made previously unreachable weak tables reachable.
+	// Clear their dead values too, before those values' handles are swept.
+	tracer.clearWeakValues()
+	tracer.clearWeakKeys()
+	stats := CollectionStats{}
+	stats.Released += state.strings.sweep(func(object stringObject) { delete(state.interned, object.text) })
+	stats.Released += state.tables.sweep(nil)
+	stats.Released += state.functions.sweep(nil)
+	state.runFinalizers(pending, &stats)
+	return stats, nil
+}
+
+func (state *State) pendingFinalizers(includeLive bool) []finalization {
+	var pending []finalization
+	for _, value := range state.finalizerTables {
+		slot := state.tables.find(value)
+		if slot == nil || slot.value.finalizer == nil || slot.marked && !includeLive {
+			continue
+		}
+		pending = append(pending, finalization{
+			value:    value,
+			callback: slot.value.finalizer, order: slot.value.finalizerOrder,
+		})
+	}
+	sort.Slice(pending, func(left, right int) bool { return pending[left].order > pending[right].order })
+	return pending
+}
+
+func (state *State) runFinalizers(pending []finalization, stats *CollectionStats) {
+	for _, finalizer := range pending {
+		slot := state.tables.find(finalizer.value)
+		// Clear the old registration before running code that may register it again.
+		slot.value.finalizer = nil
+		if err := finalizer.callback(state, finalizer.value); err != nil {
+			stats.Warnings = append(stats.Warnings, err)
+		}
+		stats.Finalized++
+	}
+}
+
+// Close runs registered finalizers and releases state-owned storage. Call it explicitly.
+func (state *State) Close() (CollectionStats, error) {
+	if state.closed {
+		return CollectionStats{}, nil
+	}
+	if state.collecting || state.thread.executing {
+		return CollectionStats{}, ErrCollectionActive
+	}
+	state.collecting = true
+	stats := CollectionStats{}
+	state.runFinalizers(state.pendingFinalizers(true), &stats)
+	state.closed, state.collecting = true, false
+	state.strings = arena[stringObject]{}
+	state.tables = arena[tableObject]{}
+	state.functions = arena[functionObject]{}
+	state.interned, state.roots, state.thread.stack, state.thread.frames = nil, nil, nil, nil
+	state.thread.openUpvalues, state.thread.argumentScratch = nil, nil
+	state.weakTables, state.finalizerTables = nil, nil
+	state.thread.hostRoots, state.thread.pendingFailure = nil, nil
+	return stats, nil
+}
+
+type collector struct {
+	state *State
+	work  []Value
+	codes map[*loadedCode]bool
+}
+
+func (tracer *collector) mark(value Value) bool {
+	if !value.isObject() || value.owner() != tracer.state.owner {
+		return false
+	}
+	var marked *bool
+	switch value.Kind() {
+	case StringKind:
+		if slot := tracer.state.strings.find(value); slot != nil {
+			marked = &slot.marked
+		}
+	case TableKind:
+		if slot := tracer.state.tables.find(value); slot != nil {
+			marked = &slot.marked
+		}
+	case FunctionKind:
+		if slot := tracer.state.functions.find(value); slot != nil {
+			marked = &slot.marked
+		}
+	}
+	if marked == nil || *marked {
+		return false
+	}
+	*marked = true
+	tracer.work = append(tracer.work, value)
+	return true
+}
+
+func (tracer *collector) marked(value Value) bool {
+	if !value.isObject() {
+		return true
+	}
+	switch value.Kind() {
+	case StringKind:
+		slot := tracer.state.strings.find(value)
+		return slot != nil && slot.marked
+	case TableKind:
+		slot := tracer.state.tables.find(value)
+		return slot != nil && slot.marked
+	case FunctionKind:
+		slot := tracer.state.functions.find(value)
+		return slot != nil && slot.marked
+	default:
+		return false
+	}
+}
+
+func weakCollectible(value Value) bool {
+	// Lua strings have value identity and do not disappear solely because an edge is weak.
+	return value.Kind() == TableKind || value.Kind() == FunctionKind
+}
+
+func (tracer *collector) drain() {
+	for len(tracer.work) != 0 {
+		value := tracer.work[len(tracer.work)-1]
+		tracer.work = tracer.work[:len(tracer.work)-1]
+		switch value.Kind() {
+		case FunctionKind:
+			function := &tracer.state.functions.find(value).value
+			if function.code != nil && !tracer.codes[function.code] {
+				if tracer.codes == nil {
+					tracer.codes = make(map[*loadedCode]bool)
+				}
+				tracer.codes[function.code] = true
+				for _, routine := range function.code.routines {
+					for _, constant := range routine.constants {
+						tracer.mark(constant)
+					}
+				}
+			}
+			for _, capture := range function.upvalues {
+				tracer.mark(capturedValue(capture))
+			}
+		case TableKind:
+			table := &tracer.state.tables.find(value).value
+			for _, element := range table.array {
+				if !table.weakValues || !weakCollectible(element) {
+					tracer.mark(element)
+				}
+			}
+			for _, entry := range table.entries.slots {
+				if entry.value.Kind() == NilKind {
+					continue
+				}
+				key, element := entry.key, entry.value
+				if !table.weakKeys || !weakCollectible(key) {
+					tracer.mark(key)
+				}
+				strongValue := !table.weakValues && (!table.weakKeys || tracer.marked(key))
+				if strongValue || !weakCollectible(element) {
+					tracer.mark(element)
+				}
+			}
+		}
+	}
+}
+
+func (tracer *collector) converge() {
+	for {
+		tracer.drain()
+		changed := false
+		for _, handle := range tracer.state.weakTables {
+			slot := tracer.state.tables.find(handle)
+			if slot == nil || !slot.marked || !slot.value.weakKeys || slot.value.weakValues {
+				continue
+			}
+			for _, entry := range slot.value.entries.slots {
+				if entry.value.Kind() == NilKind {
+					continue
+				}
+				key, value := entry.key, entry.value
+				if tracer.marked(key) && tracer.mark(value) {
+					changed = true
+				}
+			}
+		}
+		if !changed {
+			return
+		}
+	}
+}
+
+func (tracer *collector) clearWeakValues() {
+	for _, handle := range tracer.state.weakTables {
+		slot := tracer.state.tables.find(handle)
+		if slot == nil || !slot.marked || !slot.value.weakValues {
+			continue
+		}
+		for position, value := range slot.value.array {
+			if weakCollectible(value) && !tracer.marked(value) {
+				slot.value.array[position] = Nil()
+			}
+		}
+		for position, entry := range slot.value.entries.slots {
+			if entry.value.Kind() == NilKind {
+				continue
+			}
+			value := entry.value
+			if weakCollectible(value) && !tracer.marked(value) {
+				slot.value.entries.remove(position)
+			}
+		}
+	}
+}
+
+func (tracer *collector) clearWeakKeys() {
+	for _, handle := range tracer.state.weakTables {
+		slot := tracer.state.tables.find(handle)
+		if slot == nil || !slot.marked || !slot.value.weakKeys {
+			continue
+		}
+		for position, entry := range slot.value.entries.slots {
+			if entry.value.Kind() == NilKind {
+				continue
+			}
+			key := entry.key
+			if weakCollectible(key) && !tracer.marked(key) {
+				slot.value.entries.remove(position)
+			}
+		}
+	}
+}

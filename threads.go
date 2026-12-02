@@ -1,0 +1,22 @@
+package lua
+
+// executionThread owns activation state. State owns the shared object heap and host roots.
+// The initial public API runs one main thread; additional threads must be registered as GC roots.
+type executionThread struct {
+	*State
+	stack            []Value
+	stackTop         int
+	frames           []callFrame
+	openUpvalues     []*upvalue
+	argumentScratch  []Value
+	executing        bool
+	instructionLimit uint64
+	frameLimit       int
+	remaining        uint64
+	interrupted      error
+	activeHost       uint64
+	nextHost         uint64
+	hostDepth        int
+	hostRoots        []Value
+	pendingFailure   *executionFailure
+}

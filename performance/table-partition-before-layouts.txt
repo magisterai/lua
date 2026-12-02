@@ -1,0 +1,44 @@
+goos: darwin
+goarch: arm64
+pkg: magisterai/lua
+cpu: Apple M4 Pro
+BenchmarkTablePartitionLookup/Stride1/Ascending         	       1	       125.0 ns/op	      2048 array-slots/table	         0 hash-slots/table	     40960 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride1/Reverse           	       1	       167.0 ns/op	      2048 array-slots/table	      4096 hash-slots/table	    172032 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride1/Shuffled          	       1	        84.00 ns/op	      2048 array-slots/table	      4096 hash-slots/table	    172032 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride2/Ascending         	       1	        83.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride2/Reverse           	       1	        84.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride2/Shuffled          	       1	        42.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride3/Ascending         	       1	       166.0 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride3/Reverse           	       1	        41.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride3/Shuffled          	       1	        83.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride4/Ascending         	       1	        84.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride4/Reverse           	       1	        83.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride4/Shuffled          	       1	        42.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride8/Ascending         	       1	        42.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride8/Reverse           	       1	        41.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride8/Shuffled          	       1	        42.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride64/Ascending        	       1	        41.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride64/Reverse          	       1	        42.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionLookup/Stride64/Shuffled         	       1	        42.00 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	       0 B/op	       0 allocs/op
+BenchmarkTablePartitionBuild/Stride1/Ascending          	       1	    172083 ns/op	      2048 array-slots/table	         0 hash-slots/table	     40960 retained-B/table	  120048 B/op	      14 allocs/op
+BenchmarkTablePartitionBuild/Stride1/Reverse            	       1	    284042 ns/op	      2048 array-slots/table	      4096 hash-slots/table	    172032 retained-B/table	  381936 B/op	      24 allocs/op
+BenchmarkTablePartitionBuild/Stride1/Shuffled           	       1	    245334 ns/op	      2048 array-slots/table	      4096 hash-slots/table	    172032 retained-B/table	  381936 B/op	      24 allocs/op
+BenchmarkTablePartitionBuild/Stride2/Ascending          	       1	    223250 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride2/Reverse            	       1	    221292 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride2/Shuffled           	       1	    234583 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride3/Ascending          	       1	    219292 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride3/Reverse            	       1	    232250 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride3/Shuffled           	       1	    230625 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride4/Ascending          	       1	    238708 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride4/Reverse            	       1	    220291 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride4/Shuffled           	       1	    234209 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride8/Ascending          	       1	    215583 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride8/Reverse            	       1	    219125 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride8/Shuffled           	       1	    221417 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride64/Ascending         	       1	    213625 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride64/Reverse           	       1	    218250 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTablePartitionBuild/Stride64/Shuffled          	       1	    217542 ns/op	         0 array-slots/table	      4096 hash-slots/table	    131072 retained-B/table	  261888 B/op	      10 allocs/op
+BenchmarkTableTraversal/Stride1                         	       1	     11250 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTableTraversal/Stride2                         	       1	     36208 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTableTraversal/Stride64                        	       1	     35958 ns/op	       0 B/op	       0 allocs/op
+PASS

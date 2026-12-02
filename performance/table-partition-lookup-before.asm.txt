@@ -1,0 +1,147 @@
+TEXT magisterai/lua.(*State).Get(SB) /private/tmp/lua-partition-baseline/tables.go
+  tables.go:67		0x1001d0440		f9400b90		MOVD 16(R28), R16				
+  tables.go:67		0x1001d0444		eb3063ff		CMP R16, RSP					
+  tables.go:67		0x1001d0448		54000b29		BLS 89(PC)					
+  tables.go:67		0x1001d044c		f81b0ffe		MOVD.W R30, -80(RSP)				
+  tables.go:67		0x1001d0450		f81f83fd		MOVD R29, -8(RSP)				
+  tables.go:67		0x1001d0454		d10023fd		SUB $8, RSP, R29				
+  tables.go:68		0x1001d0458		39402005		MOVBU 8(R0), R5					
+  objects.go:12		0x1001d045c		370000e5		TBNZ $0, R5, 7(PC)				
+  objects.go:12		0x1001d0460		f9400005		MOVD (R0), R5					
+  objects.go:12		0x1001d0464		d378dca5		LSL $8, R5, R5					
+  objects.go:12		0x1001d0468		d28000a6		MOVD $5, R6					
+  objects.go:12		0x1001d046c		aa0600a5		ORR R6, R5, R5					
+  objects.go:12		0x1001d0470		eb05005f		CMP R5, R2					
+  objects.go:12		0x1001d0474		54000060		BEQ 3(PC)					
+  tables.go:68		0x1001d0478		aa1f03e5		MOVD ZR, R5					
+  tables.go:68		0x1001d047c		14000017		JMP 23(PC)					
+  arena.go:47		0x1001d0480		b9406805		MOVWU 104(R0), R5				
+  arena.go:47		0x1001d0484		6b05003f		CMPW R5, R1					
+  arena.go:47		0x1001d0488		54000063		BCC 3(PC)					
+  tables.go:68		0x1001d048c		aa1f03e5		MOVD ZR, R5					
+  objects.go:15		0x1001d0490		14000012		JMP 18(PC)					
+  arena.go:58		0x1001d0494		a9451805		LDP 80(R0), (R5, R6)				
+  arena.go:58		0x1001d0498		d3457c27		UBFX $5, R1, $27, R7				
+  arena.go:50		0x1001d049c		d503201f		NOOP						
+  arena.go:58		0x1001d04a0		eb0700df		CMP R7, R6					
+  arena.go:58		0x1001d04a4		54000809		BLS 64(PC)					
+  arena.go:58		0x1001d04a8		f86778a5		MOVD (R5)(R7<<3), R5				
+  arena.go:58		0x1001d04ac		398000bb		MOVB (R5), R27					
+  arena.go:58		0x1001d04b0		92401026		AND $31, R1, R6					
+  arena.go:58		0x1001d04b4		d2800d07		MOVD $104, R7					
+  arena.go:58		0x1001d04b8		9b0714c5		MADD R7, R5, R6, R5				
+  arena.go:51		0x1001d04bc		394190a6		MOVBU 100(R5), R6				
+  arena.go:51		0x1001d04c0		360000a6		TBZ $0, R6, 5(PC)				
+  arena.go:51		0x1001d04c4		b94060a6		MOVWU 96(R5), R6				
+  arena.go:51		0x1001d04c8		d360fc27		LSR $32, R1, R7					
+  arena.go:51		0x1001d04cc		6b0700df		CMPW R7, R6					
+  arena.go:51		0x1001d04d0		54000040		BEQ 2(PC)					
+  tables.go:68		0x1001d04d4		aa1f03e5		MOVD ZR, R5					
+  tables.go:69		0x1001d04d8		b4000465		CBZ R5, 35(PC)					
+  objects.go:12		0x1001d04dc		f9001be4		MOVD R4, 48(RSP)				
+  objects.go:12		0x1001d04e0		f90017e3		MOVD R3, 40(RSP)				
+  tables.go:68		0x1001d04e4		f9001fe5		MOVD R5, 56(RSP)				
+  tables.go:73		0x1001d04e8		aa0303e1		MOVD R3, R1					
+  tables.go:73		0x1001d04ec		aa0403e2		MOVD R4, R2					
+  tables.go:73		0x1001d04f0		97fffb44		CALL magisterai/lua.(*State).validate(SB)	
+  tables.go:73		0x1001d04f4		b50002a0		CBNZ R0, 21(PC)					
+  tables.go:76		0x1001d04f8		f94017e0		MOVD 40(RSP), R0				
+  tables.go:76		0x1001d04fc		f9401be1		MOVD 48(RSP), R1				
+  tables.go:76		0x1001d0500		97ffffa8		CALL magisterai/lua.canonicalKey(SB)		
+  tables.go:77		0x1001d0504		b4000102		CBZ R2, 8(PC)					
+  tables.go:79		0x1001d0508		aa1f03e0		MOVD ZR, R0					
+  tables.go:79		0x1001d050c		aa1f03e1		MOVD ZR, R1					
+  tables.go:79		0x1001d0510		aa1f03e2		MOVD ZR, R2					
+  tables.go:79		0x1001d0514		aa1f03e3		MOVD ZR, R3					
+  tables.go:79		0x1001d0518		f85f83fd		MOVD -8(RSP), R29				
+  tables.go:79		0x1001d051c		f84507fe		MOVD.P 80(RSP), R30				
+  tables.go:79		0x1001d0520		d65f03c0		RET						
+  tables.go:81		0x1001d0524		aa0103e2		MOVD R1, R2					
+  tables.go:81		0x1001d0528		aa0003e1		MOVD R0, R1					
+  tables.go:81		0x1001d052c		f9401fe0		MOVD 56(RSP), R0				
+  tables.go:81		0x1001d0530		94000028		CALL magisterai/lua.(*tableObject).get(SB)	
+  tables.go:81		0x1001d0534		aa1f03e2		MOVD ZR, R2					
+  tables.go:81		0x1001d0538		aa1f03e3		MOVD ZR, R3					
+  tables.go:81		0x1001d053c		f85f83fd		MOVD -8(RSP), R29				
+  tables.go:81		0x1001d0540		f84507fe		MOVD.P 80(RSP), R30				
+  tables.go:81		0x1001d0544		d65f03c0		RET						
+  tables.go:74		0x1001d0548		aa0003e2		MOVD R0, R2					
+  tables.go:74		0x1001d054c		aa0103e3		MOVD R1, R3					
+  tables.go:74		0x1001d0550		aa1f03e0		MOVD ZR, R0					
+  tables.go:74		0x1001d0554		aa1f03e1		MOVD ZR, R1					
+  tables.go:74		0x1001d0558		f85f83fd		MOVD -8(RSP), R29				
+  tables.go:74		0x1001d055c		f84507fe		MOVD.P 80(RSP), R30				
+  tables.go:74		0x1001d0560		d65f03c0		RET						
+  tables.go:70		0x1001d0564		b000147b		ADRP 2674688(PC), R27				
+  tables.go:70		0x1001d0568		9134c37b		ADD $3376, R27, R27				
+  tables.go:70		0x1001d056c		a9401363		LDP (R27), (R3, R4)				
+  tables.go:70		0x1001d0570		f90013e3		MOVD R3, 32(RSP)				
+  tables.go:70		0x1001d0574		f90023e4		MOVD R4, 64(RSP)				
+  objects.go:20		0x1001d0578		97fffb22		CALL magisterai/lua.(*State).validate(SB)	
+  objects.go:20		0x1001d057c		f100001f		CMP $0, R0					
+  tables.go:70		0x1001d0580		f94013e3		MOVD 32(RSP), R3				
+  tables.go:70		0x1001d0584		9a831002		CSEL NE, R0, R3, R2				
+  tables.go:70		0x1001d0588		f94023e3		MOVD 64(RSP), R3				
+  tables.go:70		0x1001d058c		9a831023		CSEL NE, R1, R3, R3				
+  tables.go:70		0x1001d0590		aa1f03e0		MOVD ZR, R0					
+  tables.go:70		0x1001d0594		aa1f03e1		MOVD ZR, R1					
+  objects.go:20		0x1001d0598		f85f83fd		MOVD -8(RSP), R29				
+  objects.go:20		0x1001d059c		f84507fe		MOVD.P 80(RSP), R30				
+  objects.go:20		0x1001d05a0		d65f03c0		RET						
+  arena.go:58		0x1001d05a4		97fad967		CALL runtime.panicBounds(SB)			
+  arena.go:58		0x1001d05a8		d503201f		NOOP						
+  tables.go:67		0x1001d05ac		a90087e0		STP (R0, R1), 8(RSP)				
+  tables.go:67		0x1001d05b0		a9018fe2		STP (R2, R3), 24(RSP)				
+  tables.go:67		0x1001d05b4		f90017e4		MOVD R4, 40(RSP)				
+  tables.go:67		0x1001d05b8		aa1e03e3		MOVD R30, R3					
+  tables.go:67		0x1001d05bc		97fad11d		CALL runtime.morestack_noctxt.abi0(SB)		
+  tables.go:67		0x1001d05c0		a94087e0		LDP 8(RSP), (R0, R1)				
+  tables.go:67		0x1001d05c4		a9418fe2		LDP 24(RSP), (R2, R3)				
+  tables.go:67		0x1001d05c8		f94017e4		MOVD 40(RSP), R4				
+  tables.go:67		0x1001d05cc		17ffff9d		JMP magisterai/lua.(*State).Get(SB)		
+
+TEXT magisterai/lua.(*tableObject).get(SB) /private/tmp/lua-partition-baseline/tables.go
+  tables.go:84		0x1001d05d0		f9400b90		MOVD 16(R28), R16				
+  tables.go:84		0x1001d05d4		eb3063ff		CMP R16, RSP					
+  tables.go:84		0x1001d05d8		54000469		BLS 35(PC)					
+  tables.go:84		0x1001d05dc		f81d0ffe		MOVD.W R30, -48(RSP)				
+  tables.go:84		0x1001d05e0		f81f83fd		MOVD R29, -8(RSP)				
+  tables.go:84		0x1001d05e4		d10023fd		SUB $8, RSP, R29				
+  tables.go:85		0x1001d05e8		d3401c43		UBFX $0, R2, $8, R3				
+  tables.go:85		0x1001d05ec		7100087f		CMPW $2, R3					
+  tables.go:85		0x1001d05f0		54000141		BNE 10(PC)					
+  tables.go:85		0x1001d05f4		d1000423		SUB $1, R1, R3					
+  tables.go:85		0x1001d05f8		a9401404		LDP (R0), (R4, R5)				
+  tables.go:85		0x1001d05fc		eb0300bf		CMP R3, R5					
+  tables.go:85		0x1001d0600		540000c9		BLS 6(PC)					
+  tables.go:86		0x1001d0604		8b031082		ADD R3<<4, R4, R2				
+  tables.go:86		0x1001d0608		a9400440		LDP (R2), (R0, R1)				
+  tables.go:86		0x1001d060c		f85f83fd		MOVD -8(RSP), R29				
+  tables.go:86		0x1001d0610		f84307fe		MOVD.P 48(RSP), R30				
+  tables.go:86		0x1001d0614		d65f03c0		RET						
+  tables.go:85		0x1001d0618		f9001fe0		MOVD R0, 56(RSP)				
+  tables.go:88		0x1001d061c		3980001b		MOVB (R0), R27					
+  tables.go:88		0x1001d0620		91006000		ADD $24, R0, R0					
+  table_entries.go:48	0x1001d0624		97fffda3		CALL magisterai/lua.(*tableEntries).find(SB)	
+  table_entries.go:48	0x1001d0628		b7f80100		TBNZ $63, R0, 8(PC)				
+  table_entries.go:49	0x1001d062c		f9401fe2		MOVD 56(RSP), R2				
+  table_entries.go:49	0x1001d0630		a9418c42		LDP 24(R2), (R2, R3)				
+  table_entries.go:49	0x1001d0634		eb03001f		CMP R3, R0					
+  table_entries.go:49	0x1001d0638		54000122		BCS 9(PC)					
+  table_entries.go:49	0x1001d063c		8b001442		ADD R0<<5, R2, R2				
+  table_entries.go:49	0x1001d0640		a9410440		LDP 16(R2), (R0, R1)				
+  tables.go:88		0x1001d0644		14000003		JMP 3(PC)					
+  tables.go:88		0x1001d0648		aa1f03e1		MOVD ZR, R1					
+  tables.go:88		0x1001d064c		aa1f03e0		MOVD ZR, R0					
+  tables.go:88		0x1001d0650		f85f83fd		MOVD -8(RSP), R29				
+  tables.go:88		0x1001d0654		f84307fe		MOVD.P 48(RSP), R30				
+  tables.go:88		0x1001d0658		d65f03c0		RET						
+  table_entries.go:49	0x1001d065c		97fad939		CALL runtime.panicBounds(SB)			
+  table_entries.go:49	0x1001d0660		d503201f		NOOP						
+  tables.go:84		0x1001d0664		a90087e0		STP (R0, R1), 8(RSP)				
+  tables.go:84		0x1001d0668		f9000fe2		MOVD R2, 24(RSP)				
+  tables.go:84		0x1001d066c		aa1e03e3		MOVD R30, R3					
+  tables.go:84		0x1001d0670		97fad0f0		CALL runtime.morestack_noctxt.abi0(SB)		
+  tables.go:84		0x1001d0674		a94087e0		LDP 8(RSP), (R0, R1)				
+  tables.go:84		0x1001d0678		f9400fe2		MOVD 24(RSP), R2				
+  tables.go:84		0x1001d067c		17ffffd5		JMP magisterai/lua.(*tableObject).get(SB)	

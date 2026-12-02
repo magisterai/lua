@@ -1,0 +1,21 @@
+package compiler
+
+import "magisterai/lua/internal/syntax"
+
+func (compiler *functionCompiler) beginLoop() *loopCompilation {
+	loop := &loopCompilation{registerBase: compiler.next, first: compiler.next}
+	compiler.loops = append(compiler.loops, loop)
+	return loop
+}
+
+// Small constant operands use their pool index directly. Larger pools fall back to a register.
+func (compiler *functionCompiler) smallConstant(expression syntax.Expression) (int, bool) {
+	if parenthesized, ok := expression.(*syntax.Parenthesized); ok {
+		return compiler.smallConstant(parenthesized.Value)
+	}
+	if literal, ok := expression.(*syntax.Literal); ok {
+		index := compiler.constantIndex(compiler.literal(literal), literal.Position())
+		return index, index < 256
+	}
+	return 0, false
+}

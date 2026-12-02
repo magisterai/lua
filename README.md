@@ -1,0 +1,62 @@
+# Lua experiment
+
+An experimental Go implementation targeting Lua 5.5, with performance and conformance developed together.
+The runtime compiles a documented Lua source subset to validated register bytecode. It includes 16-byte values,
+integer/float arithmetic, array/hash tables, lexical closures, variable arguments/results, explicit call frames,
+host calls, tail calls, protected calls, controlled host reentry, and a collection prototype.
+It does not yet provide the complete language or standard libraries.
+
+- [Project rules](AGENTS.md)
+- [Architecture](documentation/architecture/README.md)
+- [Source compilation, supported syntax, and embedding](documentation/architecture/source.md)
+- [Implementation review](documentation/architecture/review.md)
+- [Performance results and regression checks](performance/README.md)
+- [Reference index](refrences/README.md)
+- [Lua 5.5 reference manual](refrences/documents/lua-5.5-reference-manual.md)
+
+## Development
+
+Go 1.26 or later; the initial measurements used Go 1.27.1. The implementation and performance tooling use only
+the standard library. Run commands from this directory.
+
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+go test -run '^$' -bench . -benchmem -count 9 -cpu 1 .
+```
+
+Normal tests include zero-allocation contracts for scalar/table operations, five warmed kernel/source workloads,
+ten additional source workloads, successful protected calls, and host reentry.
+Allocation assertions are excluded under race instrumentation, which changes allocation behavior. Race runs
+still exercise the functional tests. Timing regression checks use the separate matching-machine baseline tool.
+The default performance suite now has 87 cases, including a table-density/insertion-order matrix and retained
+backing-storage checks. See [table partitioning](performance/table-partitioning.md) for the current comparison.
+
+The runtime is a Go library, without a command-line Lua interpreter. Use `Compile(name, source)` and `State.Load`,
+or `State.LoadWithEnvironment` to supply a global environment. See `source_test.go` for compiled-source examples
+and `kernel_test.go` for internal bytecode fixtures. Opcode constructors are not public API.
+Object values are borrowed handles:
+use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
+
+`State.OpenBase(environment)` explicitly installs `error` and `pcall`. Host callbacks can call Lua through their
+active `CallContext.Call`, sharing execution limits. Errors escaping to Go own a `LuaError` root that must be closed
+when handled or discarded. See [calls and error ownership](documentation/architecture/continuations.md).
+
+An optional differential test runs the same source against an explicitly selected C Lua 5.5 interpreter:
+
+```sh
+LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v .
+```
+
+The ordinary suite requires no downloaded reference interpreter. Unsupported source constructs produce errors;
+see the source documentation for the remaining semantic boundaries.
+
+An optional [four-engine comparison](tools/reference/README.md) compiles the same workloads in this runtime,
+native C Lua, the original MagisterAI Go fork, and Shopify go-lua. Unsupported reference cases are recorded explicitly.
+It lives in a separate module so reference dependencies do not enter this library.
+The [performance notes](performance/README.md) include raw records and measurement limits.
+
+All downloaded reference material and conversion tooling lives in ignored `refrences/`. Downloaded non-code
+documentation is Markdown; original document files have been removed from the working directories after conversion.
+Original upstream Git objects remain intact. No reference sources or benchmark suites are dependencies of our tests.

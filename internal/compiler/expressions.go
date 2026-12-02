@@ -1,0 +1,217 @@
+package compiler
+
+import (
+	"strconv"
+	"strings"
+
+	"magisterai/lua/internal/bytecode"
+	"magisterai/lua/internal/syntax"
+)
+
+func multipleResults(expression syntax.Expression) bool {
+	switch expression.(type) {
+	case *syntax.Call, *syntax.Varargs:
+		return true
+	default:
+		return false
+	}
+}
+
+func (compiler *functionCompiler) expression(expression syntax.Expression, destination, wanted int) {
+	at := expression.Position()
+	compiler.depth++
+	if compiler.depth > 200 {
+		compiler.fail(at, "expression nesting exceeds 200")
+	}
+	compiler.ensure(destination+max(1, wanted), at)
+	saved := compiler.next
+	defer func() { compiler.next = saved; compiler.depth-- }()
+	// Calls own a contiguous argument window; constructors and short circuits write
+	// intermediate results. Keep that storage separate from observable local bindings.
+	if compiler.localDestination(destination) && needsTemporaryResult(expression) {
+		temporary := compiler.reserve(max(1, wanted), at)
+		compiler.expression(expression, temporary, wanted)
+		for index := 0; index < wanted; index++ {
+			compiler.move(destination+index, temporary+index, at)
+		}
+		return
+	}
+	switch expression := expression.(type) {
+	case *syntax.Call:
+		compiler.call(expression, destination, wanted, false)
+		return
+	case *syntax.Varargs:
+		if !compiler.routine.Variadic {
+			compiler.fail(at, "cannot use ... outside a variadic function")
+		}
+		if wanted < 0 {
+			compiler.operation(bytecode.LoadAllVarargs, destination, 0, 0, at)
+		} else {
+			compiler.operation(bytecode.LoadVarargs, destination, wanted, 0, at)
+		}
+		return
+	case *syntax.Literal:
+		compiler.constant(destination, compiler.literal(expression), at)
+	case *syntax.Name:
+		compiler.name(expression.Text, destination, at)
+	case *syntax.Parenthesized:
+		compiler.expression(expression.Value, destination, 1)
+	case *syntax.Unary:
+		operand := compiler.operand(expression.Operand)
+		operation := unaryOperation(expression.Operator)
+		compiler.operation(operation, destination, operand, 0, at)
+	case *syntax.Binary:
+		compiler.binary(expression, destination)
+	case *syntax.Index:
+		table := compiler.operand(expression.Table)
+		if key, constant := compiler.smallConstant(expression.Key); constant {
+			compiler.operation(bytecode.GetTableConstant, destination, table, key, at)
+		} else {
+			key := compiler.operand(expression.Key)
+			compiler.operation(bytecode.GetTable, destination, table, key, at)
+		}
+	case *syntax.Function:
+		child := compiler.source.function(compiler, expression.Parameters, expression.Variadic)
+		child.body(expression.Body)
+		child.finish(at)
+		compiler.emit(bytecode.EncodeClosure(uint8(destination), uint16(child.index)), at)
+	case *syntax.Table:
+		compiler.table(expression, destination)
+	default:
+		panic("unhandled expression")
+	}
+	for index := 1; index < wanted; index++ {
+		compiler.constant(destination+index, bytecode.Nil(), at)
+	}
+}
+
+func needsTemporaryResult(expression syntax.Expression) bool {
+	switch expression := expression.(type) {
+	case *syntax.Call, *syntax.Table:
+		return true
+	case *syntax.Binary:
+		return expression.Operator == "and" || expression.Operator == "or"
+	default:
+		return false
+	}
+}
+
+func (compiler *functionCompiler) literal(literal *syntax.Literal) bytecode.Constant {
+	switch literal.Kind {
+	case "nil":
+		return bytecode.Nil()
+	case "true", "false":
+		return bytecode.Boolean(literal.Kind == "true")
+	case "string":
+		return bytecode.TextConstant(literal.Text)
+	}
+	text := literal.Text
+	hexadecimal := strings.HasPrefix(text, "0x") || strings.HasPrefix(text, "0X")
+	floating := strings.ContainsAny(text, ".pP") || !hexadecimal && strings.ContainsAny(text, "eE")
+	if !floating && hexadecimal && len(text) > 2 {
+		var value uint64
+		for _, character := range text[2:] {
+			digit, err := strconv.ParseUint(string(character), 16, 4)
+			if err != nil {
+				compiler.fail(literal.Position(), "malformed number")
+			}
+			value = value*16 + digit
+		}
+		return bytecode.Integer(int64(value))
+	}
+	if !floating {
+		if integer, err := strconv.ParseInt(text, 10, 64); err == nil {
+			return bytecode.Integer(integer)
+		}
+	}
+	if hexadecimal && !strings.ContainsAny(text, "pP") {
+		text += "p0"
+	}
+	if strings.Contains(text, "_") {
+		compiler.fail(literal.Position(), "malformed number")
+	}
+	number, err := strconv.ParseFloat(text, 64)
+	if err != nil {
+		if failure, ok := err.(*strconv.NumError); !ok || failure.Err != strconv.ErrRange {
+			compiler.fail(literal.Position(), "malformed number")
+		}
+	}
+	return bytecode.Float(number)
+}
+
+func (compiler *functionCompiler) binary(expression *syntax.Binary, destination int) {
+	at := expression.Position()
+	if expression.Operator == "and" || expression.Operator == "or" {
+		compiler.expression(expression.Left, destination, 1)
+		branch := compiler.emit(bytecode.EncodeConditionalJump(uint8(destination), 0), at)
+		if expression.Operator == "or" {
+			end := compiler.emit(bytecode.EncodeJump(0), at)
+			compiler.patch(branch, len(compiler.routine.Instructions))
+			compiler.expression(expression.Right, destination, 1)
+			compiler.patch(end, len(compiler.routine.Instructions))
+		} else {
+			compiler.expression(expression.Right, destination, 1)
+			compiler.patch(branch, len(compiler.routine.Instructions))
+		}
+		return
+	}
+	left := compiler.operand(expression.Left)
+	if expression.Operator == "+" {
+		if right, constant := compiler.smallConstant(expression.Right); constant {
+			compiler.operation(bytecode.AddConstant, destination, left, right, at)
+			return
+		}
+	}
+	right := compiler.operand(expression.Right)
+	operator := expression.Operator
+	if operator == ">" || operator == ">=" {
+		left, right = right, left
+	}
+	operation := binaryOperation(operator)
+	compiler.operation(operation, destination, left, right, at)
+	if operator == "~=" {
+		compiler.operation(bytecode.Not, destination, destination, 0, at)
+	}
+}
+
+// Like C Lua, local operands remain register references until the consuming instruction.
+// Assignment addresses and call targets are separately materialized before evaluating later operands.
+func (compiler *functionCompiler) operand(expression syntax.Expression) int {
+	if parenthesized, ok := expression.(*syntax.Parenthesized); ok {
+		return compiler.operand(parenthesized.Value)
+	}
+	if name, ok := expression.(*syntax.Name); ok {
+		if binding, found := compiler.lookup(name.Text, false); found && !binding.upvalue {
+			return binding.index
+		}
+	}
+
+	register := compiler.reserve(1, expression.Position())
+	compiler.expression(expression, register, 1)
+	return register
+}
+
+func (compiler *functionCompiler) table(table *syntax.Table, destination int) {
+	at := table.Position()
+	compiler.operation(bytecode.CreateTable, destination, 0, 0, at)
+	first := compiler.next
+	arrayIndex := 1
+	for index, field := range table.Fields {
+		compiler.next = first
+		key := compiler.reserve(1, at)
+		value := compiler.reserve(1, at)
+		if field.Key == nil {
+			if index == len(table.Fields)-1 && multipleResults(field.Value) {
+				compiler.expression(field.Value, value, -1)
+				compiler.operation(bytecode.SetListAll, destination, value, arrayIndex, at)
+				continue
+			}
+			compiler.constant(key, bytecode.Integer(int64(arrayIndex)), at)
+			arrayIndex++
+		} else {
+			compiler.expression(field.Key, key, 1)
+		}
+		compiler.expression(field.Value, value, 1)
+		compiler.operation(bytecode.SetTable, destination, key, value, at)
+	}
+}
