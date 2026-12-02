@@ -28,7 +28,13 @@ func (state *State) read(tableValue, key Value, raw bool) (Value, error) {
 		}
 		key = canonical
 	}
-	value := table.get(key)
+	// get's two steps are written out so a hashed key costs one call from here, not two.
+	var value Value
+	if slot := table.arraySlot(key); slot != nil {
+		value = *slot
+	} else if position := table.entries.find(key); position >= 0 {
+		value = table.entries.slots[position].value
+	}
 	if value.Kind() != NilKind || raw || table.metatable.Kind() == NilKind {
 		return value, nil
 	}
