@@ -28,6 +28,7 @@ type State struct {
 	weakTables      []Value
 	finalizerTables []Value
 	collecting      bool
+	iterators       baseIterators
 	memoryUsed      uint64
 	memoryLimit     uint64
 	thread          executionThread

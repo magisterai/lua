@@ -175,6 +175,41 @@ activation:
 					position += instruction.ConditionalDisplacement()
 				}
 				continue
+			case bytecode.NumericForPrepare:
+				exit := position + instruction.ConditionalDisplacement()
+				var run bool
+				if run, err = prepareNumericLoop((*[3]Value)(registers[destination : destination+3])); err == nil {
+					if !run {
+						position = exit
+					}
+					continue
+				}
+			case bytecode.NumericForLoop:
+				control, body := (*[3]Value)(registers[destination:destination+3]), position+instruction.ConditionalDisplacement()
+				again, integers := advanceIntegerLoop(control)
+				if !integers {
+					again = advanceFloatLoop(control)
+				}
+				if again {
+					position = body
+				}
+				continue
+			case bytecode.GenericForCall:
+				// the iterator, state, and control value move up so the results land on the loop variables.
+				thread.remaining, frame.instruction = remaining, position
+				registers[destination+4], registers[destination+3] = registers[destination+2], registers[destination+1]
+				registers[destination+2] = registers[destination]
+				function := base + destination + 2
+				if err := thread.enterFixed(registers[destination+2], function+1, 2, function,
+					instruction.Left()); err != nil {
+					return 0, 0, err
+				}
+				continue activation
+			case bytecode.GenericForLoop:
+				if registers[destination+2].Kind() != NilKind {
+					position += instruction.ConditionalDisplacement()
+				}
+				continue
 			case bytecode.GetTable:
 				container, key := registers[instruction.Left()], registers[instruction.Right()]
 				if container.Kind() == TableKind {

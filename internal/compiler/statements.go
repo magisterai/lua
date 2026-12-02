@@ -16,6 +16,7 @@ func (compiler *functionCompiler) target(expression syntax.Expression) assignmen
 	at := expression.Position()
 	if name, ok := expression.(*syntax.Name); ok {
 		if binding, found := compiler.lookup(name.Text, false); found {
+			compiler.requireAssignable(name, binding)
 			return assignmentTarget{binding: binding}
 		}
 		table, key := compiler.reserve(1, at), compiler.reserve(1, at)
@@ -57,6 +58,7 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 		if len(statement.Targets) == 1 && len(statement.Values) == 1 {
 			if name, ok := statement.Targets[0].(*syntax.Name); ok {
 				if binding, found := compiler.lookup(name.Text, false); found && !binding.upvalue {
+					compiler.requireAssignable(name, binding)
 					compiler.expression(statement.Values[0], binding.index, 1)
 					compiler.next = saved
 					return
@@ -94,6 +96,10 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 		compiler.whileLoop(statement)
 	case *syntax.Repeat:
 		compiler.repeatLoop(statement)
+	case *syntax.NumericFor:
+		compiler.numericFor(statement)
+	case *syntax.GenericFor:
+		compiler.genericFor(statement)
 	case *syntax.Break:
 		if len(compiler.loops) == 0 {
 			compiler.fail(at, "break outside a loop")

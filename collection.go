@@ -63,6 +63,8 @@ func (state *State) Collect() (CollectionStats, error) {
 	for _, value := range state.thread.hostRoots {
 		tracer.mark(value)
 	}
+	tracer.mark(state.iterators.next)
+	tracer.mark(state.iterators.array)
 	if failure := state.thread.pendingFailure; failure != nil {
 		tracer.mark(failure.value)
 	}

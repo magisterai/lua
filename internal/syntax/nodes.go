@@ -145,6 +145,22 @@ type Repeat struct {
 	Condition Expression
 }
 
+type NumericFor struct {
+	StatementNode
+	Variable string
+	Start    Expression
+	Limit    Expression
+	Step     Expression
+	Body     []Statement
+}
+
+type GenericFor struct {
+	StatementNode
+	Names  []string
+	Values []Expression
+	Body   []Statement
+}
+
 type Block struct {
 	StatementNode
 	Body []Statement

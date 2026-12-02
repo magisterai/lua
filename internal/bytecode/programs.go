@@ -118,6 +118,11 @@ func validateRoutine(routine Routine, functionCount int) error {
 			displacement, branches = instruction.Displacement(), true
 		case JumpIfFalse:
 			displacement, branches = instruction.ConditionalDisplacement(), true
+		case NumericForPrepare, NumericForLoop, GenericForLoop:
+			valid = destination+2 < routine.Registers
+			displacement, branches = instruction.ConditionalDisplacement(), true
+		case GenericForCall:
+			valid = destination+4 < routine.Registers && left >= 1 && destination+2+left <= routine.Registers
 		case Call:
 			valid = valid && destination+left < routine.Registers && destination+right <= routine.Registers
 		case CallAll:

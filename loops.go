@@ -1,0 +1,110 @@
+package lua
+
+import (
+	"errors"
+	"math"
+)
+
+var (
+	ErrLoopStepZero       = errors.New("'for' step is zero")
+	ErrLoopNumberExpected = errors.New("'for' initial value, limit, and step must be numbers")
+)
+
+// prepareNumericLoop receives start, limit, and step, and leaves the remaining iteration count
+// (or the float limit), the step, and the control variable. counting iterations up front keeps
+// an integer loop from wrapping around. it reports whether the body runs at all.
+func prepareNumericLoop(control *[3]Value) (bool, error) {
+	start, limit, step := control[0], control[1], control[2]
+	if start.Kind() == IntegerKind && step.Kind() == IntegerKind {
+		first, stride := int64(start.payload), int64(step.payload)
+		if stride == 0 {
+			return false, ErrLoopStepZero
+		}
+		last, skip, err := integerLoopLimit(first, limit, stride)
+		if err != nil || skip {
+			return false, err
+		}
+		var count uint64
+		if stride > 0 {
+			count = (uint64(last) - uint64(first)) / uint64(stride)
+		} else {
+			// stride+1 avoids negating the minimum integer.
+			count = (uint64(first) - uint64(last)) / (uint64(-(stride + 1)) + 1)
+		}
+		control[0], control[1], control[2] = Integer(int64(count)), step, start
+		return true, nil
+	}
+	first, validStart := start.Number()
+	last, validLimit := limit.Number()
+	stride, validStep := step.Number()
+	if !validStart || !validLimit || !validStep {
+		return false, ErrLoopNumberExpected
+	}
+	if stride == 0 {
+		return false, ErrLoopStepZero
+	}
+	if stride > 0 && last < first || !(stride > 0) && first < last {
+		return false, nil
+	}
+	control[0], control[1], control[2] = Float(last), Float(stride), Float(first)
+	return true, nil
+}
+
+// integerLoopLimit clips a float limit to the integer range in the direction the loop moves.
+func integerLoopLimit(first int64, limit Value, stride int64) (last int64, skip bool, err error) {
+	switch limit.Kind() {
+	case IntegerKind:
+		last = int64(limit.payload)
+	case FloatKind:
+		number := math.Float64frombits(limit.payload)
+		rounded := math.Floor(number)
+		if stride < 0 {
+			rounded = math.Ceil(number)
+		}
+		if rounded >= -0x1p63 && rounded < 0x1p63 {
+			last = int64(rounded)
+		} else if number > 0 {
+			if stride < 0 {
+				return 0, true, nil
+			}
+			last = math.MaxInt64
+		} else {
+			if stride > 0 {
+				return 0, true, nil
+			}
+			last = math.MinInt64
+		}
+	default:
+		return 0, false, ErrLoopNumberExpected
+	}
+	if stride > 0 {
+		return last, first > last, nil
+	}
+	return last, first < last, nil
+}
+
+// advanceIntegerLoop is the per-iteration step of an integer loop and inlines into the interpreter.
+// it reports whether the loop continues and whether the loop was an integer loop at all.
+// all three kinds are checked, although compiled code always prepares them: adjusting the payload
+// of any other kind of value would forge an object handle.
+func advanceIntegerLoop(control *[3]Value) (again, integers bool) {
+	if control[0].Kind() != IntegerKind || control[1].Kind() != IntegerKind || control[2].Kind() != IntegerKind {
+		return false, false
+	}
+	if control[0].payload == 0 {
+		return false, true
+	}
+	control[0].payload--
+	control[2].payload += control[1].payload
+	return true, true
+}
+
+func advanceFloatLoop(control *[3]Value) bool {
+	limit, stride := math.Float64frombits(control[0].payload), math.Float64frombits(control[1].payload)
+	index := math.Float64frombits(control[2].payload) + stride
+	if stride > 0 && index <= limit || !(stride > 0) && limit <= index {
+		control[2] = Float(index)
+		return true
+	}
+	return false
+}

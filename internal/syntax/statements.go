@@ -181,7 +181,10 @@ func (reader *parser) statement() Statement {
 			function.Parameters = append([]string{"self"}, function.Parameters...)
 		}
 		return &Assignment{StatementNode: node, Targets: []Expression{target}, Values: []Expression{function}}
-	case "for", "global", "goto", "::":
+	case "for":
+		reader.take()
+		return reader.forLoop(node)
+	case "global", "goto", "::":
 		reader.fail(current.at, current.kind+" statements are not implemented")
 	}
 	first := reader.expression(0)
@@ -201,4 +204,29 @@ func (reader *parser) statement() Statement {
 	}
 	reader.expect("=")
 	return &Assignment{StatementNode: node, Targets: targets, Values: reader.expressions()}
+}
+
+func (reader *parser) forLoop(node StatementNode) Statement {
+	names := []string{reader.expect("name").text}
+	if reader.accept("=") {
+		loop := &NumericFor{StatementNode: node, Variable: names[0], Start: reader.expression(0)}
+		reader.expect(",")
+		loop.Limit = reader.expression(0)
+		if reader.accept(",") {
+			loop.Step = reader.expression(0)
+		}
+		reader.expect("do")
+		loop.Body = reader.block()
+		reader.expect("end")
+		return loop
+	}
+	for reader.accept(",") {
+		names = append(names, reader.expect("name").text)
+	}
+	reader.expect("in")
+	loop := &GenericFor{StatementNode: node, Names: names, Values: reader.expressions()}
+	reader.expect("do")
+	loop.Body = reader.block()
+	reader.expect("end")
+	return loop
 }

@@ -183,7 +183,8 @@ func TestSourceDiagnostics(test *testing.T) {
 	for _, source := range []string{
 		"local = 1", "return 1..2", "return 12abc", "return 0x", "return 1_2", "return 'unterminated",
 		"return '\\q'", "return '\\300'", "return '\\xq0'", "return '\\u{110000}'", "return [=[unfinished",
-		"return ... + (function() return ... end)()", "break", "for i=1,2 do end", "goto label", "::label::",
+		"return ... + (function() return ... end)()", "break", "goto label", "::label::",
+		"for i=1,2 end", "for i=1 do end", "for 1=1,2 do end", "for a,b=1,2 do end", "for a in do end",
 		"local x <close> = {}", "return 1 ^ 2", "return 1; local x=2", "local f=function(...) return ... end()",
 		"global x", "local global=1", "return {global=1}",
 		"return " + strings.Repeat("(", 300) + "1" + strings.Repeat(")", 300),
@@ -208,8 +209,10 @@ func TestSourceDiagnostics(test *testing.T) {
 }
 
 func FuzzSourceCompilation(fuzz *testing.F) {
-	for _, example := range sourceCases {
-		fuzz.Add(example.source)
+	for _, examples := range [][]sourceCase{sourceCases, loopCases} {
+		for _, example := range examples {
+			fuzz.Add(example.source)
+		}
 	}
 	fuzz.Fuzz(func(test *testing.T, source string) {
 		if len(source) > 4096 {

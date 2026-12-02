@@ -1,0 +1,75 @@
+package compiler
+
+import (
+	"magisterai/lua/internal/bytecode"
+	"magisterai/lua/internal/syntax"
+)
+
+func (compiler *functionCompiler) requireAssignable(name *syntax.Name, binding variableBinding) {
+	if binding.constant {
+		compiler.fail(name.Position(), "attempt to assign to const variable '"+name.Text+"'")
+	}
+}
+
+// loopBody compiles a for body whose variables occupy consecutive registers from first.
+// the first variable is the control variable, which lua 5.5 makes read-only.
+func (compiler *functionCompiler) loopBody(names []string, first int, body []syntax.Statement, at syntax.Position) {
+	firstLocal := len(compiler.locals)
+	for index, name := range names {
+		compiler.locals = append(compiler.locals, localBinding{
+			name: name, register: first + index, constant: index == 0,
+		})
+	}
+	compiler.next = first + len(names)
+	compiler.body(body)
+	compiler.endScope(firstLocal, first, at)
+}
+
+// a numeric loop evaluates its start, limit, and step into three registers. the prepare
+// instruction rewrites them as count or limit, step, and control variable; because that variable
+// is read-only it is also the loop index, and one instruction advances each iteration.
+func (compiler *functionCompiler) numericFor(statement *syntax.NumericFor) {
+	at := statement.Position()
+	saved := compiler.next
+	state := compiler.reserve(3, at)
+	compiler.next = state
+	compiler.expression(statement.Start, compiler.reserve(1, at), 1)
+	compiler.expression(statement.Limit, compiler.reserve(1, at), 1)
+	if statement.Step != nil {
+		compiler.expression(statement.Step, compiler.reserve(1, at), 1)
+	} else {
+		compiler.constant(compiler.reserve(1, at), bytecode.Integer(1), at)
+	}
+	compiler.next = state + 2
+	loop := compiler.beginLoop()
+	prepare := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForPrepare, uint8(state), 0), at)
+	start := len(compiler.routine.Instructions)
+	compiler.loopBody([]string{statement.Variable}, state+2, statement.Body, at)
+	back := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForLoop, uint8(state), 0), at)
+	compiler.patch(back, start)
+	compiler.patch(prepare, len(compiler.routine.Instructions))
+	compiler.endLoop(loop)
+	compiler.next = saved
+}
+
+// a generic loop keeps its iterator and state in two hidden registers below its variables.
+// the first variable is the control value: the call instruction passes it to the iterator
+// and the results land on the variables themselves.
+func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
+	at := statement.Position()
+	saved := compiler.next
+	state := compiler.reserve(3, at)
+	compiler.values(statement.Values, state, 3, at)
+	compiler.next = state + 2
+	compiler.ensure(state+2+max(len(statement.Names), 3), at)
+	loop := compiler.beginLoop()
+	entry := compiler.emit(bytecode.EncodeJump(0), at)
+	start := len(compiler.routine.Instructions)
+	compiler.loopBody(statement.Names, state+2, statement.Body, at)
+	compiler.patch(entry, len(compiler.routine.Instructions))
+	compiler.operation(bytecode.GenericForCall, state, len(statement.Names), 0, at)
+	back := compiler.emit(bytecode.EncodeBranch(bytecode.GenericForLoop, uint8(state), 0), at)
+	compiler.patch(back, start)
+	compiler.endLoop(loop)
+	compiler.next = saved
+}

@@ -43,6 +43,10 @@ const (
 	AddConstant
 	GetTableConstant
 	CompareJump
+	NumericForPrepare
+	NumericForLoop
+	GenericForCall
+	GenericForLoop
 )
 
 // Instruction uses an 8-bit operation and three 8-bit operands.
@@ -73,7 +77,12 @@ func EncodeJump(displacement int32) Instruction {
 }
 
 func EncodeConditionalJump(condition uint8, displacement int16) Instruction {
-	return Instruction(JumpIfFalse) | Instruction(condition)<<8 | Instruction(uint16(displacement))<<16
+	return EncodeBranch(JumpIfFalse, condition, displacement)
+}
+
+// EncodeBranch packs a register and a signed 16-bit displacement relative to the next instruction.
+func EncodeBranch(operation Operation, register uint8, displacement int16) Instruction {
+	return Instruction(operation) | Instruction(register)<<8 | Instruction(uint16(displacement))<<16
 }
 
 func (instruction Instruction) Operation() Operation { return Operation(instruction & 0xff) }

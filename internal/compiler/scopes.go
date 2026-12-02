@@ -10,11 +10,11 @@ func (compiler *functionCompiler) lookup(name string, capturing bool) (variableB
 		local := &compiler.locals[position]
 		if local.name == name {
 			local.captured = local.captured || capturing
-			return variableBinding{index: local.register}, true
+			return variableBinding{index: local.register, constant: local.constant}, true
 		}
 	}
 	if index, found := compiler.captureNames[name]; found {
-		return variableBinding{index: index, upvalue: true}, true
+		return variableBinding{index: index, upvalue: true, constant: compiler.captureConstants[index]}, true
 	}
 	if compiler.parent == nil {
 		return variableBinding{}, false
@@ -31,7 +31,8 @@ func (compiler *functionCompiler) lookup(name string, capturing bool) (variableB
 		Local: !parent.upvalue, Index: parent.index,
 	})
 	compiler.captureNames[name] = index
-	return variableBinding{index: index, upvalue: true}, true
+	compiler.captureConstants = append(compiler.captureConstants, parent.constant)
+	return variableBinding{index: index, upvalue: true, constant: parent.constant}, true
 }
 
 func (compiler *functionCompiler) read(binding variableBinding, destination int, at syntax.Position) {

@@ -17,11 +17,13 @@ type localBinding struct {
 	name     string
 	register int
 	captured bool
+	constant bool
 }
 
 type variableBinding struct {
-	index   int
-	upvalue bool
+	index    int
+	upvalue  bool
+	constant bool
 }
 
 type loopCompilation struct {
@@ -37,11 +39,13 @@ type functionCompiler struct {
 	routine      bytecode.Routine
 	locals       []localBinding
 	captureNames map[string]int
-	constants    map[bytecode.Constant]int
-	next         int
-	maximum      int
-	loops        []*loopCompilation
-	depth        int
+	// captureConstants parallels routine.Captures: a captured loop control variable stays read-only.
+	captureConstants []bool
+	constants        map[bytecode.Constant]int
+	next             int
+	maximum          int
+	loops            []*loopCompilation
+	depth            int
 }
 
 var errRegisterLimit = errors.New("function exceeds 256 registers")
@@ -77,6 +81,7 @@ func compileBody(name string, body []syntax.Statement) (program *bytecode.Progra
 	compiler := compilation.function(nil, nil, true)
 	compiler.routine.Captures = []bytecode.Capture{{Index: 0}}
 	compiler.captureNames["_ENV"] = 0
+	compiler.captureConstants = []bool{false}
 	compiler.body(body)
 	compiler.finish(syntax.Position{Line: 1, Column: 1})
 	return bytecode.NewProgram(compilation.routines)
@@ -175,8 +180,8 @@ func (compiler *functionCompiler) patch(position, target int) {
 		if displacement < -1<<15 || displacement >= 1<<15 {
 			panic(&bytecode.SourceError{Location: compiler.routine.Location(position), Cause: fmt.Errorf("branch too large")})
 		}
-		compiler.routine.Instructions[position] = bytecode.EncodeConditionalJump(uint8(instruction.Destination()),
-			int16(displacement))
+		compiler.routine.Instructions[position] = bytecode.EncodeBranch(instruction.Operation(),
+			uint8(instruction.Destination()), int16(displacement))
 	}
 }
 

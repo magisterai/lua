@@ -5,18 +5,30 @@ import (
 	"fmt"
 )
 
-// OpenBase installs the currently implemented base functions, error and pcall, in environment.
-// Loading a chunk does not install libraries implicitly. xpcall and the rest of base remain unsupported.
+// baseIterators are the functions pairs and ipairs hand to generic loops. they are created once
+// per state and rooted by the collector, so a program cannot make them stale by clearing globals.
+type baseIterators struct{ next, array Value }
+
+// OpenBase installs the implemented base functions in environment: error, pcall, next, pairs,
+// and ipairs. Loading a chunk does not install libraries implicitly.
 func (state *State) OpenBase(environment Value) error {
 	table, err := state.table(environment)
 	if err != nil {
 		return err
 	}
+	if state.iterators.next.Kind() == NilKind {
+		if state.iterators.next, err = state.NewHostFunction(baseNext); err != nil {
+			return err
+		}
+		if state.iterators.array, err = state.NewHostFunction(baseArrayNext); err != nil {
+			return err
+		}
+	}
 	for _, entry := range []struct {
 		name     string
 		function HostFunction
 	}{
-		{"error", baseError}, {"pcall", baseProtectedCall},
+		{"error", baseError}, {"pcall", baseProtectedCall}, {"pairs", basePairs}, {"ipairs", baseArrayPairs},
 	} {
 		function, err := state.NewHostFunction(entry.function)
 		if err != nil {
@@ -26,7 +38,60 @@ func (state *State) OpenBase(environment Value) error {
 			return err
 		}
 	}
-	return nil
+	return state.store(table, state.intern("next"), state.iterators.next)
+}
+
+func baseNext(call CallContext) (int, error) {
+	key, value, found, err := call.thread.Next(call.Argument(0), call.Argument(1))
+	if err != nil {
+		return 0, err
+	}
+	if !found {
+		return 1, call.SetResult(0, Nil())
+	}
+	if err := call.SetResult(0, key); err != nil {
+		return 0, err
+	}
+	return 2, call.SetResult(1, value)
+}
+
+func basePairs(call CallContext) (int, error) {
+	table := call.Argument(0)
+	if table.Kind() != TableKind {
+		return 0, ErrTableExpected
+	}
+	return call.setResults(call.thread.iterators.next, table, Nil())
+}
+
+func baseArrayPairs(call CallContext) (int, error) {
+	if call.argumentCount == 0 {
+		return 0, errors.New("bad argument #1 to 'ipairs' (table expected, got no value)")
+	}
+	return call.setResults(call.thread.iterators.array, call.Argument(0), Integer(0))
+}
+
+func baseArrayNext(call CallContext) (int, error) {
+	index, valid := call.Argument(1).Integer()
+	if !valid {
+		return 0, errors.New("bad argument #2 to 'ipairs' iterator (integer expected)")
+	}
+	value, err := call.thread.Get(call.Argument(0), Integer(index+1))
+	if err != nil {
+		return 0, err
+	}
+	if value.Kind() == NilKind {
+		return 1, call.SetResult(0, Nil())
+	}
+	return call.setResults(Integer(index+1), value)
+}
+
+func (call CallContext) setResults(values ...Value) (int, error) {
+	for index, value := range values {
+		if err := call.SetResult(index, value); err != nil {
+			return 0, err
+		}
+	}
+	return len(values), nil
 }
 
 func baseProtectedCall(call CallContext) (int, error) {
