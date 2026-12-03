@@ -75,6 +75,9 @@ func (thread *executionThread) invokeHost(position int) (int, error) {
 		panic("host activation identities exhausted")
 	}
 	thread.activeHost = thread.nextHost
+	// callbacks allocate through the state, which cannot step the collector itself: here the
+	// arguments are on the stack, inside the callback its go variables hold values nothing roots.
+	thread.pace()
 	frame := &thread.frames[position]
 	function := thread.functions.at(frame.function.index()).value.host
 	count, err := function(CallContext{thread, frame.base, int(frame.top), thread.activeHost})

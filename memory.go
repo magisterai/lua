@@ -53,6 +53,16 @@ func (state *State) reserve(bytes int) error {
 	return nil
 }
 
+// reserveForHost is reserve for the allocating host API. inside a callback every value the host
+// holds is rooted, so a full collection may run before the allocation is refused.
+func (state *State) reserveForHost(bytes int) error {
+	err := state.reserve(bytes)
+	if err != nil && state.thread.executing && state.reclaim() {
+		return state.reserve(bytes)
+	}
+	return err
+}
+
 func (table *tableObject) footprint() int {
 	return cap(table.array)*valueBytes + len(table.entries.slots)*tableEntryBytes
 }

@@ -30,7 +30,7 @@ func (state *State) NewTable(arrayCapacity int) (Value, error) {
 	if arrayCapacity < 0 || arrayCapacity > maximumArraySlots {
 		return Nil(), errors.New("array capacity outside experimental limit")
 	}
-	if err := state.reserve(tableOverheadBytes + arrayCapacity*valueBytes); err != nil {
+	if err := state.reserveForHost(tableOverheadBytes + arrayCapacity*valueBytes); err != nil {
 		return Nil(), err
 	}
 	return state.hold(state.newTable(arrayCapacity)), nil

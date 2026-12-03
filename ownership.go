@@ -78,7 +78,7 @@ func (state *State) String(text string) (Value, error) {
 	if state.closed {
 		return Nil(), ErrClosedState
 	}
-	if err := state.reserve(len(text)); err != nil {
+	if err := state.reserveForHost(len(text)); err != nil {
 		return Nil(), err
 	}
 	return state.hold(state.intern(text)), nil

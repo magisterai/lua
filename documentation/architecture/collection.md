@@ -52,8 +52,9 @@ place finalizers run.
 **Pacing.** The memory charge is the collector's clock. A cycle starts when the charge reaches 250% of what
 survived the previous cycle, or half the memory limit if that is lower. From then on, every 8 KiB of allocation
 buys one step of 2,048 slots of marking or sweeping, so a cycle finishes while the heap grows by about a quarter.
-Steps run only at instructions that allocate, before they allocate, when every live value is in a register or
-reachable from one. They are not charged to the instruction budget; their size is fixed.
+Steps run at instructions that allocate, before they allocate, and on entry to a host callback, because a
+callback's allocations cannot step the collector themselves. At both points every live value is in a register
+or reachable from one. Steps are not charged to the instruction budget; their size is fixed.
 
 **Phases.** Outside a cycle every object is unmarked. Starting a cycle marks the roots. Marking steps traverse
 objects from a work list. One atomic step ends marking: it marks the roots again, settles ephemerons, and clears
@@ -73,16 +74,20 @@ a function: both would otherwise hand out an object about to be released.
 **At the memory limit.** When an instruction fails with `ErrMemoryLimit`, the interpreter completes a full cycle
 and, if that brought the charge under the limit, runs the instruction again. If it fails again at once, the
 memory it needs is live and the error stands. The limit therefore bounds live memory plus one step of slack.
-Stack growth is the exception: it reports the limit without collecting.
+An allocation a host callback requests through the state gets the same full cycle before it is refused, but
+the callback is never run again. Stack growth is the exception: it reports the limit without collecting.
 
 **Host values.** Collection never runs while only host code is running. During a callback, values the host
 creates through the state and results it receives from a reentrant call are held as roots until the callback
 returns. Between calls nothing collects, but a cycle may finish during the next call, so a value kept across
-calls must be retained.
+calls must be retained. Those roots are released only when the callback returns: a callback that creates or
+receives many values keeps all of them, and the 16 bytes each root takes is not charged to the memory limit.
 
 Tests run every source case with a step at each allocation and compare results with collection off, then walk
 the heap for references to released objects. Each barrier and coloring rule has a direct test, and removing any
-of fourteen of them makes a test fail.
+of fourteen of them makes a test fail. Further cases cover host-only allocation with and without a limit, live
+memory over the limit, finalizer tables across automatic cycles, explicit collection inside a callback, and
+deep recursion during a cycle.
 
 ## Remaining design work
 

@@ -81,7 +81,7 @@ func (state *State) NewHostFunction(function HostFunction) (Value, error) {
 	if function == nil {
 		return Nil(), fmt.Errorf("host function is nil")
 	}
-	if err := state.reserve(functionBytes); err != nil {
+	if err := state.reserveForHost(functionBytes); err != nil {
 		return Nil(), err
 	}
 	return state.hold(state.newFunction(functionObject{host: function})), nil
