@@ -16,12 +16,22 @@ func precedence(operator string) (int, bool) {
 		return 2, false
 	case "<", ">", "<=", ">=", "~=", "==":
 		return 3, false
-	case "..":
-		return 4, true
-	case "+", "-":
+	case "|":
+		return 4, false
+	case "~":
 		return 5, false
-	case "*", "/", "//", "%":
+	case "&":
 		return 6, false
+	case "<<", ">>":
+		return 7, false
+	case "..":
+		return 9, true
+	case "+", "-":
+		return 10, false
+	case "*", "/", "//", "%":
+		return 11, false
+	case "^":
+		return 14, true
 	default:
 		return 0, false
 	}
@@ -32,10 +42,11 @@ func (reader *parser) expression(minimum int) Expression {
 	defer func() { reader.depth-- }()
 	current := reader.current()
 	var left Expression
-	if current.kind == "-" || current.kind == "not" || current.kind == "#" {
+	if current.kind == "-" || current.kind == "not" || current.kind == "#" || current.kind == "~" {
 		reader.take()
+		// unary operators bind tighter than every binary operator except exponentiation.
 		left = &Unary{ExpressionNode: ExpressionNode{At: current.at},
-			Operator: current.kind, Operand: reader.expression(7)}
+			Operator: current.kind, Operand: reader.expression(12)}
 	} else {
 		left = reader.primary()
 	}

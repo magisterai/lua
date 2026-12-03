@@ -13,6 +13,8 @@ func unaryOperation(operator string) bytecode.Operation {
 		return bytecode.Not
 	case "#":
 		return bytecode.Length
+	case "~":
+		return bytecode.BitNot
 	default:
 		panic("unhandled unary operator")
 	}
@@ -40,6 +42,18 @@ func binaryOperation(operator string) bytecode.Operation {
 		return bytecode.LessEqual
 	case "..":
 		return bytecode.Concatenate
+	case "^":
+		return bytecode.Power
+	case "&":
+		return bytecode.BitAnd
+	case "|":
+		return bytecode.BitOr
+	case "~":
+		return bytecode.BitXor
+	case "<<":
+		return bytecode.ShiftLeft
+	case ">>":
+		return bytecode.ShiftRight
 	default:
 		panic("unhandled binary operator")
 	}

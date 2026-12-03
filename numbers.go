@@ -160,7 +160,7 @@ func ModuloValues(left, right Value) (Value, error) {
 	if remainder != 0 && (remainder < 0) != (rightNumber < 0) {
 		remainder += rightNumber
 	}
-	return Float(remainder), nil
+	return canonicalFloat(remainder), nil
 }
 
 func LessThanValues(left, right Value) (bool, error) {

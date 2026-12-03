@@ -48,6 +48,13 @@ const (
 	GenericForCall
 	GenericForLoop
 	SetTableConstant
+	Power
+	BitAnd
+	BitOr
+	BitXor
+	ShiftLeft
+	ShiftRight
+	BitNot
 )
 
 // Instruction uses an 8-bit operation and three 8-bit operands.

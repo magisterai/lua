@@ -185,7 +185,7 @@ func TestSourceDiagnostics(test *testing.T) {
 		"return '\\q'", "return '\\300'", "return '\\xq0'", "return '\\u{110000}'", "return [=[unfinished",
 		"return ... + (function() return ... end)()", "break", "goto label", "::label::",
 		"for i=1,2 end", "for i=1 do end", "for 1=1,2 do end", "for a,b=1,2 do end", "for a in do end",
-		"local x <close> = {}", "return 1 ^ 2", "return 1; local x=2", "local f=function(...) return ... end()",
+		"local x <close> = {}", "return 1 ^", "return 1; local x=2", "local f=function(...) return ... end()",
 		"global x", "local global=1", "return {global=1}",
 		"return " + strings.Repeat("(", 300) + "1" + strings.Repeat(")", 300),
 		"return " + strings.Repeat("1+", 300) + "1",

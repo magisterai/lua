@@ -119,6 +119,12 @@ activation:
 				result, err = FloorDivideValues(registers[instruction.Left()], registers[instruction.Right()])
 			case bytecode.Modulo:
 				result, err = ModuloValues(registers[instruction.Left()], registers[instruction.Right()])
+			case bytecode.Power, bytecode.BitAnd, bytecode.BitOr, bytecode.BitXor, bytecode.ShiftLeft,
+				bytecode.ShiftRight:
+				result, err = binaryArithmetic(instruction.Operation(), registers[instruction.Left()],
+					registers[instruction.Right()])
+			case bytecode.BitNot:
+				result, err = bitNotValue(registers[instruction.Left()])
 			case bytecode.Negate:
 				result, err = negateValue(registers[instruction.Left()])
 			case bytecode.Not:

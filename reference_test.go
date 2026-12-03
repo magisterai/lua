@@ -117,15 +117,24 @@ func referenceExecutable(test *testing.T) string {
 	return executable
 }
 
-func requireReferenceOutput(test *testing.T, executable, source, actual string) {
+func referenceOutput(test *testing.T, executable, source string) string {
 	test.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, executable, "-E", "-")
 	command.Stdin = strings.NewReader("local function subject()\nlocal _ENV=_ENV\n" +
 		source + "\nend\n" + referenceEncoder)
-	expected, err := command.CombinedOutput()
-	if err != nil || actual != string(expected) {
-		test.Fatalf("Go or contract: %q\nC Lua: %q\nreference error: %v", actual, expected, err)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		// a chunk the reference refuses to compile is an error like any other.
+		return "error\n"
+	}
+	return string(output)
+}
+
+func requireReferenceOutput(test *testing.T, executable, source, actual string) {
+	test.Helper()
+	if expected := referenceOutput(test, executable, source); actual != expected {
+		test.Fatalf("%s\nGo or contract: %q\nC Lua: %q", source, actual, expected)
 	}
 }

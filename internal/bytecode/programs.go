@@ -94,10 +94,10 @@ func validateRoutine(routine Routine, functionCount int) error {
 			valid = valid && instruction.Index() < len(routine.Constants)
 		case LoadFunction, LoadClosure:
 			valid = valid && instruction.Index() < functionCount
-		case Move, Negate, Not, Length:
+		case Move, Negate, Not, Length, BitNot:
 			valid = valid && register(left)
 		case Add, Subtract, Multiply, Divide, FloorDivide, Modulo, Equal, LessThan, LessEqual,
-			GetTable, SetTable, Concatenate:
+			GetTable, SetTable, Concatenate, Power, BitAnd, BitOr, BitXor, ShiftLeft, ShiftRight:
 			valid = valid && register(left) && register(right)
 		case AddConstant, GetTableConstant:
 			valid = valid && register(left) && right < len(routine.Constants)

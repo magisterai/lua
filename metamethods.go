@@ -27,12 +27,20 @@ const (
 	eventMetatable
 	eventMode
 	eventPairs
+	eventPower
+	eventBitAnd
+	eventBitOr
+	eventBitXor
+	eventShiftLeft
+	eventShiftRight
+	eventBitNot
 	eventCount
 )
 
 var eventNames = [eventCount]string{
 	"__index", "__newindex", "__call", "__add", "__sub", "__mul", "__div", "__idiv", "__mod", "__unm",
 	"__concat", "__len", "__eq", "__lt", "__le", "__metatable", "__mode", "__pairs",
+	"__pow", "__band", "__bor", "__bxor", "__shl", "__shr", "__bnot",
 }
 
 var (
@@ -210,15 +218,21 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	case bytecode.SetTableConstant:
 		key := frame.routine.constants[instruction.Left()]
 		return Nil(), true, thread.assignFallback(register(instruction.Destination()), key, right, cause)
-	case bytecode.Length, bytecode.Negate:
+	case bytecode.Length, bytecode.Negate, bytecode.BitNot:
 		event := eventLength
 		if operation == bytecode.Negate {
 			event = eventNegate
+		} else if operation == bytecode.BitNot {
+			event = eventBitNot
 		}
 		handler := thread.handler(left, event)
 		if handler.Kind() == NilKind {
 			if operation == bytecode.Length && left.Kind() == TableKind {
 				return Integer(thread.tables.at(left.index()).value.length()), false, nil
+			}
+			if number, spelled := thread.coerced(left); spelled && operation == bytecode.Negate {
+				result, err := negateValue(number)
+				return result, false, err
 			}
 			return Nil(), false, operandError(cause)
 		}
@@ -232,6 +246,15 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	}
 	handler := thread.eitherHandler(left, right, event)
 	if handler.Kind() == NilKind {
+		// a string that spells a number is an arithmetic operand, but not a bitwise one.
+		first, firstSpelled := thread.coerced(left)
+		second, secondSpelled := thread.coerced(right)
+		if event <= eventModulo || event == eventPower {
+			if firstSpelled && secondSpelled {
+				result, err := binaryArithmetic(operation, first, second)
+				return result, false, err
+			}
+		}
 		return Nil(), false, cause
 	}
 	return Nil(), true, thread.callHandler(handler, destination, 1, left, right)
@@ -240,7 +263,9 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 var arithmeticEvents = map[bytecode.Operation]metaEvent{
 	bytecode.Add: eventAdd, bytecode.AddConstant: eventAdd, bytecode.Subtract: eventSubtract,
 	bytecode.Multiply: eventMultiply, bytecode.Divide: eventDivide, bytecode.FloorDivide: eventFloorDivide,
-	bytecode.Modulo: eventModulo, bytecode.Concatenate: eventConcatenate,
+	bytecode.Modulo: eventModulo, bytecode.Concatenate: eventConcatenate, bytecode.Power: eventPower,
+	bytecode.BitAnd: eventBitAnd, bytecode.BitOr: eventBitOr, bytecode.BitXor: eventBitXor,
+	bytecode.ShiftLeft: eventShiftLeft, bytecode.ShiftRight: eventShiftRight,
 }
 
 // operandError keeps the internal sentinel from escaping when no handler applies.

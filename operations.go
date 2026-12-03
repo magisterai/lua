@@ -1,10 +1,5 @@
 package lua
 
-import (
-	"fmt"
-	"strconv"
-)
-
 func negateValue(value Value) (Value, error) {
 	if integer, ok := value.Integer(); ok {
 		return Integer(-integer), nil
@@ -47,16 +42,13 @@ func (state *State) length(value Value) (Value, error) {
 
 func (state *State) concatenate(left, right Value) (Value, error) {
 	text := func(value Value) (string, error) {
-		switch value.Kind() {
-		case StringKind:
+		if value.Kind() == StringKind {
 			return state.strings.at(value.index()).value.text, nil
-		case IntegerKind:
-			return strconv.FormatInt(int64(value.payload), 10), nil
-		case FloatKind:
-			return "", fmt.Errorf("float-to-string concatenation is not implemented")
-		default:
-			return "", ErrConcatenateOperands
 		}
+		if text, number := numberText(value); number {
+			return text, nil
+		}
+		return "", ErrConcatenateOperands
 	}
 	first, err := text(left)
 	if err != nil {
