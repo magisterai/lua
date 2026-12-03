@@ -4,9 +4,16 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Core language and base library
+
+The current [core language results](core-language.md) add the remaining operators, statements, base functions,
+and metamethods. Against the previous commit, 95 of 96 benchmarks move by less than 5% and all pass the timing
+gate; nine allocation checks fail by small amounts. Error values escaping to Go are 7% slower, because a host
+function in tail position now keeps its caller's frame and the error records a position.
+
 ## Incremental collection
 
-The current [collection results](incremental-collection.md) add automatic incremental collection. Against the
+The [collection results](incremental-collection.md) add automatic incremental collection. Against the
 previous commit, 92 of 96 unchanged benchmarks move by less than 5% and all pass the timing gate; three
 allocation-size checks fail by small amounts. A collector step pauses a program for 8–75 µs on heaps of ten
 thousand to a million tables, where a full collection of the same heaps takes 0.13–25 ms. The machine was not

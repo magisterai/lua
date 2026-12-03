@@ -37,6 +37,7 @@ The performance tools are separate from the runtime.
 - [Table partitioning review](table-partitioning.md)
 - [Interpreter loop review](interpreter-loop-review.md)
 - [Memory limits, loops, and metamethods](language-features.md)
+- [Core language and base library](core-language.md)
 - [Call continuation design](continuations.md)
 - [Execution and bytecode](execution.md)
 - [Source compilation and embedding](source.md)
@@ -50,10 +51,9 @@ The performance tools are separate from the runtime.
 The runtime implements source compilation, hand-authored bytecode, raw values/table operations, lexical closures,
 variable argument/result lists, frame reuse for tail calls, protected calls, host reentry, numeric and generic
 `for` loops, metamethod dispatch, and execution bounded by instruction, frame, and memory limits.
-The base library supplies eleven functions; see [language features](language-features.md). Missing features
-include `goto`, some operators and coercions, coroutines, userdata, the standard libraries, debug hooks,
-local attributes/to-be-closed variables, and Lua collector controls.
-Prototype host finalizers are not Lua `__gc` metamethods, and `__gc`, `__close`, and `__tostring` are not dispatched.
+The core language and the base library are complete apart from the points listed in
+[core language](core-language.md). Missing features include coroutines, userdata, the standard libraries other
+than the base library, and debug hooks.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,
 debug observability, and `__close` must remain correct when faster paths are introduced. Coroutine state belongs

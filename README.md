@@ -9,6 +9,7 @@ It does not yet provide the complete language or standard libraries.
 - [Project rules](AGENTS.md)
 - [Architecture](documentation/architecture/README.md)
 - [Source compilation, supported syntax, and embedding](documentation/architecture/source.md)
+- [Core language and base library](documentation/architecture/core-language.md)
 - [Implementation review](documentation/architecture/review.md)
 - [Performance results and regression checks](performance/README.md)
 - [Reference index](refrences/README.md)
@@ -39,8 +40,9 @@ and `kernel_test.go` for internal bytecode fixtures. Opcode constructors are not
 Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
 
-`State.OpenBase(environment)` explicitly installs the implemented base functions, including `pcall`, `pairs`,
-and `setmetatable`. `State.SetMemoryLimit` bounds the memory a state's Lua values may hold.
+`State.OpenBase(environment)` explicitly installs the base library. `print` writes to the process's standard
+output unless `State.SetOutput` names another writer. `State.SetMemoryLimit` bounds the memory a state's Lua
+values may hold.
 Host callbacks can call Lua through their active `CallContext.Call`, sharing execution limits.
 Errors escaping to Go own a `LuaError` root that must be closed
 when handled or discarded. See [calls and error ownership](documentation/architecture/continuations.md).

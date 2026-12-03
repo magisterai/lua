@@ -9,7 +9,7 @@ the experimental Lua collector decides which Lua objects remain logically reacha
 Raised values are rooted throughout their host callback, and pending failures are traced during unwinding.
 An error escaping to Go owns an explicit root until its LuaError is closed or returned through a host callback.
 
-`Collect` performs a synchronous full collection. It marks explicit host roots, the thread's live stack range,
+`Collect` performs a synchronous full collection. It marks explicit host roots, the live part of the stack,
 and active functions. Inactive high-water storage is not traced. Functions trace loaded constants and captures,
 without tracing sibling closure objects. Tables trace live array and hash entries according to weakness settings.
 Hash tombstones are not roots. Collection uses an explicit work list instead of recursive object-graph traversal.
@@ -51,6 +51,7 @@ turns it off. `Collect` still runs a complete cycle at once, abandoning any cycl
 **Pacing.** The memory charge is the collector's clock. A cycle starts when the charge reaches 250% of what
 survived the previous cycle, or half the memory limit if that is lower. From then on, every 8 KiB of allocation
 buys one step of 2,048 slots of marking or sweeping, so a cycle finishes while the heap grows by about a quarter.
+An allocation larger than 8 KiB owes one step per 8 KiB, up to 64 at once.
 Steps run at instructions that allocate, before they allocate, and on entry to a host callback, because a
 callback's allocations cannot step the collector themselves. At both points every live value is in a register
 or reachable from one. Steps are not charged to the instruction budget; their size is fixed.
@@ -92,8 +93,10 @@ calls must be retained. Those roots are released only when the callback returns:
 receives many objects keeps all of them. Each root is charged 16 bytes against the memory limit, and a reentrant
 call whose results cannot be rooted within the limit fails with `ErrMemoryLimit`.
 
-**Finalizers.** The step that ends an automatic cycle's marking runs the finalizers of unreachable tables, in
-the same order and with the same resurrection rule as `Collect`; a later cycle releases them. A finalizer
+**Finalizers.** The step that ends an automatic cycle's marking runs the host finalizers of unreachable tables,
+in the same order and with the same resurrection rule as `Collect`; a later cycle releases them. Lua `__gc`
+handlers are queued there and run at the next allocating instruction or host call; see
+[core language](core-language.md#finalizers). A finalizer
 therefore runs between two Lua instructions or on entry to a host callback. It cannot start a collection or call
 Lua, and what it creates is rooted only while it runs. Its errors, and the count of finalizers run, are reported
 by the next `Collect` (at most 64 errors are kept). An emergency cycle at the memory limit keeps finalizer tables
@@ -114,8 +117,7 @@ traversal is tested against every way a table's storage can change while it is p
 - The atomic step grows with the stack depth and with weak tables, which it clears whole.
 - Coroutine stacks and userdata must participate in tracing when implemented. Captured locals and explicit
   host references already participate, including captures closed during error cleanup.
-- Lua `__gc`, `__close`, and error unwinding must integrate with real Lua calls.
-- Collector controls must implement the target Lua version's observable behavior.
+- `collectgarbage` reports collector parameters but cannot change them, and there is one collector mode.
 - Arena capacity follows its high-water mark until closure. Sweeping releases object payloads but does not shrink
   arena chunks. Retained-memory and pause measurements must cover long-lived states.
 

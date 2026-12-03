@@ -43,7 +43,7 @@ A generic loop keeps the iterator and its state in two registers below the loop 
 copies them and the control value into the call window, so the results land on the variables; `GenericForLoop`
 continues while the first variable is not nil. When the iterator is the one `ipairs` or `pairs` returned, the
 step runs in place without a host call; a step that needs a handler or fails takes the ordinary call.
-The fourth value of the expression list, Lua's closing value, is evaluated and discarded.
+The fourth value of the expression list, Lua's closing value, is [closed when the loop ends](core-language.md).
 
 `NumericForLoop` checks that all three registers hold integers before adjusting them. Compiled code always
 prepares them, but verified hand-built bytecode need not, and adjusting the payload of any other value would
@@ -91,8 +91,8 @@ and count against the host call depth. `State.Get`, `Set`, and `Call` remain raw
 - Fuzzing ran with loop and metamethod seeds and a memory limit. It found the loop-register defect above.
 - The exact instruction budgets of 25 workloads are pinned; the while-loop and tail-call workloads are unchanged.
 
-## Not implemented
+## Later additions
 
-`__gc`, `__close`, `__tostring`, and `__name` are not dispatched. Strings have no metatable. Numeric-string
-coercion is absent, so arithmetic on strings reaches no handler. A generic loop's closing value is not closed.
-Finalizers run when a cycle's marking ends, automatic or explicit.
+The [core language revision](core-language.md) added the remaining metamethods (`__pow`, the bitwise events,
+`__tostring`, `__name`, `__close`, `__gc`), numeric-string coercion, and the closing of a generic loop's fourth
+value. Strings still have no metatable.

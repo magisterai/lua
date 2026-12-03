@@ -73,10 +73,10 @@ are also embedding interruptions. Host callback wall-clock time is not bounded.
 
 ## Implemented library surface and next extension
 
-`State.OpenBase(environment)` explicitly installs the implemented base functions. Loading a chunk never installs
-libraries implicitly. `error` supports an optional integral diagnostic level; general numeric-string coercion
-remains unsupported. `xpcall`, other standard-library functions, yield/resume, and `__close` remain
-future work. A comparison handler returns through a third continuation tag: the receiving frame converts the
+`State.OpenBase(environment)` explicitly installs the [base library](core-language.md#base-library). Loading a
+chunk never installs libraries implicitly. `xpcall` is a second pair of continuation tags on the same frame: one
+while its callee runs and one while its message handler runs. The other standard libraries and yield/resume
+remain future work. A comparison handler returns through a third continuation tag: the receiving frame converts the
 result to a boolean and either stores it or takes the fused branch. Other handlers deliver their result as an
 ordinary call does, and `__call` is resolved when a frame is entered.
 These APIs establish the error and call boundary, not complete Lua conformance.

@@ -1,0 +1,140 @@
+# Core language and base library
+
+This revision completes the operators, statements, and base functions of Lua 5.5 that the runtime lacked, and
+makes error messages follow C Lua's wording and positions. Every behavior here was compared with the C Lua 5.5.1
+interpreter; see [conformance](#conformance). The standard libraries other than the base library, coroutines, and
+userdata are still missing.
+
+## Operators and conversions
+
+Exponentiation, the five binary bitwise operators, and bitwise not have instructions of their own. They are not
+common enough to deserve inline rules, so one out-of-line function, `binaryArithmetic`, serves them and is also
+how every arithmetic operation is recomputed after a string operand has been converted. Precedence follows the
+manual: unary operators bind tighter than every binary operator except `^`, which is right associative.
+
+Bitwise operators convert a float with an exact integer value and reject any other float. Shifts are logical, a
+negative distance shifts the other way, and a distance of 64 or more clears the value. Each operator has its
+metamethod (`__pow`, `__band`, `__bor`, `__bxor`, `__shl`, `__shr`, `__bnot`).
+
+A string that spells a number is an arithmetic operand, but not a bitwise one. C Lua implements this in the
+string library's metamethods; here the fallback tries the conversion after finding no handler, which gives the
+same results, including the order in which a table's handler and the conversion are tried. The parser for these
+strings is separate from the compiler's: it accepts surrounding white space and one sign, wraps hexadecimal
+integers, turns an oversized decimal integer into a float, and rejects the spellings Go accepts and Lua does not
+(underscores, `inf`, `nan`).
+
+A float converts to a string with fifteen significant digits, or seventeen when fifteen do not read back to the
+same value, and keeps a `.0` when it would otherwise look like an integer. A not-a-number produced by `%` or `^`
+gets the bit pattern the hardware produces, so a script cannot tell which routine made it.
+
+## Error messages and positions
+
+Runtime errors carry C Lua's messages: `attempt to index a nil value`, `attempt to compare number with table`,
+`attempt to add a 'string' with a 'number'`, `bad 'for' limit (number expected, got string)`, and so on. A
+metatable's `__name` replaces the type name where C Lua uses it. The Go sentinels (`ErrNumberExpected`,
+`ErrTableExpected`, …) remain the causes, so `errors.Is` works as before.
+
+C Lua also names the variable an operand came from, as in `(local 't')`. That needs debug information the
+compiler does not keep, so these messages end before that suffix.
+
+The message a script sees is `source:line: message`; the Go error keeps the column as well. The position is
+where the failing Lua function was. For a host function it is where its caller was, if the caller is a Lua
+function: so `pcall(error, "x")` has no position and `error("x")` in a function has that function's. Errors the
+core raises while a host function runs, such as `table index is nil` from `rawset`, have none.
+
+For this to work in tail position, a host function called by `return f(...)` no longer replaces the calling
+frame. The frame stays, as in C Lua, and the instruction after the tail call returns the results; the compiler
+emits that instruction after every tail call and the verifier requires it. Tail calls to Lua functions still
+reuse the frame.
+
+## Base library
+
+`OpenBase` installs `assert`, `collectgarbage`, `error`, `getmetatable`, `ipairs`, `load`, `next`, `pairs`,
+`pcall`, `print`, `rawequal`, `rawget`, `rawlen`, `rawset`, `select`, `setmetatable`, `tonumber`, `tostring`,
+`type`, `xpcall`, `_G`, and `_VERSION`. There is no `dofile`, `loadfile`, or `require`: a state reads no files.
+
+- **`print`** writes to the writer set with `State.SetOutput`. A new state writes to the process's standard
+  output; an embedder that must not print sets another writer or nil.
+- **`tostring`** honors `__tostring` and `__name`. A table or function prints as its type and fourteen hexadecimal
+  digits taken from its handle. They identify the object among live ones and reveal no address.
+- **`load`** compiles text chunks only. The chunk may be a string or a function that returns pieces. Compiling
+  costs one unit of the instruction budget per byte of source, so a script cannot spend unbounded time in the
+  compiler. The loaded code is charged to the memory limit while any function refers to it.
+- **`xpcall`** runs its message handler after the stack is unwound, with the error value as argument; C Lua runs
+  it before unwinding, which only a traceback could observe. An error inside the handler yields
+  `error in error handling`.
+- **`collectgarbage`** supports `collect`, `count`, `step`, `isrunning`, `stop`, `restart`, `incremental`,
+  `generational`, and `param`. There is one collector mode, and parameters can be read but not changed. `stop`
+  outlasts the call that made it; `SetAutomaticCollection(true)` undoes it.
+- **`assert`** raises through the same path as `error`, so a string message gains the caller's position.
+
+A host function may return at most 256 results. `select` and `assert` therefore fail when asked to return more.
+
+## Statements
+
+**`goto` and labels.** A label is visible in its block and the blocks nested in it. A `goto` to a label already
+seen jumps back; otherwise it reserves two instructions, one to close the scopes it turns out to leave and one
+to jump, and is resolved when the label appears or reported when its function ends. Jumping into the scope of a
+local is an error, except to a label followed only by other labels to the end of its block.
+
+**Attributes.** `<const>` makes a local read-only at compile time. `<close>` makes it to-be-closed; see below.
+
+**Global declarations.** `global` is a keyword only where it can begin a declaration, as in the reference
+implementation's compatibility mode, so it remains usable as a name. Declarations live in the compiler's scope
+list beside locals and own no register. A name with no declaration of its own is global by default, unless a
+`global *` covers it or some other global declaration is in scope, which makes using it an error. `<const>`
+makes assignment a compile error. An initialization (`global x = 1`, `global function f`) checks at run time that
+the global is not already defined.
+
+## To-be-closed variables
+
+`MarkClose` records the stack index of a variable whose value is not nil or false, after checking that it has a
+`__close` handler. `CloseScope` leaves the scopes at and above a register: it closes captured variables, enters
+the innermost pending handler, and arranges to run again, so handlers run one at a time on ordinary frames until
+none is left. The compiler emits it wherever a scope with such a variable ends: at the end of the block, before
+`break` and `goto`, and before `return`. A function with one in scope computes its return values first and makes
+no tail call.
+
+A generic loop's fourth value is closed the same way. It is kept in a register below the loop's others and
+closed where the loop ends, which every `break` also reaches. This costs a loop three instructions when its
+expression list might supply a fourth value, which includes `pairs(t)` and `ipairs(t)`.
+
+When an error unwinds, the handlers of the frames being discarded run before those frames go, each receiving the
+error, and an error raised by a handler replaces it. This happens at a `pcall`, at the boundary of a host
+function's call into Lua, and when an error leaves the outermost call. These handlers are called from Go, so
+their nesting is bounded like host reentry. An interruption (instruction, frame, or memory limit) runs no
+handlers: there is no budget to run them with.
+
+## Finalizers
+
+A table whose metatable has a `__gc` field when the metatable is assigned is marked for finalization, as in
+C Lua. `Collect` and `Close` call the handler directly. An automatic cycle finds it inside a collector step,
+where Lua cannot be called, so the table is queued and kept alive, and the handler runs at the next allocating
+instruction or host call. The collector does not step while a handler runs. A handler shares the instruction
+budget of the call it interrupts; its errors become warnings in the next `Collect`.
+
+Finalizers made it visible that the collector kept values alive through registers that were no longer in use.
+A Lua frame waiting for a call it made now has only the registers up to the called function's marked, and the
+rest cleared: the compiler places a call's operands at the top of the registers in use, and the callee works on
+its own copy of the arguments. This depends on the compiler, not on anything the verifier checks.
+
+## Conformance
+
+`conformance_test.go` runs 464 chunks and compares each result, or the fact of an error, with what C Lua
+5.5.1 returned. The reference results are recorded in `testdata/conformance.json`, so the ordinary suite needs no
+interpreter. With `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with
+`LUA_UPDATE_GOLDEN=1` rewrites it. The reference loads each chunk under the name this runtime compiles it with,
+so positions in messages are compared too. The chunks also seed the execution fuzzer.
+
+Go tests cover what a chunk cannot return: output, object names, the accounting of loaded code, closing and
+finalization under a collector step at every allocation, interruptions, and the host boundaries. Of 26 rules
+introduced here, removing any of 25 makes a test fail or hang. The exception is the check in stack marking that
+the frame above is the callee of the call being waited for; no compiled program was found that needs it.
+
+## Not implemented
+
+- Variable names in error messages.
+- The string, table, math, utf8, os, and io libraries; strings have no metatable, so `("x"):len()` fails.
+- Coroutines and userdata.
+- `warn`, and more than 256 results from a host function.
+- `collectgarbage` cannot change collector parameters.

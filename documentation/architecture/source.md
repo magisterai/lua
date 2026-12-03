@@ -55,9 +55,7 @@ Parentheses force a single result. Only the final expression expands in calls, r
 
 Global names resolve through lexical `_ENV`, including local shadowing and captured environments. The source
 entry has one environment upvalue. No global functions, standard libraries, or metatables are installed implicitly.
-Call `State.OpenBase(environment)` before loading to install the implemented base functions:
-`error`, `pcall`, `next`, `pairs`, `ipairs`, `setmetatable`, `getmetatable`, `rawget`, `rawset`, `rawequal`,
-and `rawlen`.
+Call `State.OpenBase(environment)` before loading to install the [base library](core-language.md#base-library).
 Host callbacks use `CallContext.Call` for controlled reentry. Escaping Lua failures own a root; see
 [error values and ownership](continuations.md#error-values-and-ownership) before handling them in Go.
 
@@ -87,19 +85,17 @@ Source benchmarks intentionally measure the emitted instructions rather than sub
 | Literals | Nil, booleans, decimal/hexadecimal integers and floats, byte strings, long strings |
 | Strings/comments | Quoted escapes, long delimiters, line/block comments, CR/LF normalization |
 | Variables | Locals, parameters, assignments, lexical shadowing, globals through `_ENV` |
-| Control flow | `if`/`elseif`/`else`, `do`, `while`, `repeat`/`until`, numeric and generic `for`, `break`, `return` |
-| Metamethods | `__index`, `__newindex`, `__call`, arithmetic, `__unm`, `__concat`, `__len`, `__eq`, `__lt`, `__le` |
+| Control flow | `if`, `do`, `while`, `repeat`, numeric and generic `for`, `break`, `goto` and labels, `return` |
+| Declarations | `local` with `<const>` and `<close>`, `global` with `<const>`, `global *`, `global function` |
+| Metamethods | Every event of Lua 5.5 that applies to tables, including `__close`, `__gc`, and `__tostring` |
 | Functions | Named/anonymous functions, local recursion, closures, methods, tail calls |
 | Results | Varargs, variable returns, adjustment/nil padding, final-call expansion |
 | Tables | Constructors, array/record/keyed fields, reads/writes, final list expansion |
-| Operators | Numeric `+ - * / // %`, unary minus, comparisons, `and or not`, raw length, limited `..` |
+| Operators | Arithmetic including `^`, bitwise, comparisons, `and or not`, length, `..` |
 
-Current exclusions are explicit: `global` declarations, `goto`/labels, local attributes (`const`/`close`),
-exponent and bitwise operators, numeric-string coercions, the `__gc`, `__close`, and `__tostring` metamethods,
-a generic loop's closing value, coroutines, userdata, libraries, and debug hooks.
-A loop's control variable is read-only, as Lua 5.5 specifies: assigning to it is a compile error.
-Concatenation accepts strings and integers; float formatting is intentionally rejected until its compatibility
-contract is implemented. Unicode escapes currently accept Unicode scalar values, excluding Lua's extended
+Current exclusions are explicit: coroutines, userdata, the standard libraries other than the base library, and
+debug hooks. A loop's control variable is read-only, as Lua 5.5 specifies: assigning to it is a compile error.
+Unicode escapes currently accept Unicode scalar values, excluding Lua's extended
 nonstandard UTF-8 range. String ordering uses byte order, without locale configuration.
 
 Limits are 1 MiB per source input, 200 syntax/expression nesting levels, 256 registers/captures per function,
