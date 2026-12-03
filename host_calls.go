@@ -78,23 +78,95 @@ func (thread *executionThread) invokeHost(position int) (int, error) {
 		panic("host activation identities exhausted")
 	}
 	thread.activeHost = thread.nextHost
+	extent := thread.hostExtent
+	thread.hostExtent = thread.frames[position].base + int(thread.frames[position].top)
 	// callbacks allocate through the state, which cannot step the collector itself: here the
 	// arguments are on the stack, inside the callback its go variables hold values nothing roots.
 	thread.pace()
 	if thread.finalizersDue() {
 		if err := thread.runQueuedFinalizers(); err != nil {
+			thread.hostExtent = extent
 			return 0, err
 		}
 	}
 	frame := &thread.frames[position]
 	function := thread.functions.at(frame.function.index()).value.host
 	count, err := function(CallContext{thread, frame.base, int(frame.top), thread.activeHost})
+	thread.hostExtent = extent
 	thread.activeHost = previous
 	thread.dropRoots(rootBase)
 	if err == nil || err == errContinueCall {
 		return count, err
 	}
 	return count, thread.receiveHostError(err)
+}
+
+// callHost runs a host function called with a fixed argument count to completion, without a
+// second pass through the interpreter loop. the function works in place: its frame begins at the
+// arguments, in the caller's own registers, and nothing is copied. this is sound because the
+// compiler places a call's operands at the top of the registers in use, so everything from the
+// arguments up is free: for results, and for the frames of whatever the function calls. pcall
+// and xpcall leave their frame waiting for a callee, which is entered above the caller's
+// registers as any call is, and whose results come back to the waiting frame's own slots.
+// a call that cannot proceed takes the general path, which reports the reason where the
+// interpreter can resume.
+func (thread *executionThread) callHost(function Value, object *functionObject, arguments, count, returnBase,
+	expected int) error {
+	position := len(thread.frames)
+	if thread.remaining == 0 || position >= thread.frameLimit || thread.frames[position-1].routine == nil {
+		return thread.enter(function, object, arguments, count, returnBase, expected, false)
+	}
+	thread.remaining--
+	if position == cap(thread.frames) {
+		thread.growFrames()
+	}
+	thread.frames = append(thread.frames, callFrame{
+		function: function, base: arguments, returnBase: returnBase, expectedResults: int32(expected), top: int32(count),
+	})
+	// what follows is invokeHost, with the function already in hand.
+	previous, rootBase, extent := thread.activeHost, len(thread.hostRoots), thread.hostExtent
+	thread.nextHost++
+	if thread.nextHost == 0 {
+		panic("host activation identities exhausted")
+	}
+	thread.activeHost, thread.hostExtent = thread.nextHost, arguments+count
+	thread.pace()
+	if thread.finalizersDue() {
+		if err := thread.runQueuedFinalizers(); err != nil {
+			thread.hostExtent = extent
+			return err
+		}
+	}
+	produced, err := object.host(CallContext{thread, arguments, count, thread.activeHost})
+	thread.hostExtent, thread.activeHost = extent, previous
+	thread.dropRoots(rootBase)
+	if thread.interrupted != nil {
+		return thread.interrupted
+	}
+	if err != nil {
+		if err == errContinueCall {
+			return nil
+		}
+		return thread.receiveHostError(err)
+	}
+	if produced < 0 || produced > maximumCallValues || arguments+produced > thread.stackTop {
+		return errors.New("host returned invalid result count")
+	}
+	caller := &thread.frames[position-1]
+	end := returnBase + expected
+	// a call with a fixed argument count always wants a fixed number of results.
+	switch {
+	case expected == 1 && produced != 0:
+		thread.stack[returnBase] = thread.stack[arguments]
+	default:
+		available := min(produced, expected)
+		copy(thread.stack[returnBase:], thread.stack[arguments:arguments+available])
+		clear(thread.stack[returnBase+available : end])
+	}
+	thread.resizeStack(max(caller.base+caller.routine.Registers, end))
+	// a host frame holds no pointer, so the slot it leaves needs no clearing.
+	thread.frames = thread.frames[:position]
+	return nil
 }
 
 // advanceHost performs the next step of the innermost frame when it belongs to a host function:

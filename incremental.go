@@ -84,6 +84,10 @@ func (state *State) markStack() {
 	for position := len(thread.frames) - 1; position >= 0; position-- {
 		frame := &thread.frames[position]
 		first, live := frame.base-int(frame.variableCount), limit
+		if position+1 == len(thread.frames) && frame.routine == nil {
+			// a running host function may be working in its caller's registers.
+			live = min(limit, max(frame.base+int(frame.top), thread.hostExtent))
+		}
 		if position+1 < len(thread.frames) && frame.routine != nil && frame.instruction > 0 {
 			call := frame.routine.Instructions[frame.instruction-1]
 			function := frame.base + call.Destination()

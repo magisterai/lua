@@ -39,8 +39,11 @@ type State struct {
 	functionNames map[Value]string
 	// stringMetatable is the metatable every string shares once the string library is open.
 	stringMetatable Value
-	events          *[eventCount]Value
-	cycle           collectionCycle
+	matchers        []*patternMatcher
+	// the slot of the string metatable that held __index when it was last looked up.
+	stringIndexSlot, stringIndexStorage *tableEntry
+	events                              *[eventCount]Value
+	cycle                               collectionCycle
 	// finalizeQueue holds tables whose __gc an automatic cycle found pending. they run at the
 	// next point where the interpreter can call lua, and are roots until then.
 	finalizeQueue []Value

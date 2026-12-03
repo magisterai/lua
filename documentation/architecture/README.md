@@ -39,6 +39,7 @@ The performance tools are separate from the runtime.
 - [Memory limits, loops, and metamethods](language-features.md)
 - [Core language and base library](core-language.md)
 - [String library](string-library.md)
+- [Host calls in place](host-calls.md)
 - [Call continuation design](continuations.md)
 - [Execution and bytecode](execution.md)
 - [Source compilation and embedding](source.md)

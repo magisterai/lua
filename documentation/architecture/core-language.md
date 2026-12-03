@@ -122,6 +122,7 @@ Finalizers made it visible that the collector kept values alive through register
 A Lua frame waiting for a call it made now has only the registers up to the called function's marked, and the
 rest cleared: the compiler places a call's operands at the top of the registers in use, and the callee works on
 its own copy of the arguments. This depends on the compiler, not on anything the verifier checks.
+[Host calls in place](host-calls.md) rely on the same property.
 
 ## Conformance
 

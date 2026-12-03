@@ -13,7 +13,10 @@ func (thread *executionThread) enterFixed(function Value, arguments, count, retu
 	}
 	object := &thread.functions.at(function.index()).value
 	routine := object.routine
-	if routine == nil || routine.generalEntry {
+	if routine == nil {
+		return thread.callHost(function, object, arguments, count, returnBase, expected)
+	}
+	if routine.generalEntry {
 		return thread.enter(function, object, arguments, count, returnBase, expected, false)
 	}
 	if len(thread.frames) >= thread.frameLimit {

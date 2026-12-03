@@ -69,6 +69,7 @@ func (call CallContext) SetResult(index int, value Value) error {
 		clear(call.thread.stack[previous:required])
 	}
 	call.thread.stack[call.base+index] = value
+	call.thread.hostExtent = max(call.thread.hostExtent, call.base+index+1)
 	return nil
 }
 

@@ -15,7 +15,7 @@ func (state *State) rawSet(tableValue, key, value Value) error {
 // handler that must be called reports errMetamethod.
 func (state *State) read(tableValue, key Value, raw bool) (Value, error) {
 	if tableValue.Kind() != TableKind {
-		return Nil(), ErrTableExpected
+		return state.readOther(tableValue, key, raw)
 	}
 	table := &state.tables.at(tableValue.index()).value
 	if !plainKey(key) {
@@ -39,6 +39,54 @@ func (state *State) read(tableValue, key Value, raw bool) (Value, error) {
 		return value, nil
 	}
 	return state.inherited(table, key)
+}
+
+// readOther is read for a value that is not a table. it stays out of line so that the table
+// path compiles as it did before strings had fields: inlined there, it made every table read
+// about 5% slower.
+//
+//go:noinline
+func (state *State) readOther(value, key Value, raw bool) (Value, error) {
+	if value.Kind() == StringKind && !raw {
+		return state.stringField(key)
+	}
+	return Nil(), ErrTableExpected
+}
+
+// stringField reads a key of a string, which is how every string method is found. the common
+// case, a library function in the table that the string metatable's __index names, is answered
+// here; anything else takes the general fallback.
+func (state *State) stringField(key Value) (Value, error) {
+	if state.stringMetatable.Kind() == NilKind {
+		return Nil(), ErrTableExpected
+	}
+	handler := state.stringIndex()
+	if handler.Kind() != TableKind || !plainKey(key) {
+		return Nil(), errMetamethod
+	}
+	library := &state.tables.at(handler.index()).value
+	if value := library.get(key); value.Kind() != NilKind || library.metatable.Kind() == NilKind {
+		return value, nil
+	}
+	return Nil(), errMetamethod
+}
+
+// stringIndex is the string metatable's __index. it remembers which hash slot held the entry
+// and reads that slot again while the metatable's storage is the same, so a program that
+// replaces or removes __index is still seen, and the usual case costs no hash lookup.
+func (state *State) stringIndex() Value {
+	entries := &state.tables.at(state.stringMetatable.index()).value.entries
+	if cached := state.stringIndexSlot; cached != nil && len(entries.slots) != 0 &&
+		&entries.slots[0] == state.stringIndexStorage && cached.key == state.events[eventIndex] {
+		return cached.value
+	}
+	state.stringIndexSlot, state.stringIndexStorage = nil, nil
+	position := entries.find(state.events[eventIndex])
+	if position < 0 {
+		return Nil()
+	}
+	state.stringIndexSlot, state.stringIndexStorage = &entries.slots[position], &entries.slots[0]
+	return entries.slots[position].value
 }
 
 // inherited follows a chain of __index tables for a canonical key missing from table.

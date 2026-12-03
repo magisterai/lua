@@ -219,3 +219,36 @@ func FuzzStringPatterns(fuzz *testing.F) {
 		}
 	})
 }
+
+// a library function that produces a string already interned returns that string. if the
+// collector has finished marking and not yet swept it, it must be kept.
+func TestRebuiltStringsSurviveTheSweep(test *testing.T) {
+	state := newTestState(test)
+	if err := state.SetAutomaticCollection(false); err != nil {
+		test.Fatal(err)
+	}
+	holder := newTestTable(test, state, 0)
+	retainTestValue(test, state, holder)
+	run := func(source string) {
+		function := stringSource(test, state, source, map[string]Value{"holder": holder})
+		if _, err := state.Call(function, nil, nil); err != nil {
+			test.Fatal(err)
+		}
+	}
+	run(`local built = ("rebuilt text"):upper(); built = ("x %d"):format(7); built = ("abc"):gsub("b", "Q")`)
+	// the three strings built above are garbage, marked by nothing, and not yet swept.
+	state.beginCycle()
+	state.cycle.tracer.drain(1 << 30)
+	state.finishMarking(false)
+	run(`holder[1] = ("rebuilt text"):upper(); holder[2] = ("x %d"):format(7); holder[3] = ("abc"):gsub("b", "Q")`)
+	for !state.sweepStep(1 << 30) {
+	}
+	verifyHeap(test, state)
+	for index, expected := range []string{"REBUILT TEXT", "x 7", "aQc"} {
+		value, err := state.Get(holder, Integer(int64(index+1)))
+		if err != nil {
+			test.Fatal(err)
+		}
+		requireText(test, state, value, expected)
+	}
+}

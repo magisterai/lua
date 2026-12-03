@@ -12,8 +12,9 @@ A string is a sequence of bytes; no function here knows about encodings. Charact
 follow the C locale, as an unconfigured C Lua does: only ASCII letters have a case.
 
 Only strings and tables have metatables. A string's is one table per state, rooted by the collector. A method
-call on a string finds no raw field, falls back as any missing key does, and follows `__index` to the library
-table. The arithmetic metamethods C Lua keeps in this metatable are not there: the interpreter converts numeric
+call on a string is answered in the read path when `__index` is a table that has the method, which is the usual
+case; see [host calls](host-calls.md). Anything else falls back as a missing key does. The arithmetic
+metamethods C Lua keeps in this metatable are not there: the interpreter converts numeric
 strings itself, with the same results, whether or not the library is open.
 
 ## Arguments and their errors

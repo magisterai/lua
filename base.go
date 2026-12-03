@@ -125,13 +125,26 @@ func baseArrayNext(call CallContext) (int, error) {
 	return call.setResults(Integer(index+1), value)
 }
 
+// setResults is the library's own way to return values. unlike SetResult it trusts its caller:
+// the context is active and the values belong to this state.
 func (call CallContext) setResults(values ...Value) (int, error) {
-	for index, value := range values {
-		if err := call.SetResult(index, value); err != nil {
-			return 0, err
-		}
+	thread := call.thread
+	if required := call.base + len(values); required > thread.stackTop {
+		previous := thread.stackTop
+		thread.resizeStack(required)
+		clear(thread.stack[previous:required])
 	}
+	copy(thread.stack[call.base:], values)
+	thread.hostExtent = max(thread.hostExtent, call.base+len(values))
 	return len(values), nil
+}
+
+// argument is Argument for the library, without the check that the context is still active.
+func (call CallContext) argument(index int) Value {
+	if index >= call.argumentCount {
+		return Nil()
+	}
+	return call.thread.stack[call.base+index]
 }
 
 func baseProtectedCall(call CallContext) (int, error) {

@@ -53,12 +53,14 @@ an item leaves this file in the commit that implements it. Design notes for what
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- Method calls through `__index` are about 2.8 times slower than C.
-- Host calls are about 3.4 times slower than C.
-- The float loop is about 3.3 times slower than C; the cause is not established.
-- A method call on a string takes the interpreter's fallback path on every call.
+- The median over the 30 shared workloads is 2.1 times C. The largest gaps: the float loop 3.3, field reads 3.0,
+  method calls through `__index` 2.7 to 3.0, host reentry 2.8, protected failure 2.7, and Lua and host calls 2.5.
+- The cause of the float loop's gap is not established.
+- Calls with a variable number of arguments or results, and tail calls, to a host function still take the
+  general entry, not the in-place one.
+- `gmatch` allocates three times for each loop it starts.
 - Concatenation with `..` is not charged to the instruction budget by length, unlike the string library.
-- No benchmark exercises bitwise operators, `goto`, to-be-closed variables, finalizers, `load`, or strings.
+- No benchmark exercises bitwise operators, `goto`, to-be-closed variables, finalizers, or `load`.
 - Collector pauses are measured by driving the collector directly, not inside running programs.
 
 ## Limits that are deliberate

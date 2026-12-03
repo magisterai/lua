@@ -9,7 +9,7 @@ func (call CallContext) argumentTypeName(index int) string {
 	if index >= call.argumentCount {
 		return "no value"
 	}
-	return call.thread.objectTypeName(call.Argument(index))
+	return call.thread.objectTypeName(call.argument(index))
 }
 
 func (call CallContext) typeMismatch(index int, expected string) error {
@@ -18,14 +18,14 @@ func (call CallContext) typeMismatch(index int, expected string) error {
 
 // stringArgument accepts a string or a number, which stands for its text.
 func (call CallContext) stringArgument(index int) (string, error) {
-	if text, valid := call.thread.stringOrNumber(call.Argument(index)); valid {
+	if text, valid := call.thread.stringOrNumber(call.argument(index)); valid {
 		return text, nil
 	}
 	return "", call.typeMismatch(index, "string")
 }
 
 func (call CallContext) optionalString(index int, fallback string) (string, error) {
-	if call.Argument(index).Kind() == NilKind {
+	if call.argument(index).Kind() == NilKind {
 		return fallback, nil
 	}
 	return call.stringArgument(index)
@@ -33,7 +33,7 @@ func (call CallContext) optionalString(index int, fallback string) (string, erro
 
 // requiredInteger accepts an integer, a float with an integer value, or a string spelling one.
 func (call CallContext) requiredInteger(index int) (int64, error) {
-	number, valid := call.thread.coerced(call.Argument(index))
+	number, valid := call.thread.coerced(call.argument(index))
 	if !valid {
 		return 0, call.typeMismatch(index, "number")
 	}
@@ -48,7 +48,7 @@ func (call CallContext) requiredInteger(index int) (int64, error) {
 }
 
 func (call CallContext) optionalInteger(index int, fallback int64) (int64, error) {
-	if call.Argument(index).Kind() == NilKind {
+	if call.argument(index).Kind() == NilKind {
 		return fallback, nil
 	}
 	return call.requiredInteger(index)
@@ -56,7 +56,7 @@ func (call CallContext) optionalInteger(index int, fallback int64) (int64, error
 
 // numberArgument accepts a number or a string spelling one, and returns it as a number.
 func (call CallContext) numberArgument(index int) (Value, error) {
-	number, valid := call.thread.coerced(call.Argument(index))
+	number, valid := call.thread.coerced(call.argument(index))
 	if !valid {
 		return Nil(), call.typeMismatch(index, "number")
 	}
@@ -75,6 +75,22 @@ func (thread *executionThread) spend(bytes int) error {
 	}
 	thread.remaining -= cost
 	return nil
+}
+
+// returnBytes is returnText for a result built in a buffer. a result that is already interned,
+// which a loop often produces again and again, is found without allocating a go string.
+func (call CallContext) returnBytes(text []byte) (int, error) {
+	state := call.thread.State
+	if existing, found := state.interned[string(text)]; found {
+		if err := call.thread.spend(len(text)); err != nil {
+			return 0, err
+		}
+		if state.unswept(existing) {
+			state.setMark(existing)
+		}
+		return call.setResults(state.hold(existing))
+	}
+	return call.returnText(string(text))
 }
 
 func (call CallContext) returnText(text string) (int, error) {

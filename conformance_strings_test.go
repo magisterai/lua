@@ -55,6 +55,34 @@ func init() {
 		`return getmetatable("").__index == string, getmetatable("x") == getmetatable("y"), ("x").len == string.len`,
 		`return ("abc").nope, ("abc")[1], #getmetatable("").__index.format("%d", 1), type(string.format)`,
 		`local s = "hello"; return s:len(), s:upper():lower(), s:rep(2):sub(-3), ("x"):rep(3):len()`,
+		// each of these puts the string metatable back: the reference's result encoder uses it.
+		`local meta = getmetatable(""); local before = ("x"):len(); meta.__index = {len = function() return 99 end}
+			local changed, missing = ("x"):len(), ("x").upper; meta.__index = string
+			return before, changed, missing, ("x"):len()`,
+		`local meta = getmetatable(""); local before = ("x"):len()
+			for index = 1, 40 do meta["key" .. index] = index end
+			local grown = ("abc"):len(); meta.__index = nil
+			local ok = pcall(function() return ("x"):len() end); meta.__index = string
+			return before, grown, ok, ("x"):len()`,
+		`local meta = getmetatable(""); local count = 0
+			meta.__index = function(text, key) count = count + 1; return string[key] end
+			local length, upper = ("x"):len(), ("abc"):upper(); meta.__index = string
+			return length, upper, count`,
+		`local meta = getmetatable(""); local before = ("ab"):rep(2)
+			meta.__index = setmetatable({}, {__index = string})
+			local after, missing = ("ab"):rep(2), ("x").missing; meta.__index = string
+			return before, after, missing`,
+		`local function wrap(letter) return (letter:upper():gsub("%u", "<%0>")) end
+			local first = ("a b c"):gsub("%a", wrap); local second = ("d e"):gsub("%a", wrap)
+			local third = ("xy"):gsub(".", function(c) return (("q" .. c):gsub("q", wrap)) end)
+			return first, second, third`,
+		`return ("k1=v1;k2=v2"):gsub("(%w+)=(%w+)", function(k, v) return k:match("%d") .. v:find("%d") end)`,
+		`local out = ""
+			for word in ("ab cd"):gmatch("%a+") do
+				for letter in word:gmatch("%a") do out = out .. letter:upper() end
+				out = out .. "|"
+			end
+			return out`,
 		`return ("10" + 5), ("3" * "4"), 10 .. 20, ("5"):rep(3) + 1, #tostring(12)`,
 		message(`string.sub()`), message(`string.sub("x")`),
 		message(`string.sub("x", {})`), message(`string.sub({}, 1)`),

@@ -104,11 +104,12 @@ func mapBytes(call CallContext, convert func(byte) byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	converted := []byte(text)
+	var storage [128]byte
+	converted := append(storage[:0], text...)
 	for index, character := range converted {
 		converted[index] = convert(character)
 	}
-	return call.returnText(string(converted))
+	return call.returnBytes(converted)
 }
 
 func stringUpper(call CallContext) (int, error) {
@@ -134,11 +135,12 @@ func stringReverse(call CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	reversed := make([]byte, len(text))
+	var storage [128]byte
+	reversed := append(storage[:0], text...)
 	for index := range len(text) {
 		reversed[len(text)-1-index] = text[index]
 	}
-	return call.returnText(string(reversed))
+	return call.returnBytes(reversed)
 }
 
 func stringRepeat(call CallContext) (int, error) {
@@ -199,6 +201,9 @@ func stringByte(call CallContext) (int, error) {
 	first, last = startPosition(first, len(text)), endPosition(last, len(text))
 	if first > last {
 		return 0, nil
+	}
+	if first == last {
+		return call.setResults(Integer(int64(text[first-1])))
 	}
 	if last-first+1 > maximumCallValues {
 		return 0, call.thread.raiseText("string slice too long")

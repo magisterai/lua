@@ -114,6 +114,7 @@ func (state *State) Close() (CollectionStats, error) {
 	state.interned, state.roots, state.thread.stack, state.thread.frames = nil, nil, nil, nil
 	state.thread.openUpvalues, state.thread.argumentScratch, state.thread.closing = nil, nil, nil
 	state.weakTables, state.finalizerTables, state.finalizeQueue = nil, nil, nil
+	state.stringIndexSlot, state.stringIndexStorage = nil, nil
 	state.thread.hostRoots, state.thread.pendingFailure = nil, nil
 	state.memoryUsed = 0
 	return stats, nil

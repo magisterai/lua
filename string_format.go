@@ -10,7 +10,8 @@ import (
 // a conversion specification as C's printf reads it. Lua allows at most two digits each of
 // width and precision.
 type formatSpecification struct {
-	text      string
+	// body is the specification after its '%', verb included.
+	body      string
 	flags     string
 	width     int
 	precision int
@@ -40,14 +41,14 @@ func parseSpecification(format string) (formatSpecification, int, error) {
 		specification.verb = format[length]
 		length++
 	}
-	specification.text = "%" + format[:length]
+	specification.body = format[:length]
 	return specification, length, nil
 }
 
 // check applies C Lua's checkformat: only the listed flags, a width that does not start with
 // '0', and a precision only where one makes sense.
 func (specification *formatSpecification) check(flags string, precision bool) error {
-	body := specification.text[1 : len(specification.text)-1]
+	body := specification.body[:len(specification.body)-1]
 	position := 0
 	for position < len(body) && strings.IndexByte(flags, body[position]) >= 0 {
 		position++
@@ -69,7 +70,7 @@ func (specification *formatSpecification) check(flags string, precision bool) er
 		}
 	}
 	if position != len(body) {
-		return fmt.Errorf("invalid conversion specification: '%s'", specification.text)
+		return fmt.Errorf("invalid conversion specification: '%%%s'", specification.body)
 	}
 	return nil
 }
@@ -107,16 +108,17 @@ func stringFormat(call CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var result strings.Builder
+	var storage [128]byte
+	result := storage[:0]
 	argument := 0
 	for position := 0; position < len(format); position++ {
 		if format[position] != '%' {
-			result.WriteByte(format[position])
+			result = append(result, format[position])
 			continue
 		}
 		position++
 		if position < len(format) && format[position] == '%' {
-			result.WriteByte('%')
+			result = append(result, '%')
 			continue
 		}
 		argument++
@@ -128,19 +130,34 @@ func stringFormat(call CallContext) (int, error) {
 			return 0, call.thread.raiseText(err.Error())
 		}
 		position += length - 1
-		text, err := call.formatItem(&specification, argument)
-		if err != nil {
+		if result, err = call.formatItem(result, &specification, argument); err != nil {
 			return 0, err
 		}
-		result.WriteString(text)
-		if result.Len() > maximumStringBytes {
+		if len(result) > maximumStringBytes {
 			return 0, errNotEnoughMemory
 		}
 	}
-	return call.returnText(result.String())
+	return call.returnBytes(result)
 }
 
-func (call CallContext) formatItem(specification *formatSpecification, argument int) (string, error) {
+// formatItem appends one converted argument. the two commonest conversions, a plain %d and a
+// plain %s, are written without go's fmt.
+func (call CallContext) formatItem(result []byte, specification *formatSpecification, argument int) ([]byte, error) {
+	plain := len(specification.body) == 1
+	if plain && (specification.verb == 'd' || specification.verb == 'i') {
+		integer, err := call.requiredInteger(argument)
+		return strconv.AppendInt(result, integer, 10), err
+	}
+	if plain && specification.verb == 's' {
+		if value := call.argument(argument); value.Kind() == StringKind {
+			return append(result, call.thread.strings.at(value.index()).value.text...), nil
+		}
+	}
+	text, err := call.formatted(specification, argument)
+	return append(result, text...), err
+}
+
+func (call CallContext) formatted(specification *formatSpecification, argument int) (string, error) {
 	fail := func(err error) (string, error) { return "", call.thread.raiseText(err.Error()) }
 	switch verb := specification.verb; verb {
 	case 'c':
@@ -197,7 +214,7 @@ func (call CallContext) formatItem(specification *formatSpecification, argument 
 		}
 		return specification.pad("(null)"), nil
 	case 'q':
-		if len(specification.text) != 2 {
+		if len(specification.body) != 1 {
 			return fail(fmt.Errorf("specifier '%%q' cannot have modifiers"))
 		}
 		return call.literal(argument)
@@ -207,7 +224,7 @@ func (call CallContext) formatItem(specification *formatSpecification, argument 
 			return "", err
 		}
 		text := call.thread.strings.at(value.index()).value.text
-		if len(specification.text) == 2 {
+		if len(specification.body) == 1 {
 			return text, nil
 		}
 		if strings.IndexByte(text, 0) >= 0 {
@@ -224,7 +241,7 @@ func (call CallContext) formatItem(specification *formatSpecification, argument 
 		}
 		return specification.pad(text), nil
 	}
-	return fail(fmt.Errorf("invalid conversion '%s' to 'format'", specification.text))
+	return fail(fmt.Errorf("invalid conversion '%%%s' to 'format'", specification.body))
 }
 
 // float formats with go's fmt, whose e, f, and g agree with C's once the precision is explicit,
