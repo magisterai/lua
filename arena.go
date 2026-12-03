@@ -64,11 +64,17 @@ func (storage *arena[Object]) clearMarks() {
 	}
 }
 
-func (storage *arena[Object]) sweep(beforeRelease func(*Object)) int {
-	released := 0
-	for index := uint32(0); index < storage.count; index++ {
+// sweepRange releases the unmarked slots among count slots from first and clears the mark of
+// every survivor, so a finished sweep leaves the arena unmarked for the next cycle.
+func (storage *arena[Object]) sweepRange(first, count uint32, beforeRelease func(*Object)) (uint32, int) {
+	released, end := 0, min(storage.count, first+count)
+	for index := first; index < end; index++ {
 		slot := storage.at(index)
-		if !slot.occupied || slot.marked {
+		if !slot.occupied {
+			continue
+		}
+		if slot.marked {
+			slot.marked = false
 			continue
 		}
 		if beforeRelease != nil {
@@ -76,13 +82,18 @@ func (storage *arena[Object]) sweep(beforeRelease func(*Object)) int {
 		}
 		var zero Object
 		slot.value, slot.occupied = zero, false
-		// A wrapped generation could alias an ancient borrowed handle. Retire the slot instead.
+		// a wrapped generation could alias an ancient borrowed handle. retire the slot instead.
 		if slot.generation < math.MaxUint32 {
 			slot.generation++
-			storage.free = append(storage.free, uint32(index))
+			storage.free = append(storage.free, index)
 		}
 		storage.live--
 		released++
 	}
+	return end, released
+}
+
+func (storage *arena[Object]) sweep(beforeRelease func(*Object)) int {
+	_, released := storage.sweepRange(0, storage.count, beforeRelease)
 	return released
 }

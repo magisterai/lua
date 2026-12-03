@@ -4,12 +4,14 @@ package lua
 // The initial public API runs one main thread; additional threads must be registered as GC roots.
 type executionThread struct {
 	*State
-	stack            []Value
-	stackTop         int
-	frames           []callFrame
-	openUpvalues     []*upvalue
-	argumentScratch  []Value
-	executing        bool
+	stack           []Value
+	stackTop        int
+	frames          []callFrame
+	openUpvalues    []*upvalue
+	argumentScratch []Value
+	executing       bool
+	// marking mirrors the collector's marking phase so writes can test it with one load.
+	marking          bool
 	instructionLimit uint64
 	frameLimit       int
 	remaining        uint64
@@ -19,4 +21,6 @@ type executionThread struct {
 	hostDepth        int
 	hostRoots        []Value
 	pendingFailure   *executionFailure
+	// reclaimed is the budget remaining when a full collection last retried an instruction.
+	reclaimed uint64
 }

@@ -63,7 +63,9 @@ func (function *functionObject) footprint() int {
 
 func (state *State) newFunction(function functionObject) Value {
 	state.charge(function.footprint())
-	return state.functions.allocate(function, FunctionKind, state.owner)
+	value := state.functions.allocate(function, FunctionKind, state.owner)
+	state.born(value)
+	return value
 }
 
 // exhaustion names the limit behind a spent budget. stack growth cannot return an error
@@ -78,6 +80,10 @@ func (thread *executionThread) exhaustion() error {
 // store is the accounted table write. growth is charged after it happens, so one write can
 // exceed the limit by the storage that write allocated.
 func (state *State) store(table *tableObject, key, value Value) error {
+	if state.thread.marking {
+		state.barrier(key)
+		state.barrier(value)
+	}
 	if slot := table.arraySlot(key); slot != nil {
 		*slot = value
 		return nil

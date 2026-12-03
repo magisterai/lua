@@ -33,7 +33,7 @@ func (state *State) NewTable(arrayCapacity int) (Value, error) {
 	if err := state.reserve(tableOverheadBytes + arrayCapacity*valueBytes); err != nil {
 		return Nil(), err
 	}
-	return state.newTable(arrayCapacity), nil
+	return state.hold(state.newTable(arrayCapacity)), nil
 }
 
 func (state *State) newTable(arrayCapacity int) Value {
@@ -42,7 +42,9 @@ func (state *State) newTable(arrayCapacity int) Value {
 		table.array = make([]Value, arrayCapacity)
 	}
 	state.charge(tableOverheadBytes + table.footprint())
-	return state.tables.allocate(table, TableKind, state.owner)
+	value := state.tables.allocate(table, TableKind, state.owner)
+	state.born(value)
+	return value
 }
 
 func (state *State) table(value Value) (*tableObject, error) {
@@ -177,11 +179,21 @@ func (state *State) TableLength(tableValue Value) (int64, error) {
 	return table.length(), nil
 }
 
-// SetWeakness configures the collection prototype directly; Lua metatables are not implemented yet.
+// SetWeakness sets weakness directly. assigning a metatable applies its __mode through here.
 func (state *State) SetWeakness(tableValue Value, weakKeys, weakValues bool) error {
 	table, err := state.table(tableValue)
 	if err != nil {
 		return err
+	}
+	if state.thread.marking && (table.weakKeys && !weakKeys || table.weakValues && !weakValues) {
+		// references that were weak when the table was traversed are strong now.
+		for _, element := range table.array {
+			state.barrier(element)
+		}
+		for _, entry := range table.entries.slots {
+			state.barrier(entry.key)
+			state.barrier(entry.value)
+		}
 	}
 	table.weakKeys, table.weakValues = weakKeys, weakValues
 	if (weakKeys || weakValues) && !table.weakTracked {

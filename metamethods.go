@@ -102,6 +102,9 @@ func (state *State) SetMetatable(tableValue, metatable Value) error {
 		}
 	}
 	table.metatable = metatable
+	if state.thread.marking {
+		state.barrier(metatable)
+	}
 	return state.SetWeakness(tableValue, weakKeys, weakValues)
 }
 
@@ -159,6 +162,17 @@ var errResume = errors.New("resume execution")
 // result directly, so nothing in the instruction loop outlives this call: a recovered instruction
 // publishes its value here and resumes through run.
 func (thread *executionThread) recover(frame *callFrame, cause error) error {
+	if cause == ErrMemoryLimit && thread.reclaimed != thread.remaining+1 && thread.reclaim() {
+		// every live value is reachable here, so a full collection is safe. if it brought the
+		// charge under the limit the instruction runs again; if that fails again immediately,
+		// the memory it needs is live and the limit stands.
+		if thread.memoryError() != nil {
+			return cause
+		}
+		thread.reclaimed = thread.remaining
+		frame.instruction--
+		return errResume
+	}
 	instruction := frame.routine.Instructions[frame.instruction-1]
 	result, restart, err := thread.fallback(frame, instruction, cause)
 	if err != nil {

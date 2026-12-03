@@ -30,6 +30,7 @@ type State struct {
 	collecting      bool
 	iterators       baseIterators
 	events          *[eventCount]Value
+	cycle           collectionCycle
 	memoryUsed      uint64
 	memoryLimit     uint64
 	thread          executionThread
@@ -42,6 +43,7 @@ func NewState() *State {
 	}
 	state := &State{
 		owner: owner, interned: make(map[string]Value), roots: make(map[uint64]Value),
+		cycle: collectionCycle{automatic: true, threshold: minimumThreshold},
 	}
 	state.thread = executionThread{State: state, instructionLimit: 1_000_000, frameLimit: 10_000}
 	return state
@@ -79,16 +81,21 @@ func (state *State) String(text string) (Value, error) {
 	if err := state.reserve(len(text)); err != nil {
 		return Nil(), err
 	}
-	return state.intern(text), nil
+	return state.hold(state.intern(text)), nil
 }
 
 func (state *State) intern(text string) Value {
 	if value, found := state.interned[text]; found {
+		if state.unswept(value) {
+			// the string may be garbage the sweep has not reached. it is in use again.
+			state.setMark(value)
+		}
 		return value
 	}
 	value := state.strings.allocate(stringObject{text: text}, StringKind, state.owner)
 	state.interned[text] = value
 	state.charge(stringOverheadBytes + len(text))
+	state.born(value)
 	return value
 }
 

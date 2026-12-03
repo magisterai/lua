@@ -84,7 +84,7 @@ func (state *State) NewHostFunction(function HostFunction) (Value, error) {
 	if err := state.reserve(functionBytes); err != nil {
 		return Nil(), err
 	}
-	return state.newFunction(functionObject{host: function}), nil
+	return state.hold(state.newFunction(functionObject{host: function})), nil
 }
 
 // SetLimits configures positive per-call instruction and frame limits.

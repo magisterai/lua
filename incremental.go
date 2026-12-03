@@ -1,0 +1,252 @@
+package lua
+
+type collectionPhase uint8
+
+const (
+	collectionPaused collectionPhase = iota
+	collectionMarking
+	collectionSweeping
+)
+
+// the pacing follows c lua's incremental collector. a cycle starts when the charge reaches
+// pausePercent of what survived the last cycle; each further stepBytes of allocation then buys
+// stepWork slots of marking or sweeping, so the collector finishes before the heap doubles.
+const (
+	pausePercent     = 250
+	minimumThreshold = 64 << 10
+	stepBytes        = 8 << 10
+	stepWork         = 4 * stepBytes / valueBytes
+)
+
+// collectionCycle is the state an incremental cycle keeps between steps. outside a cycle every
+// slot is unmarked. while marking, a marked slot is live; the work list holds marked objects not
+// yet traversed. while sweeping, arenas are swept in order and sweptKind/position say how far.
+type collectionCycle struct {
+	phase     collectionPhase
+	automatic bool
+	// stress makes every allocating instruction run one single-slot step. tests use it to put a
+	// collector step between as many pairs of writes as possible.
+	stress    bool
+	tracer    collector
+	sweptKind Kind
+	position  uint32
+	threshold uint64
+}
+
+// SetAutomaticCollection enables or disables collection during Lua execution. It is enabled by
+// default. Collection never runs while only host code is running: a value the host holds between
+// calls must be retained, and values created or received inside a callback stay alive until it returns.
+func (state *State) SetAutomaticCollection(enabled bool) error {
+	if state.closed {
+		return ErrClosedState
+	}
+	state.cycle.automatic = enabled
+	return nil
+}
+
+// hold keeps a value the host just created alive until the running callback or call returns.
+// outside execution nothing collects, so nothing is held.
+func (state *State) hold(value Value) Value {
+	if state.thread.executing {
+		state.thread.hostRoots = append(state.thread.hostRoots, value)
+	}
+	return value
+}
+
+func (state *State) markRoots() {
+	tracer := &state.cycle.tracer
+	for _, value := range state.roots {
+		tracer.mark(value)
+	}
+	for _, value := range state.thread.stack[:state.thread.stackTop] {
+		tracer.mark(value)
+	}
+	for _, frame := range state.thread.frames {
+		tracer.mark(frame.function)
+	}
+	for _, value := range state.thread.hostRoots {
+		tracer.mark(value)
+	}
+	tracer.mark(state.iterators.next)
+	tracer.mark(state.iterators.array)
+	if state.events != nil {
+		for _, name := range state.events {
+			tracer.mark(name)
+		}
+	}
+	if failure := state.thread.pendingFailure; failure != nil {
+		tracer.mark(failure.value)
+	}
+}
+
+func (state *State) beginCycle() {
+	state.compactTrackedTables()
+	state.cycle.tracer = collector{state: state, work: state.cycle.tracer.work[:0]}
+	state.cycle.phase, state.thread.marking = collectionMarking, true
+	state.markRoots()
+}
+
+// abandonCycle returns to the unmarked state from any phase.
+func (state *State) abandonCycle() {
+	if state.cycle.phase == collectionPaused {
+		return
+	}
+	state.strings.clearMarks()
+	state.tables.clearMarks()
+	state.functions.clearMarks()
+	state.cycle.tracer.work = state.cycle.tracer.work[:0]
+	state.cycle.phase, state.thread.marking = collectionPaused, false
+}
+
+// finishMarking is the one atomic part of a cycle. the stack and the other roots carry no write
+// barrier, so they are marked again here; then weak tables are settled and sweeping can begin.
+// an automatic cycle keeps every table that has a finalizer alive: finalizers are host callbacks
+// and run only from Collect.
+func (state *State) finishMarking(finalize bool) []finalization {
+	tracer := &state.cycle.tracer
+	state.markRoots()
+	tracer.converge()
+	tracer.clearWeakValues()
+	var pending []finalization
+	if finalize {
+		pending = state.pendingFinalizers(false)
+		for _, finalizer := range pending {
+			tracer.mark(finalizer.value)
+		}
+	} else {
+		for _, value := range state.finalizerTables {
+			tracer.mark(value)
+		}
+	}
+	tracer.converge()
+	// finalization may have made previously unreachable weak tables reachable. clear their dead
+	// values too, before those values' handles are swept.
+	tracer.clearWeakValues()
+	tracer.clearWeakKeys()
+	state.cycle.phase, state.thread.marking = collectionSweeping, false
+	state.cycle.sweptKind, state.cycle.position = StringKind, 0
+	return pending
+}
+
+// sweepStep sweeps about budget slots and reports whether the cycle has ended.
+func (state *State) sweepStep(budget int) bool {
+	cycle := &state.cycle
+	for budget > 0 && cycle.sweptKind <= FunctionKind {
+		count, limit := uint32(min(budget, 1<<30)), uint32(0)
+		switch cycle.sweptKind {
+		case StringKind:
+			limit = state.strings.count
+			cycle.position, _ = state.strings.sweepRange(cycle.position, count, func(object *stringObject) {
+				delete(state.interned, object.text)
+				state.release(stringOverheadBytes + len(object.text))
+			})
+		case TableKind:
+			limit = state.tables.count
+			cycle.position, _ = state.tables.sweepRange(cycle.position, count, func(object *tableObject) {
+				state.release(tableOverheadBytes + object.footprint())
+			})
+		case FunctionKind:
+			limit = state.functions.count
+			cycle.position, _ = state.functions.sweepRange(cycle.position, count, func(object *functionObject) {
+				state.release(object.footprint())
+			})
+		}
+		budget -= int(count)
+		if cycle.position >= limit {
+			cycle.sweptKind, cycle.position = cycle.sweptKind+1, 0
+		}
+	}
+	if cycle.sweptKind <= FunctionKind {
+		return false
+	}
+	cycle.phase = collectionPaused
+	cycle.threshold = max(minimumThreshold, state.memoryUsed/100*pausePercent)
+	if state.memoryLimit != 0 {
+		// start early enough that a cycle can finish before the limit is reached.
+		cycle.threshold = min(cycle.threshold, max(state.memoryUsed, state.memoryLimit/2))
+	}
+	return true
+}
+
+// unswept reports whether the current sweep has yet to reach a slot.
+func (state *State) unswept(value Value) bool {
+	cycle := &state.cycle
+	return cycle.phase == collectionSweeping &&
+		(value.Kind() > cycle.sweptKind || value.Kind() == cycle.sweptKind && value.index() >= cycle.position)
+}
+
+// born gives a new object the color its cycle needs. while marking it is marked and queued for
+// traversal, because nothing else would find what it comes to reference. ahead of the sweep it is
+// marked so the sweep keeps it; behind the sweep it stays unmarked like every other survivor.
+func (state *State) born(value Value) {
+	switch {
+	case state.cycle.phase == collectionMarking:
+		state.cycle.tracer.mark(value)
+	case state.unswept(value):
+		state.setMark(value)
+	}
+}
+
+func (state *State) setMark(value Value) {
+	switch value.Kind() {
+	case StringKind:
+		state.strings.at(value.index()).marked = true
+	case TableKind:
+		state.tables.at(value.index()).marked = true
+	case FunctionKind:
+		state.functions.at(value.index()).marked = true
+	}
+}
+
+// barrier keeps marking correct when a reference is stored into an object that may already
+// have been traversed: the stored value is marked. callers test thread.marking first.
+func (state *State) barrier(value Value) {
+	state.cycle.tracer.mark(value)
+}
+
+// pace runs one bounded step when allocation has reached the next threshold. it is called by
+// allocating instructions before they allocate, when every live value is in a register or
+// reachable from one.
+func (thread *executionThread) pace() {
+	if (thread.memoryUsed >= thread.cycle.threshold || thread.cycle.stress) && thread.cycle.automatic {
+		thread.step()
+	}
+}
+
+func (state *State) step() {
+	if state.collecting {
+		return
+	}
+	cycle, work := &state.cycle, stepWork
+	if cycle.stress {
+		work = 1
+	}
+	switch cycle.phase {
+	case collectionPaused:
+		state.beginCycle()
+	case collectionMarking:
+		cycle.tracer.drain(work)
+		if len(cycle.tracer.work) == 0 {
+			state.finishMarking(false)
+		}
+	case collectionSweeping:
+		if state.sweepStep(work) {
+			return
+		}
+	}
+	cycle.threshold = state.memoryUsed + stepBytes
+}
+
+// reclaim finishes a full automatic cycle at once. it reports false when it is not allowed to run.
+func (state *State) reclaim() bool {
+	if !state.cycle.automatic || state.collecting {
+		return false
+	}
+	state.abandonCycle()
+	state.beginCycle()
+	state.cycle.tracer.drain(int(^uint(0) >> 1))
+	state.finishMarking(false)
+	for !state.sweepStep(int(^uint(0) >> 1)) {
+	}
+	return true
+}

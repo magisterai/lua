@@ -48,6 +48,10 @@ func (thread *executionThread) closeUpvalues(first int) {
 		}
 		capture.value = thread.stack[capture.stackIndex()]
 		capture.thread = nil
+		if thread.marking {
+			// the closure holding this cell may already be traversed, and the stack slot is about to die.
+			thread.barrier(capture.value)
+		}
 		thread.openUpvalues[last] = nil
 		thread.openUpvalues = thread.openUpvalues[:last]
 	}
@@ -78,7 +82,7 @@ type functionObject struct {
 
 func (state *State) plainFunction(code *loadedCode, index int) Value {
 	value := code.functions[index]
-	if value.Kind() != FunctionKind || state.functions.find(value) == nil {
+	if value.Kind() != FunctionKind || state.functions.find(value) == nil || state.unswept(value) {
 		value = state.newFunction(functionObject{code: code, routine: &code.routines[index]})
 		code.functions[index] = value
 	}

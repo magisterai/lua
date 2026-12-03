@@ -44,7 +44,12 @@ func (call CallContext) Call(function Value, arguments, destination []Value) ([]
 	thread.hostDepth++
 	thread.activeHost = 0
 	defer func() { thread.activeHost = call.activation; thread.hostDepth-- }()
-	return thread.invoke(function, &slot.value, arguments, destination)
+	results, err := thread.invoke(function, &slot.value, arguments, destination)
+	if err == nil {
+		// the callback holds these results in go variables until it returns.
+		thread.hostRoots = append(thread.hostRoots, results[len(destination):]...)
+	}
+	return results, err
 }
 
 // Raise preserves a Lua value; Lua 5.5 replaces nil with "<no error object>". The error is borrowed for

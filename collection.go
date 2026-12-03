@@ -2,6 +2,7 @@ package lua
 
 import (
 	"errors"
+	"math"
 	"sort"
 )
 
@@ -36,7 +37,8 @@ func (state *State) SetFinalizer(tableValue Value, finalizer Finalizer) error {
 	return nil
 }
 
-// Collect is a full, synchronous collection prototype. No automatic or incremental collector exists yet.
+// Collect finishes a full collection before returning and runs pending finalizers. A cycle that
+// automatic collection had started is abandoned and restarted, so the result is exact.
 func (state *State) Collect() (CollectionStats, error) {
 	if state.closed {
 		return CollectionStats{}, ErrClosedState
@@ -46,53 +48,14 @@ func (state *State) Collect() (CollectionStats, error) {
 	}
 	state.collecting = true
 	defer func() { state.collecting = false }()
-	state.compactTrackedTables()
-	state.strings.clearMarks()
-	state.tables.clearMarks()
-	state.functions.clearMarks()
-	tracer := collector{state: state}
-	for _, value := range state.roots {
-		tracer.mark(value)
+	before := state.strings.live + state.tables.live + state.functions.live
+	state.abandonCycle()
+	state.beginCycle()
+	state.cycle.tracer.drain(math.MaxInt)
+	pending := state.finishMarking(true)
+	for !state.sweepStep(math.MaxInt) {
 	}
-	for _, value := range state.thread.stack[:state.thread.stackTop] {
-		tracer.mark(value)
-	}
-	for _, frame := range state.thread.frames {
-		tracer.mark(frame.function)
-	}
-	for _, value := range state.thread.hostRoots {
-		tracer.mark(value)
-	}
-	tracer.mark(state.iterators.next)
-	tracer.mark(state.iterators.array)
-	if state.events != nil {
-		for _, name := range state.events {
-			tracer.mark(name)
-		}
-	}
-	if failure := state.thread.pendingFailure; failure != nil {
-		tracer.mark(failure.value)
-	}
-	tracer.converge()
-	tracer.clearWeakValues()
-	pending := state.pendingFinalizers(false)
-	for _, finalizer := range pending {
-		tracer.mark(finalizer.value)
-	}
-	tracer.converge()
-	// Finalization may have made previously unreachable weak tables reachable.
-	// Clear their dead values too, before those values' handles are swept.
-	tracer.clearWeakValues()
-	tracer.clearWeakKeys()
-	stats := CollectionStats{}
-	stats.Released += state.strings.sweep(func(object *stringObject) {
-		delete(state.interned, object.text)
-		state.release(stringOverheadBytes + len(object.text))
-	})
-	stats.Released += state.tables.sweep(func(object *tableObject) {
-		state.release(tableOverheadBytes + object.footprint())
-	})
-	stats.Released += state.functions.sweep(func(object *functionObject) { state.release(object.footprint()) })
+	stats := CollectionStats{Released: before - (state.strings.live + state.tables.live + state.functions.live)}
 	state.runFinalizers(pending, &stats)
 	return stats, nil
 }
@@ -205,10 +168,12 @@ func weakCollectible(value Value) bool {
 	return value.Kind() == TableKind || value.Kind() == FunctionKind
 }
 
-func (tracer *collector) drain() {
-	for len(tracer.work) != 0 {
+// drain traverses gray objects until the work list is empty or about budget slots were visited.
+func (tracer *collector) drain(budget int) {
+	for len(tracer.work) != 0 && budget > 0 {
 		value := tracer.work[len(tracer.work)-1]
 		tracer.work = tracer.work[:len(tracer.work)-1]
+		budget--
 		switch value.Kind() {
 		case FunctionKind:
 			function := &tracer.state.functions.find(value).value
@@ -228,6 +193,7 @@ func (tracer *collector) drain() {
 			}
 		case TableKind:
 			table := &tracer.state.tables.find(value).value
+			budget -= len(table.array) + len(table.entries.slots)
 			tracer.mark(table.metatable)
 			for _, element := range table.array {
 				if !table.weakValues || !weakCollectible(element) {
@@ -253,7 +219,7 @@ func (tracer *collector) drain() {
 
 func (tracer *collector) converge() {
 	for {
-		tracer.drain()
+		tracer.drain(math.MaxInt)
 		changed := false
 		for _, handle := range tracer.state.weakTables {
 			slot := tracer.state.tables.find(handle)

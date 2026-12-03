@@ -182,6 +182,11 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 		if err := state.SetMemoryLimit(1 << 20); err != nil {
 			test.Fatal(err)
 		}
+		// a collector step at every allocation, starting from a phase the input chooses.
+		state.cycle.stress = true
+		for range len(source) % 5 {
+			state.step()
+		}
 		environment := newTestTable(test, state, 0)
 		if err := state.OpenBase(environment); err != nil {
 			test.Fatal(err)
@@ -201,7 +206,9 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 			}
 			failure.Close()
 		}
+		verifyHeap(test, state)
 		collectTestState(test, state)
+		verifyHeap(test, state)
 		if len(state.thread.frames) != 0 || state.thread.stackTop != 0 || state.thread.executing {
 			test.Fatal("execution did not unwind")
 		}

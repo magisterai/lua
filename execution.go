@@ -59,10 +59,14 @@ activation:
 				registers[destination] = constants[instruction.Index()]
 				continue
 			case bytecode.LoadFunction:
+				routine := instruction.Index()
+				thread.pace()
 				function := &thread.functions.at(frame.function.index()).value
-				result, err = thread.plainFunction(function.code, instruction.Index()), thread.memoryError()
+				result, err = thread.plainFunction(function.code, routine), thread.memoryError()
 			case bytecode.LoadClosure:
-				result, err = thread.closure(frame.function, instruction.Index(), base), thread.memoryError()
+				routine := instruction.Index()
+				thread.pace()
+				result, err = thread.closure(frame.function, routine, base), thread.memoryError()
 			case bytecode.GetUpvalue:
 				function := &thread.functions.at(frame.function.index()).value
 				result = capturedValue(function.upvalues[instruction.Left()])
@@ -72,12 +76,16 @@ activation:
 					capture.thread.stack[capture.stackIndex()] = registers[destination]
 				} else {
 					capture.value = registers[destination]
+					if thread.marking {
+						thread.barrier(capture.value)
+					}
 				}
 				continue
 			case bytecode.CloseUpvalues:
 				thread.closeUpvalues(base + destination)
 				continue
 			case bytecode.CreateTable:
+				thread.pace()
 				result, err = thread.newTable(0), thread.memoryError()
 			case bytecode.Add:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
@@ -124,7 +132,9 @@ activation:
 			case bytecode.Length:
 				result, err = thread.length(registers[instruction.Left()])
 			case bytecode.Concatenate:
-				result, err = thread.concatenate(registers[instruction.Left()], registers[instruction.Right()])
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				thread.pace()
+				result, err = thread.concatenate(left, right)
 			case bytecode.Equal:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				equal := left.Equal(right)
@@ -239,6 +249,9 @@ activation:
 					table := &thread.tables.at(container.index()).value
 					if slot := table.arraySlot(key); slot != nil && table.settles(slot) {
 						*slot = registers[instruction.Right()]
+						if thread.marking {
+							thread.barrier(*slot)
+						}
 						continue
 					}
 				}

@@ -79,6 +79,9 @@ func (state *State) write(tableValue, key, value Value, raw bool) error {
 		}
 		if value.Kind() != NilKind {
 			// replacing a present value changes no counts, so the second lookup in store is skipped.
+			if state.thread.marking {
+				state.barrier(value)
+			}
 			*slot = value
 			return nil
 		}
