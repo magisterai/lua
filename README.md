@@ -3,7 +3,7 @@
 An experimental Go implementation targeting Lua 5.5, with performance and conformance developed together.
 The runtime compiles a documented Lua source subset to validated register bytecode. It includes 16-byte values,
 integer/float arithmetic, array/hash tables, lexical closures, variable arguments/results, explicit call frames,
-host calls, tail calls, protected calls, controlled host reentry, and a collection prototype.
+host calls, tail calls, protected calls, controlled host reentry, and an incremental collector.
 It does not yet provide the complete language or standard libraries.
 
 - [Project rules](AGENTS.md)

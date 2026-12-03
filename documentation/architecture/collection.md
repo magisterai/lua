@@ -43,10 +43,52 @@ Recursive collection is rejected. Shutdown runs currently registered finalizers 
 Hosts must close states explicitly. Registration during shutdown, Lua warning hooks, protected Lua finalizer
 calls, userdata, and metatable registration rules require further conformance work.
 
+## Incremental collection
+
+Collection is automatic and incremental, following C Lua's incremental collector. `SetAutomaticCollection`
+turns it off. `Collect` still runs a complete cycle at once, abandoning any cycle in progress, and is the only
+place finalizers run.
+
+**Pacing.** The memory charge is the collector's clock. A cycle starts when the charge reaches 250% of what
+survived the previous cycle, or half the memory limit if that is lower. From then on, every 8 KiB of allocation
+buys one step of 2,048 slots of marking or sweeping, so a cycle finishes while the heap grows by about a quarter.
+Steps run only at instructions that allocate, before they allocate, when every live value is in a register or
+reachable from one. They are not charged to the instruction budget; their size is fixed.
+
+**Phases.** Outside a cycle every object is unmarked. Starting a cycle marks the roots. Marking steps traverse
+objects from a work list. One atomic step ends marking: it marks the roots again, settles ephemerons, and clears
+weak references. Sweep steps then walk the three arenas in order, releasing unmarked objects and unmarking the
+survivors. The atomic step is proportional to the stack and the weak tables, not to the heap.
+
+**Write barrier.** While marking, storing a reference into a table, a closed captured variable, or a metatable
+slot marks the stored value. Closing a captured variable marks its value too, because the closure may already be
+traversed and the stack slot is about to die. The stack, frames, and host roots have no barrier, which is why
+the atomic step marks them again. Making a weak table strong during marking marks its contents.
+
+**New objects.** An object created while marking is marked and queued for traversal. An object created ahead
+of the sweep is marked so the sweep keeps it; one created behind the sweep stays unmarked like every survivor.
+Looking up an interned string that the sweep has not reached marks it, and the weak function cache ignores such
+a function: both would otherwise hand out an object about to be released.
+
+**At the memory limit.** When an instruction fails with `ErrMemoryLimit`, the interpreter completes a full cycle
+and, if that brought the charge under the limit, runs the instruction again. If it fails again at once, the
+memory it needs is live and the error stands. The limit therefore bounds live memory plus one step of slack.
+Stack growth is the exception: it reports the limit without collecting.
+
+**Host values.** Collection never runs while only host code is running. During a callback, values the host
+creates through the state and results it receives from a reentrant call are held as roots until the callback
+returns. Between calls nothing collects, but a cycle may finish during the next call, so a value kept across
+calls must be retained.
+
+Tests run every source case with a step at each allocation and compare results with collection off, then walk
+the heap for references to released objects. Each barrier and coloring rule has a direct test, and removing any
+of fourteen of them makes a test fail.
+
 ## Remaining design work
 
-- Automatic collection needs scoped temporary roots and allocation accounting.
-- Incremental and generational modes need invariants, write barriers, and pause/throughput measurements.
+- Finalizers do not run during automatic cycles; a table with a finalizer stays alive until `Collect`.
+- A generational mode would need object ages and a second barrier; no workload has shown the need.
+- Pause and throughput measurements under representative programs are still missing.
 - Coroutine stacks and userdata must participate in tracing when implemented. Captured locals and explicit
   host references already participate, including captures closed during error cleanup.
 - Lua `__gc`, `__close`, and error unwinding must integrate with real Lua calls.

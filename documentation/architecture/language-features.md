@@ -25,9 +25,9 @@ write can therefore pass the limit by the storage that write allocated; the test
 the limit. Stack and frame growth cannot return an error through their inlined callers. They spend the
 instruction budget instead, and the interpreter's budget exit names the memory limit as the cause.
 
-**Garbage stays charged until `Collect` releases it.** There is no automatic collection, because host code may
-hold values the collector cannot see. A program that allocates and discards will reach the limit even though
-little is live; the host can collect inside a callback or between calls. Uncharged storage is bounded by other
+Garbage stays charged until a collection releases it. [Automatic collection](collection.md) paces itself by
+this charge and completes a cycle before the limit is reported, so the limit bounds live memory rather than
+total allocation. Uncharged storage is bounded by other
 limits: loaded constants by the 1 MiB source limit, the tail-call argument buffer by the 65,536-value call limit,
 and open-capture bookkeeping by the stack it mirrors.
 
@@ -95,4 +95,4 @@ and count against the host call depth. `State.Get`, `Set`, and `Call` remain raw
 
 `__gc`, `__close`, `__tostring`, and `__name` are not dispatched. Strings have no metatable. Numeric-string
 coercion is absent, so arithmetic on strings reaches no handler. A generic loop's closing value is not closed.
-Automatic collection is absent, which is the main limit on the memory bound's usefulness.
+Finalizers run only from an explicit `Collect`.

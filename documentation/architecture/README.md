@@ -2,7 +2,7 @@
 
 The target is a performant Go implementation of Lua 5.5. The current implementation compiles and executes a
 documented source subset, including lexical closures and variable arguments/results. It also includes a value
-representation, table baseline, and collection prototype. Full conformance remains the goal.
+representation, table baseline, and incremental collector. Full conformance remains the goal.
 
 ## Decisions and their status
 
@@ -17,7 +17,7 @@ representation, table baseline, and collection prototype. Full conformance remai
 | Numbers | Separate 64-bit integers and binary64 floats | Arithmetic subset and edge tests implemented |
 | Tables | Dense array plus open-addressed hash; normalized numeric keys | Checked access, raw operations, and Next |
 | Ownership | Shared heap and separate execution thread | Main-thread API; coroutine exposure remains future work |
-| Collection | Lua reachability over ordinary Go-allocated storage | Explicit full-collection prototype |
+| Collection | Lua reachability over ordinary Go-allocated storage | Automatic, incremental mark and sweep |
 | Loops | Count-based numeric loops; iterator-call generic loops | Read-only control variable; matches C Lua 5.5 |
 | Metamethods | Raw rule first; a fallback outside the instruction loop | Index, arithmetic, comparison, call |
 | Limits | Instruction budget, frame limit, byte accounting | Memory released at collection only |

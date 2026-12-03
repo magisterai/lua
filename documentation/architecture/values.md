@@ -42,9 +42,10 @@ Loaded programs, active stack slots, active functions, captured-variable cells r
 explicit references supply roots. Returned objects
 must be retained before a later collection if needed.
 
-Collection currently runs only on explicit `Collect` or shutdown. Before adding automatic collection, allocation
-paths need scoped temporary roots, especially while loading programs and constructing compound objects.
-Documenting this now prevents an accidental lifetime change when collection becomes automatic.
+Collection also runs automatically, but only while Lua is executing; see [collection](collection.md).
+Host code running outside a call is never interrupted by it. A value created or received inside a host callback
+stays alive until that callback returns. A value the host keeps from one call to the next must be retained:
+the next call may complete a collection cycle.
 
 Strings are immutable byte sequences and may contain zero bytes or invalid UTF-8. This implementation interns
 all strings within a state, making valid same-state raw equality a handle comparison. The intern table does not
