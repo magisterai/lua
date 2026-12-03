@@ -7,6 +7,7 @@ host calls, tail calls, protected calls, controlled host reentry, and an increme
 It does not yet provide the complete language or standard libraries.
 
 - [Project rules](AGENTS.md)
+- [What is missing](TODO.md)
 - [Architecture](documentation/architecture/README.md)
 - [Source compilation, supported syntax, and embedding](documentation/architecture/source.md)
 - [Core language and base library](documentation/architecture/core-language.md)
