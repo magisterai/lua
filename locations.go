@@ -1,10 +1,6 @@
 package lua
 
-import (
-	"errors"
-
-	"magisterai/lua/internal/bytecode"
-)
+import "magisterai/lua/internal/bytecode"
 
 type SourceLocation = bytecode.SourceLocation
 type SourceError = bytecode.SourceError
@@ -15,9 +11,9 @@ type SourceError = bytecode.SourceError
 func (thread *executionThread) executionError(err error) error {
 	index := len(thread.frames) - 1
 	if index > 0 && thread.frames[index].routine == nil {
-		// the core's own errors, raised while a host function runs, have no position at all.
-		var core *runtimeError
-		if errors.As(err, &core) || errors.Is(err, ErrInvalidIterationKey) {
+		// the core's own errors, raised while a host function runs, have no position at all. they
+		// reach here unwrapped, and a type test keeps this path free of reflection.
+		if _, core := err.(*runtimeError); core || err == ErrInvalidIterationKey {
 			return err
 		}
 		index--

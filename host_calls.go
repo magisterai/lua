@@ -81,7 +81,7 @@ func (thread *executionThread) invokeHost(position int) (int, error) {
 	// callbacks allocate through the state, which cannot step the collector itself: here the
 	// arguments are on the stack, inside the callback its go variables hold values nothing roots.
 	thread.pace()
-	if len(thread.finalizeQueue) != 0 && !thread.collecting {
+	if thread.finalizersDue() {
 		if err := thread.runQueuedFinalizers(); err != nil {
 			return 0, err
 		}

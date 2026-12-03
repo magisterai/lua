@@ -3,18 +3,19 @@ package lua
 import (
 	"errors"
 	"fmt"
+	"strconv"
 )
 
 // LuaError owns a root for an arbitrary Lua error value. Close it when handled or discarded.
 // Returning it from a HostFunction transfers that root back to the interpreter.
 // Unwrap preserves Go causes and SourceError diagnostics independently of the Lua payload.
 type LuaError struct {
-	root    *Reference
-	cause   error
-	message string
+	root  *Reference
+	cause error
 }
 
-func (failure *LuaError) Error() string         { return failure.message }
+// the text is built only when asked for: an error a host inspects by value never pays for it.
+func (failure *LuaError) Error() string         { return failure.cause.Error() }
 func (failure *LuaError) Unwrap() error         { return failure.cause }
 func (failure *LuaError) Value() (Value, error) { return failure.root.Value() }
 func (failure *LuaError) Close()                { failure.root.Close() }
@@ -45,9 +46,8 @@ func (state *State) objectTypeName(value Value) string {
 // scriptMessage is the text a script sees for an error: C Lua's "source:line: message", without
 // the column that Go callers get.
 func scriptMessage(cause error) string {
-	var located *SourceError
-	if errors.As(cause, &located) {
-		return fmt.Sprintf("%s:%d: %v", located.Location.Source, located.Location.Line, located.Cause)
+	if located, ok := cause.(*SourceError); ok {
+		return located.Location.Source + ":" + strconv.Itoa(located.Location.Line) + ": " + located.Cause.Error()
 	}
 	return cause.Error()
 }
@@ -121,7 +121,7 @@ func (thread *executionThread) exportError(err error) error {
 	if err != nil {
 		return err
 	}
-	return &LuaError{root: root, cause: failure.cause, message: failure.Error()}
+	return &LuaError{root: root, cause: failure.cause}
 }
 
 func (state *State) errorMessage(value Value) string {

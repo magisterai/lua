@@ -383,44 +383,44 @@ func (state *State) reclaim() bool {
 	return true
 }
 
-// paced lets the collector work before an allocating instruction. when that leaves __gc
-// handlers to run it reports errFinalize, and the instruction runs again after them.
-func (thread *executionThread) paced() error {
-	thread.pace()
-	if len(thread.finalizeQueue) != 0 && !thread.collecting {
-		return errFinalize
-	}
-	return nil
+// finalizersDue reports that __gc handlers are waiting and none is running. an allocating
+// instruction that finds this after pacing reports errFinalize and runs again after them.
+func (thread *executionThread) finalizersDue() bool {
+	return len(thread.finalizeQueue) != 0 && !thread.collecting
 }
 
 //go:noinline
 func (thread *executionThread) pacedFunction(enclosing Value, routine int) (Value, error) {
-	if err := thread.paced(); err != nil {
-		return Nil(), err
+	thread.pace()
+	if thread.finalizersDue() {
+		return Nil(), errFinalize
 	}
 	return thread.plainFunction(thread.functions.at(enclosing.index()).value.code, routine), thread.memoryError()
 }
 
 //go:noinline
 func (thread *executionThread) pacedClosure(enclosing Value, routine, base int) (Value, error) {
-	if err := thread.paced(); err != nil {
-		return Nil(), err
+	thread.pace()
+	if thread.finalizersDue() {
+		return Nil(), errFinalize
 	}
 	return thread.closure(enclosing, routine, base), thread.memoryError()
 }
 
 //go:noinline
 func (thread *executionThread) pacedTable() (Value, error) {
-	if err := thread.paced(); err != nil {
-		return Nil(), err
+	thread.pace()
+	if thread.finalizersDue() {
+		return Nil(), errFinalize
 	}
 	return thread.newTable(0), thread.memoryError()
 }
 
 //go:noinline
 func (thread *executionThread) pacedConcatenate(left, right Value) (Value, error) {
-	if err := thread.paced(); err != nil {
-		return Nil(), err
+	thread.pace()
+	if thread.finalizersDue() {
+		return Nil(), errFinalize
 	}
 	return thread.concatenate(left, right)
 }
