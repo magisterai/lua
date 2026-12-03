@@ -8,7 +8,9 @@ import (
 
 var ErrCollectionActive = errors.New("collection cannot run recursively or during state shutdown")
 
-// Finalizer is an experimental host callback, not yet a Lua __gc metamethod.
+// Finalizer is an experimental host callback, not yet a Lua __gc metamethod. It runs when a
+// collection finds its table unreachable, which with automatic collection is during a later Call.
+// It must not call Lua or collect. Its error is reported in the next Collect's Warnings.
 type Finalizer func(*State, Value) error
 
 type CollectionStats struct {
@@ -55,7 +57,9 @@ func (state *State) Collect() (CollectionStats, error) {
 	pending := state.finishMarking(true)
 	for !state.sweepStep(math.MaxInt) {
 	}
-	stats := CollectionStats{Released: before - (state.strings.live + state.tables.live + state.functions.live)}
+	stats := state.deferred
+	state.deferred = CollectionStats{}
+	stats.Released = before - (state.strings.live + state.tables.live + state.functions.live)
 	state.runFinalizers(pending, &stats)
 	return stats, nil
 }
@@ -97,7 +101,8 @@ func (state *State) Close() (CollectionStats, error) {
 		return CollectionStats{}, ErrCollectionActive
 	}
 	state.collecting = true
-	stats := CollectionStats{}
+	stats := state.deferred
+	state.deferred = CollectionStats{}
 	state.runFinalizers(state.pendingFinalizers(true), &stats)
 	state.closed, state.collecting = true, false
 	state.strings = arena[stringObject]{}

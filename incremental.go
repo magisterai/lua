@@ -48,9 +48,25 @@ func (state *State) SetAutomaticCollection(enabled bool) error {
 // outside execution nothing collects, so nothing is held.
 func (state *State) hold(value Value) Value {
 	if state.thread.executing {
-		state.thread.hostRoots = append(state.thread.hostRoots, value)
+		state.thread.root(value)
 	}
 	return value
+}
+
+// root and dropRoots charge each callback root, so a callback cannot hold memory the limit
+// does not see. scalars need no root.
+func (thread *executionThread) root(values ...Value) {
+	for _, value := range values {
+		if value.isObject() {
+			thread.hostRoots = append(thread.hostRoots, value)
+			thread.charge(valueBytes)
+		}
+	}
+}
+
+func (thread *executionThread) dropRoots(count int) {
+	thread.release((len(thread.hostRoots) - count) * valueBytes)
+	thread.hostRoots = thread.hostRoots[:count]
 }
 
 func (state *State) markRoots() {
@@ -100,8 +116,8 @@ func (state *State) abandonCycle() {
 
 // finishMarking is the one atomic part of a cycle. the stack and the other roots carry no write
 // barrier, so they are marked again here; then weak tables are settled and sweeping can begin.
-// an automatic cycle keeps every table that has a finalizer alive: finalizers are host callbacks
-// and run only from Collect.
+// without finalize, every table that has a finalizer is kept alive and none is run: an emergency
+// cycle can happen inside a callback, where another host callback must not start.
 func (state *State) finishMarking(finalize bool) []finalization {
 	tracer := &state.cycle.tracer
 	state.markRoots()
@@ -231,7 +247,7 @@ func (state *State) step() {
 	case collectionMarking:
 		cycle.tracer.drain(work)
 		if len(cycle.tracer.work) == 0 {
-			state.finishMarking(false)
+			state.finalizeAutomatically(state.finishMarking(true))
 		}
 	case collectionSweeping:
 		if state.sweepStep(work) {
@@ -239,6 +255,27 @@ func (state *State) step() {
 		}
 	}
 	cycle.threshold = state.memoryUsed + stepBytes
+}
+
+// maximumDeferredWarnings bounds the finalizer errors kept for the next Collect to report.
+const maximumDeferredWarnings = 64
+
+// finalizeAutomatically runs finalizers at the end of an automatic cycle's marking. their tables
+// were marked, so they survive this cycle. what a finalizer creates is rooted only while it runs.
+func (state *State) finalizeAutomatically(pending []finalization) {
+	if len(pending) == 0 {
+		return
+	}
+	roots := len(state.thread.hostRoots)
+	state.collecting = true
+	defer func() {
+		state.collecting = false
+		state.thread.dropRoots(roots)
+	}()
+	state.runFinalizers(pending, &state.deferred)
+	if len(state.deferred.Warnings) > maximumDeferredWarnings {
+		state.deferred.Warnings = state.deferred.Warnings[:maximumDeferredWarnings]
+	}
 }
 
 // reclaim finishes a full automatic cycle at once. it reports false when it is not allowed to run.

@@ -23,4 +23,6 @@ type executionThread struct {
 	pendingFailure   *executionFailure
 	// reclaimed is the budget remaining when a full collection last retried an instruction.
 	reclaimed uint64
+	// suspended is the budget that growth past the memory limit set aside when it stopped execution.
+	suspended uint64
 }

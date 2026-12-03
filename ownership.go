@@ -31,9 +31,11 @@ type State struct {
 	iterators       baseIterators
 	events          *[eventCount]Value
 	cycle           collectionCycle
-	memoryUsed      uint64
-	memoryLimit     uint64
-	thread          executionThread
+	// deferred holds what automatic finalization did since the last Collect reported it.
+	deferred    CollectionStats
+	memoryUsed  uint64
+	memoryLimit uint64
+	thread      executionThread
 }
 
 func NewState() *State {

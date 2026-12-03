@@ -20,7 +20,7 @@ const (
 )
 
 // SetMemoryLimit bounds the bytes charged to this state's strings, tables, functions, and value
-// stack. zero removes the limit. garbage stays charged until Collect releases it.
+// stack. zero removes the limit. garbage stays charged until a collection releases it.
 func (state *State) SetMemoryLimit(bytes uint64) error {
 	if state.closed {
 		return ErrClosedState
@@ -81,10 +81,25 @@ func (state *State) newFunction(function functionObject) Value {
 // exhaustion names the limit behind a spent budget. stack growth cannot return an error
 // through its inlined caller, so growStack spends the budget instead and execution stops here.
 func (thread *executionThread) exhaustion() error {
+	if suspended := thread.suspended; suspended != 0 {
+		// the growth has happened and the frame is entered, so every live value is reachable.
+		// if a full collection makes room for it, execution continues where it stopped.
+		thread.suspended = 0
+		if thread.memoryError() == nil || thread.reclaim() && thread.memoryError() == nil {
+			thread.remaining = suspended
+			return errResume
+		}
+	}
 	if err := thread.memoryError(); err != nil {
 		return err
 	}
 	return ErrInstructionLimit
+}
+
+func (thread *executionThread) suspend() {
+	if thread.remaining != 0 {
+		thread.suspended, thread.remaining = thread.remaining, 0
+	}
 }
 
 // store is the accounted table write. growth is charged after it happens, so one write can

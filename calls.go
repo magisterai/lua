@@ -137,7 +137,7 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 	depth, top := len(thread.frames), thread.stackTop
 	if depth == 0 {
 		thread.executing = true
-		thread.remaining = thread.instructionLimit
+		thread.remaining, thread.suspended = thread.instructionLimit, 0
 		thread.interrupted = nil
 	}
 	activation, roots := thread.activeHost, len(thread.hostRoots)
@@ -145,10 +145,13 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 	defer func() {
 		thread.unwind(depth, top)
 		thread.activeHost = activation
-		thread.hostRoots = thread.hostRoots[:roots]
+		thread.dropRoots(roots)
 		thread.pendingFailure = pending
 		if depth == 0 {
 			thread.executing = false
+			if thread.memoryError() != nil {
+				thread.shedStack()
+			}
 		}
 	}()
 	thread.resizeStack(top + len(arguments))
@@ -187,8 +190,16 @@ func (thread *executionThread) growFrames() {
 	thread.frames = slices.Grow(thread.frames, 1)
 	thread.charge((cap(thread.frames) - before) * frameBytes)
 	if thread.memoryError() != nil {
-		thread.remaining = 0
+		thread.suspend()
 	}
+}
+
+// shedStack gives back the stack and frame storage of a finished outer call. storage is
+// otherwise kept at its high-water mark, which after a call that ran into the memory limit
+// would leave the state over the limit with nothing a collection could release.
+func (thread *executionThread) shedStack() {
+	thread.release(cap(thread.stack)*valueBytes + cap(thread.frames)*frameBytes)
+	thread.stack, thread.frames, thread.stackTop = nil, nil, 0
 }
 
 // stackHeadroom is the spare capacity, in values, reserved whenever the stack allocates.
@@ -207,7 +218,7 @@ func (thread *executionThread) growStack(required int) {
 	thread.stack = append(thread.stack, make([]Value, required-len(thread.stack))...)
 	thread.charge((cap(thread.stack) - before) * valueBytes)
 	if thread.memoryError() != nil {
-		thread.remaining = 0
+		thread.suspend()
 	}
 }
 

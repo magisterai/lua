@@ -47,7 +47,10 @@ func (call CallContext) Call(function Value, arguments, destination []Value) ([]
 	results, err := thread.invoke(function, &slot.value, arguments, destination)
 	if err == nil {
 		// the callback holds these results in go variables until it returns.
-		thread.hostRoots = append(thread.hostRoots, results[len(destination):]...)
+		thread.root(results[len(destination):]...)
+		if thread.memoryError() != nil && !(thread.reclaim() && thread.memoryError() == nil) {
+			return results[:len(destination)], ErrMemoryLimit
+		}
 	}
 	return results, err
 }
@@ -64,7 +67,7 @@ func (call CallContext) Raise(value Value) error {
 	if value.Kind() == NilKind {
 		value = call.thread.intern("<no error object>")
 	}
-	call.thread.hostRoots = append(call.thread.hostRoots, value)
+	call.thread.root(value)
 	return &raisedError{value: value, cause: errors.New(call.thread.errorMessage(value))}
 }
 
@@ -82,7 +85,7 @@ func (thread *executionThread) invokeHost(position int) (int, error) {
 	function := thread.functions.at(frame.function.index()).value.host
 	count, err := function(CallContext{thread, frame.base, int(frame.top), thread.activeHost})
 	thread.activeHost = previous
-	thread.hostRoots = thread.hostRoots[:rootBase]
+	thread.dropRoots(rootBase)
 	if err == nil || err == errContinueCall {
 		return count, err
 	}

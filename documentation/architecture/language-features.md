@@ -95,4 +95,4 @@ and count against the host call depth. `State.Get`, `Set`, and `Call` remain raw
 
 `__gc`, `__close`, `__tostring`, and `__name` are not dispatched. Strings have no metatable. Numeric-string
 coercion is absent, so arithmetic on strings reaches no handler. A generic loop's closing value is not closed.
-Finalizers run only from an explicit `Collect`.
+Finalizers run when a cycle's marking ends, automatic or explicit.

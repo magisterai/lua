@@ -120,13 +120,15 @@ func TestDisabledAutomaticCollectionNeverCollects(test *testing.T) {
 	requireResults(test, values, []Value{Integer(20 + 20000)}, err)
 }
 
-// finalizers are host callbacks and run only from Collect, so an automatic cycle must neither
-// release a table that has one nor run it.
-func TestFinalizerTablesWaitForAnExplicitCollection(test *testing.T) {
+// a table with a finalizer is finalized by the automatic cycle that finds it unreachable and
+// released by a later one. Collect reports what automatic cycles finalized since it last ran.
+func TestAutomaticCyclesRunFinalizers(test *testing.T) {
 	for _, stress := range []bool{false, true} {
 		state := limitedState(test, 512<<10)
 		state.cycle.stress = stress
-		finalized := 0
+		log := newTestTable(test, state, 0)
+		retainTestValue(test, state, log)
+		finalized, watched := 0, []Value{}
 		host, err := state.NewHostFunction(func(call CallContext) (int, error) {
 			table, err := call.State().NewTable(0)
 			if err != nil {
@@ -139,11 +141,26 @@ func TestFinalizerTablesWaitForAnExplicitCollection(test *testing.T) {
 			if err := call.State().Set(table, Integer(1), child); err != nil {
 				return 0, err
 			}
+			watched = append(watched, table)
 			err = call.State().SetFinalizer(table, func(state *State, value Value) error {
 				finalized++
 				child, err := state.Get(value, Integer(1))
 				if err != nil || state.validate(child) != nil {
 					return errors.New("a finalized table lost what it referenced")
+				}
+				if _, err := state.Collect(); !errors.Is(err, ErrCollectionActive) {
+					return errors.New("a finalizer could start a collection")
+				}
+				// what a finalizer allocates and stores must survive the sweep that follows.
+				note, err := state.String(fmt.Sprintf("finalized %d", finalized))
+				if err != nil {
+					return err
+				}
+				if err := state.Set(log, Integer(int64(finalized)), note); err != nil {
+					return err
+				}
+				if finalized%10 == 0 {
+					return fmt.Errorf("warning %d", finalized)
 				}
 				return nil
 			})
@@ -156,14 +173,172 @@ func TestFinalizerTablesWaitForAnExplicitCollection(test *testing.T) {
 			`+collectionWorkloads["table churn"], map[string]Value{"watched": host})
 		values, err := state.Call(function, nil, nil)
 		requireResults(test, values, []Value{Integer(20 + 20000)}, err)
-		if finalized != 0 {
-			test.Fatalf("%d finalizers ran during automatic collection", finalized)
-		}
 		verifyHeap(test, state)
-		stats := collectTestState(test, state)
-		if finalized != 30 || stats.Finalized != 30 || len(stats.Warnings) != 0 {
-			test.Fatalf("finalized %d (%d reported, warnings %v), want 30", finalized, stats.Finalized, stats.Warnings)
+		if finalized != 30 {
+			test.Fatalf("automatic cycles ran %d finalizers, want 30", finalized)
 		}
+		if len(state.thread.hostRoots) != 0 {
+			test.Fatal("values a finalizer created stayed rooted")
+		}
+		released := 0
+		for _, table := range watched {
+			if state.validate(table) != nil {
+				released++
+			}
+		}
+		if released != 30 {
+			test.Fatalf("%d finalized tables were released by later cycles, want 30", released)
+		}
+		stats := collectTestState(test, state)
+		if stats.Finalized != 30 || len(stats.Warnings) != 3 {
+			test.Fatalf("collect reported %d finalized and %d warnings, want 30 and 3", stats.Finalized,
+				len(stats.Warnings))
+		}
+		if again := collectTestState(test, state); again.Finalized != 0 || len(again.Warnings) != 0 {
+			test.Fatal("automatic finalization was reported twice")
+		}
+		for index := int64(1); index <= 30; index++ {
+			note, err := state.Get(log, Integer(index))
+			if text, _ := state.Text(note); err != nil || text != fmt.Sprintf("finalized %d", index) {
+				test.Fatalf("log entry %d is %q", index, text)
+			}
+		}
+	}
+}
+
+// an emergency cycle keeps finalizer tables alive without running them: it can run inside a
+// callback, where another host callback must not start.
+func TestEmergencyCollectionDefersFinalizers(test *testing.T) {
+	state := limitedState(test, 256<<10)
+	finalized := 0
+	watched := newTestTable(test, state, 0)
+	if err := state.SetFinalizer(watched, func(*State, Value) error { finalized++; return nil }); err != nil {
+		test.Fatal(err)
+	}
+	function := compileControlSource(test, state, collectionWorkloads["table churn"], nil)
+	state.cycle.threshold = 1 << 60
+	state.reclaim()
+	if finalized != 0 || state.validate(watched) != nil {
+		test.Fatal("an emergency cycle finalized or released a table with a finalizer")
+	}
+	values, err := state.Call(function, nil, nil)
+	requireResults(test, values, []Value{Integer(20 + 20000)}, err)
+	if finalized != 1 {
+		test.Fatalf("%d finalizers ran, want the one the next ordinary cycle owed", finalized)
+	}
+}
+
+// stack and frame growth past the limit first collects: garbage must not make a deep call fail.
+func TestStackGrowthCollectsBeforeRefusing(test *testing.T) {
+	source := `local function fill() for index = 1, 5000 do local garbage = {index, index} end end
+		local function descend(depth) if depth == 0 then return 0 end; return 1 + descend(depth - 1) end
+		fill(); return descend(DEPTH)`
+	run := func(depth string, prepare func(*State)) ([]Value, error, *State) {
+		state := limitedState(test, 1<<20)
+		function := compileControlSource(test, state, strings.ReplaceAll(source, "DEPTH", depth), nil)
+		prepare(state)
+		values, err := state.Call(function, nil, nil)
+		return values, err, state
+	}
+	unpaced := func(state *State) { state.cycle.threshold = 1 << 60 }
+	values, err, state := run("1500", unpaced)
+	requireResults(test, values, []Value{Integer(1500)}, err)
+	verifyHeap(test, state)
+
+	_, err, _ = run("1500", func(state *State) {
+		unpaced(state)
+		if err := state.SetAutomaticCollection(false); err != nil {
+			test.Fatal(err)
+		}
+	})
+	if !errors.Is(err, ErrMemoryLimit) {
+		test.Fatalf("error %v, want the memory limit: the fixture must need the collection", err)
+	}
+
+	_, err, state = run("9000", unpaced)
+	if !errors.Is(err, ErrMemoryLimit) {
+		test.Fatalf("error %v, want the memory limit for a stack that is live", err)
+	}
+	if state.thread.suspended != 0 {
+		test.Fatal("a refused growth left a suspended budget behind")
+	}
+	// the failed call's stack is given back: the state is usable and a collection settles it.
+	collectTestState(test, state)
+	if used, _ := state.MemoryUsage(); used > 64<<10 {
+		test.Fatalf("%d bytes stay charged after the failed call", used)
+	}
+	small := compileControlSource(test, state, `return 7`, nil)
+	values, err = state.Call(small, nil, nil)
+	requireResults(test, values, []Value{Integer(7)}, err)
+}
+
+func TestInstructionBudgetSurvivesAStackCollection(test *testing.T) {
+	source := `local function fill() for index = 1, 5000 do local garbage = {index, index} end end
+		local function descend(depth) if depth == 0 then return 0 end; return 1 + descend(depth - 1) end
+		fill(); return descend(1500)`
+	spent := func(limit uint64) uint64 {
+		state := newTestState(test)
+		if err := state.SetMemoryLimit(limit); err != nil {
+			test.Fatal(err)
+		}
+		function := compileControlSource(test, state, source, nil)
+		state.cycle.threshold = 1 << 60
+		values, err := state.Call(function, nil, nil)
+		requireResults(test, values, []Value{Integer(1500)}, err)
+		return state.thread.instructionLimit - state.thread.remaining
+	}
+	if unlimited, limited := spent(0), spent(1<<20); unlimited != limited {
+		test.Fatalf("%d instructions with a collection at stack growth, %d without", limited, unlimited)
+	}
+}
+
+func TestCallbackRootsAreCharged(test *testing.T) {
+	state := limitedState(test, 256<<10)
+	_, inner := compileTestSource(test, state, `return "text", 1, "more", 2.5`)
+	retainTestValue(test, state, inner)
+	var growth, failure error
+	loops := 3
+	host, err := state.NewHostFunction(func(call CallContext) (int, error) {
+		before, _ := call.State().MemoryUsage()
+		roots := len(call.thread.hostRoots)
+		for range loops {
+			if _, err := call.Call(inner, nil, nil); err != nil {
+				failure = err
+				return 0, err
+			}
+		}
+		after, _ := call.State().MemoryUsage()
+		rooted := len(call.thread.hostRoots) - roots
+		if rooted != 2*loops || after-before < uint64(rooted*valueBytes) {
+			growth = fmt.Errorf("%d roots charged %d bytes", rooted, after-before)
+		}
+		return 0, nil
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+	function := compileControlSource(test, state, `work()`, map[string]Value{"work": host})
+	if _, err := state.Call(function, nil, nil); err != nil || growth != nil {
+		test.Fatal(err, growth)
+	}
+	collectTestState(test, state)
+	settled, _ := state.MemoryUsage()
+	if _, err := state.Call(function, nil, nil); err != nil {
+		test.Fatal(err)
+	}
+	collectTestState(test, state)
+	if used, _ := state.MemoryUsage(); used != settled {
+		test.Fatalf("%d bytes charged after the callback returned, want %d", used, settled)
+	}
+	// every result is held until the callback returns, so enough of them reach the limit.
+	loops = 1 << 20
+	_, err = state.Call(function, nil, nil)
+	if !errors.Is(err, ErrMemoryLimit) || !errors.Is(failure, ErrMemoryLimit) {
+		test.Fatalf("errors %v and %v, want the memory limit", err, failure)
+	}
+	collectTestState(test, state)
+	if used, _ := state.MemoryUsage(); used != settled {
+		test.Fatalf("%d bytes charged after the failed callback, want %d", used, settled)
 	}
 }
 

@@ -46,8 +46,7 @@ calls, userdata, and metatable registration rules require further conformance wo
 ## Incremental collection
 
 Collection is automatic and incremental, following C Lua's incremental collector. `SetAutomaticCollection`
-turns it off. `Collect` still runs a complete cycle at once, abandoning any cycle in progress, and is the only
-place finalizers run.
+turns it off. `Collect` still runs a complete cycle at once, abandoning any cycle in progress.
 
 **Pacing.** The memory charge is the collector's clock. A cycle starts when the charge reaches 250% of what
 survived the previous cycle, or half the memory limit if that is lower. From then on, every 8 KiB of allocation
@@ -75,23 +74,32 @@ a function: both would otherwise hand out an object about to be released.
 and, if that brought the charge under the limit, runs the instruction again. If it fails again at once, the
 memory it needs is live and the error stands. The limit therefore bounds live memory plus one step of slack.
 An allocation a host callback requests through the state gets the same full cycle before it is refused, but
-the callback is never run again. Stack growth is the exception: it reports the limit without collecting.
+the callback is never run again. Stack and frame growth past the limit stops execution at the next instruction;
+a full cycle runs there, and if it makes room execution continues with its instruction budget intact. A call
+that ends over the limit gives its stack and frame storage back, so the state stays usable.
 
 **Host values.** Collection never runs while only host code is running. During a callback, values the host
 creates through the state and results it receives from a reentrant call are held as roots until the callback
 returns. Between calls nothing collects, but a cycle may finish during the next call, so a value kept across
 calls must be retained. Those roots are released only when the callback returns: a callback that creates or
-receives many values keeps all of them, and the 16 bytes each root takes is not charged to the memory limit.
+receives many objects keeps all of them. Each root is charged 16 bytes against the memory limit, and a reentrant
+call whose results cannot be rooted within the limit fails with `ErrMemoryLimit`.
+
+**Finalizers.** The step that ends an automatic cycle's marking runs the finalizers of unreachable tables, in
+the same order and with the same resurrection rule as `Collect`; a later cycle releases them. A finalizer
+therefore runs between two Lua instructions or on entry to a host callback. It cannot start a collection or call
+Lua, and what it creates is rooted only while it runs. Its errors, and the count of finalizers run, are reported
+by the next `Collect` (at most 64 errors are kept). An emergency cycle at the memory limit keeps finalizer tables
+alive without running them, because it can happen inside a callback.
 
 Tests run every source case with a step at each allocation and compare results with collection off, then walk
 the heap for references to released objects. Each barrier and coloring rule has a direct test, and removing any
 of fourteen of them makes a test fail. Further cases cover host-only allocation with and without a limit, live
-memory over the limit, finalizer tables across automatic cycles, explicit collection inside a callback, and
-deep recursion during a cycle.
+memory over the limit, automatic finalization, explicit collection inside a callback, charged callback roots,
+and stack growth at the limit. Removing any of eleven of those rules also makes a test fail.
 
 ## Remaining design work
 
-- Finalizers do not run during automatic cycles; a table with a finalizer stays alive until `Collect`.
 - A generational mode would need object ages and a second barrier; no workload has shown the need.
 - Pause and throughput measurements under representative programs are still missing.
 - Coroutine stacks and userdata must participate in tracing when implemented. Captured locals and explicit
