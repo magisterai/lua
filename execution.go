@@ -79,6 +79,21 @@ activation:
 			case bytecode.CloseUpvalues:
 				thread.closeUpvalues(base + destination)
 				continue
+			case bytecode.CloseScope:
+				thread.remaining, frame.instruction = remaining, position
+				if err := thread.closeScope(base + destination); err != nil {
+					return 0, 0, err
+				}
+				continue activation
+			case bytecode.MarkClose:
+				if err = thread.markClose(base+destination, constants[instruction.Index()]); err == nil {
+					continue
+				}
+			case bytecode.RequireUndefined:
+				if registers[destination].Kind() == NilKind {
+					continue
+				}
+				err = thread.definedError(constants[instruction.Index()])
 			case bytecode.CreateTable:
 				result, err = thread.pacedTable(), thread.memoryError()
 			case bytecode.Add:

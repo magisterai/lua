@@ -57,9 +57,23 @@ func (compiler *functionCompiler) numericFor(statement *syntax.NumericFor) {
 // and the results land on the variables themselves.
 func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	at := statement.Position()
-	saved := compiler.next
+	saved, firstLocal := compiler.next, len(compiler.locals)
+	// the expression list may supply a fourth value, which is closed when the loop ends. it is
+	// kept below the loop's other registers and acts as a hidden to-be-closed variable.
+	values := statement.Values
+	closer := -1
+	if len(values) > 3 || multipleResults(values[len(values)-1]) {
+		closer = compiler.reserve(1, at)
+	}
 	state := compiler.reserve(3, at)
-	compiler.values(statement.Values, state, 3, at)
+	if closer >= 0 {
+		compiler.values(values, state, 4, at)
+		compiler.move(closer, state+3, at)
+		compiler.markClose(closer, "(for state)", at)
+		compiler.locals = append(compiler.locals, localBinding{name: "(for state)", register: closer, closing: true})
+	} else {
+		compiler.values(values, state, 3, at)
+	}
 	compiler.next = state + 2
 	compiler.ensure(state+2+max(len(statement.Names), 3), at)
 	loop := compiler.beginLoop()
@@ -71,5 +85,10 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	back := compiler.emit(bytecode.EncodeBranch(bytecode.GenericForLoop, uint8(state), 0), at)
 	compiler.patch(back, start)
 	compiler.endLoop(loop)
+	if closer >= 0 {
+		// normal exit and every break arrive here.
+		compiler.operation(bytecode.CloseScope, closer, 0, 0, at)
+	}
+	compiler.locals = compiler.locals[:firstLocal]
 	compiler.next = saved
 }

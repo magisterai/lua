@@ -5,34 +5,99 @@ import (
 	"magisterai/lua/internal/syntax"
 )
 
-func (compiler *functionCompiler) lookup(name string, capturing bool) (variableBinding, bool) {
+type nameKind uint8
+
+const (
+	nameFree nameKind = iota
+	nameLocal
+	nameGlobal
+)
+
+// declaration is what the scopes in context say about a name. a name with no declaration of its
+// own is global by default, unless a "global *" covers it (collective) or some other global
+// declaration is in scope (strict), which makes it an error.
+type declaration struct {
+	kind               nameKind
+	binding            variableBinding
+	constant           bool
+	collective         bool
+	collectiveConstant bool
+	strict             bool
+}
+
+func (compiler *functionCompiler) declared(name string, capturing bool) declaration {
+	var result declaration
 	for position := len(compiler.locals) - 1; position >= 0; position-- {
 		local := &compiler.locals[position]
-		if local.name == name {
+		switch {
+		case local.global && local.name == "*":
+			if !result.collective {
+				result.collective, result.collectiveConstant = true, local.constant
+			}
+		case local.global:
+			result.strict = true
+			if local.name == name {
+				result.kind, result.constant = nameGlobal, local.constant
+				return result
+			}
+		case local.name == name:
 			local.captured = local.captured || capturing
-			return variableBinding{index: local.register, constant: local.constant}, true
+			result.kind = nameLocal
+			result.binding = variableBinding{index: local.register, constant: local.constant}
+			return result
 		}
 	}
 	if index, found := compiler.captureNames[name]; found {
-		return variableBinding{index: index, upvalue: true, constant: compiler.captureConstants[index]}, true
+		result.kind = nameLocal
+		result.binding = variableBinding{index: index, upvalue: true, constant: compiler.captureConstants[index]}
+		return result
 	}
 	if compiler.parent == nil {
-		return variableBinding{}, false
+		return result
 	}
-	parent, found := compiler.parent.lookup(name, true)
-	if !found {
-		return variableBinding{}, false
+	outer := compiler.parent.declared(name, true)
+	switch outer.kind {
+	case nameLocal:
+		index := len(compiler.routine.Captures)
+		if index >= 256 {
+			compiler.fail(syntax.Position{Line: 1, Column: 1}, "function exceeds 256 captured variables")
+		}
+		compiler.routine.Captures = append(compiler.routine.Captures, bytecode.Capture{
+			Local: !outer.binding.upvalue, Index: outer.binding.index,
+		})
+		compiler.captureNames[name] = index
+		compiler.captureConstants = append(compiler.captureConstants, outer.binding.constant)
+		result.kind = nameLocal
+		result.binding = variableBinding{index: index, upvalue: true, constant: outer.binding.constant}
+		return result
+	case nameGlobal:
+		result.kind, result.constant = nameGlobal, outer.constant
+		return result
 	}
-	index := len(compiler.routine.Captures)
-	if index >= 256 {
-		compiler.fail(syntax.Position{Line: 1, Column: 1}, "function exceeds 256 captured variables")
+	if !result.collective {
+		result.collective, result.collectiveConstant = outer.collective, outer.collectiveConstant
 	}
-	compiler.routine.Captures = append(compiler.routine.Captures, bytecode.Capture{
-		Local: !parent.upvalue, Index: parent.index,
-	})
-	compiler.captureNames[name] = index
-	compiler.captureConstants = append(compiler.captureConstants, parent.constant)
-	return variableBinding{index: index, upvalue: true, constant: parent.constant}, true
+	result.strict = result.strict || outer.strict
+	return result
+}
+
+func (compiler *functionCompiler) lookup(name string, capturing bool) (variableBinding, bool) {
+	found := compiler.declared(name, capturing)
+	return found.binding, found.kind == nameLocal
+}
+
+// globalConstant checks that a name which is not a local may be used as a global, and reports
+// whether its declaration makes it read-only.
+func (compiler *functionCompiler) globalConstant(name string, found declaration, at syntax.Position) bool {
+	switch {
+	case found.kind == nameGlobal:
+		return found.constant
+	case found.collective:
+		return found.collectiveConstant
+	case found.strict:
+		compiler.fail(at, "variable '"+name+"' not declared")
+	}
+	return false
 }
 
 func (compiler *functionCompiler) read(binding variableBinding, destination int, at syntax.Position) {
@@ -43,17 +108,23 @@ func (compiler *functionCompiler) read(binding variableBinding, destination int,
 	}
 }
 
-func (compiler *functionCompiler) name(name string, destination int, at syntax.Position) {
-	if binding, found := compiler.lookup(name, false); found {
-		compiler.read(binding, destination, at)
-		return
-	}
+func (compiler *functionCompiler) environment(at syntax.Position) variableBinding {
 	environment, found := compiler.lookup("_ENV", false)
 	if !found {
 		compiler.fail(at, "missing lexical environment")
 	}
+	return environment
+}
+
+func (compiler *functionCompiler) name(name string, destination int, at syntax.Position) {
+	found := compiler.declared(name, false)
+	if found.kind == nameLocal {
+		compiler.read(found.binding, destination, at)
+		return
+	}
+	compiler.globalConstant(name, found, at)
 	table := compiler.reserve(1, at)
-	compiler.read(environment, table, at)
+	compiler.read(compiler.environment(at), table, at)
 	if key, constant := compiler.smallText(name, at); constant {
 		compiler.operation(bytecode.GetTableConstant, destination, table, key, at)
 		return
@@ -63,16 +134,50 @@ func (compiler *functionCompiler) name(name string, destination int, at syntax.P
 	compiler.operation(bytecode.GetTable, destination, table, key, at)
 }
 
+// localDestination reports whether a register belongs to a declared local. global declarations
+// sit in the same list and own no register.
 func (compiler *functionCompiler) localDestination(register int) bool {
-	return len(compiler.locals) != 0 && register <= compiler.locals[len(compiler.locals)-1].register
+	for position := len(compiler.locals) - 1; position >= 0; position-- {
+		if !compiler.locals[position].global {
+			return register <= compiler.locals[position].register
+		}
+	}
+	return false
+}
+
+// highestClosing is the register of the innermost to-be-closed variable in scope, or -1.
+func (compiler *functionCompiler) highestClosing() int {
+	for position := len(compiler.locals) - 1; position >= 0; position-- {
+		if compiler.locals[position].closing {
+			return compiler.locals[position].register
+		}
+	}
+	return -1
+}
+
+// leave emits what a jump out of the scopes at and above a register needs: pending close
+// handlers run if a to-be-closed variable is among them, and captured locals are closed.
+func (compiler *functionCompiler) leave(register int, at syntax.Position) {
+	if register >= 256 {
+		return
+	}
+	operation := bytecode.CloseUpvalues
+	if compiler.highestClosing() >= register {
+		operation = bytecode.CloseScope
+	}
+	compiler.operation(operation, register, 0, 0, at)
+	compiler.maximum = max(compiler.maximum, register+1)
 }
 
 func (compiler *functionCompiler) endScope(firstLocal, firstRegister int, at syntax.Position) {
+	closing, captured := false, false
 	for _, local := range compiler.locals[firstLocal:] {
-		if local.captured {
-			compiler.operation(bytecode.CloseUpvalues, firstRegister, 0, 0, at)
-			break
-		}
+		closing, captured = closing || local.closing, captured || local.captured
+	}
+	if closing {
+		compiler.operation(bytecode.CloseScope, firstRegister, 0, 0, at)
+	} else if captured {
+		compiler.operation(bytecode.CloseUpvalues, firstRegister, 0, 0, at)
 	}
 	compiler.locals = compiler.locals[:firstLocal]
 	compiler.next = firstRegister
@@ -82,10 +187,4 @@ func (compiler *functionCompiler) block(body []syntax.Statement, at syntax.Posit
 	firstLocal, firstRegister := len(compiler.locals), compiler.next
 	compiler.body(body)
 	compiler.endScope(firstLocal, firstRegister, at)
-}
-
-func (compiler *functionCompiler) body(body []syntax.Statement) {
-	for _, statement := range body {
-		compiler.statement(statement)
-	}
 }

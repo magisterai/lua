@@ -4,10 +4,12 @@ package lua
 // The initial public API runs one main thread; additional threads must be registered as GC roots.
 type executionThread struct {
 	*State
-	stack           []Value
-	stackTop        int
-	frames          []callFrame
-	openUpvalues    []*upvalue
+	stack        []Value
+	stackTop     int
+	frames       []callFrame
+	openUpvalues []*upvalue
+	// closing holds the stack indices of pending to-be-closed variables, innermost last.
+	closing         []int
 	argumentScratch []Value
 	executing       bool
 	// marking mirrors the collector's marking phase so writes can test it with one load.

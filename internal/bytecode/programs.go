@@ -99,6 +99,9 @@ func validateRoutine(routine Routine, functionCount int) error {
 		switch instruction.Operation() {
 		case LoadConstant:
 			valid = valid && instruction.Index() < len(routine.Constants)
+		case MarkClose, RequireUndefined:
+			valid = valid && instruction.Index() < len(routine.Constants) &&
+				routine.Constants[instruction.Index()].Kind == StringLiteral
 		case LoadFunction, LoadClosure:
 			valid = valid && instruction.Index() < functionCount
 		case Move, Negate, Not, Length, BitNot:
@@ -149,7 +152,7 @@ func validateRoutine(routine Routine, functionCount int) error {
 			valid = valid && routine.Variadic
 		case GetUpvalue, SetUpvalue:
 			valid = valid && left < len(routine.Captures)
-		case CloseUpvalues, CreateTable:
+		case CloseUpvalues, CreateTable, CloseScope:
 		case SetListAll:
 			valid = valid && register(left) && right > 0
 		case TailCall:

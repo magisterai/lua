@@ -81,7 +81,16 @@ func (compiler *functionCompiler) values(values []syntax.Expression, destination
 
 func (compiler *functionCompiler) returnValues(statement *syntax.Return) {
 	at := statement.Position()
+	// with a to-be-closed variable in scope the values are computed first, the close handlers
+	// run, and only then does the function return: so a call is not a tail call.
+	closing := compiler.highestClosing() >= 0
+	closeScope := func() {
+		if closing {
+			compiler.operation(bytecode.CloseScope, 0, 0, 0, at)
+		}
+	}
 	if len(statement.Values) == 0 {
+		closeScope()
 		compiler.operation(bytecode.Return, 0, 0, 0, at)
 		return
 	}
@@ -89,11 +98,12 @@ func (compiler *functionCompiler) returnValues(statement *syntax.Return) {
 	defer func() { compiler.next = saved }()
 	if len(statement.Values) == 1 && !multipleResults(statement.Values[0]) {
 		first := compiler.operand(statement.Values[0])
+		closeScope()
 		compiler.operation(bytecode.Return, first, 1, 0, at)
 		return
 	}
 	first := compiler.reserve(len(statement.Values), at)
-	if len(statement.Values) == 1 {
+	if len(statement.Values) == 1 && !closing {
 		if call, ok := statement.Values[0].(*syntax.Call); ok {
 			compiler.call(call, first, -1, true)
 			return
@@ -107,6 +117,7 @@ func (compiler *functionCompiler) returnValues(statement *syntax.Return) {
 		}
 		compiler.expression(value, first+index, count)
 	}
+	closeScope()
 	if open {
 		compiler.operation(bytecode.ReturnAll, first, 0, 0, at)
 	} else {

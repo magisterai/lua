@@ -108,7 +108,7 @@ func (state *State) Close() (CollectionStats, error) {
 	state.tables = arena[tableObject]{}
 	state.functions = arena[functionObject]{}
 	state.interned, state.roots, state.thread.stack, state.thread.frames = nil, nil, nil, nil
-	state.thread.openUpvalues, state.thread.argumentScratch = nil, nil
+	state.thread.openUpvalues, state.thread.argumentScratch, state.thread.closing = nil, nil, nil
 	state.weakTables, state.finalizerTables = nil, nil
 	state.thread.hostRoots, state.thread.pendingFailure = nil, nil
 	state.memoryUsed = 0

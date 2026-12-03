@@ -106,18 +106,12 @@ func (reader *parser) statement() Statement {
 			function := reader.function(current.at)
 			return &Local{StatementNode: node, Names: []string{name.text}, Values: []Expression{function}, Recursive: true}
 		}
-		names := []string{reader.expect("name").text}
-		for reader.accept(",") {
-			names = append(names, reader.expect("name").text)
-		}
-		if reader.current().kind == "<" {
-			reader.fail(reader.current().at, "local variable attributes are not implemented")
-		}
+		names, attributes := reader.attributedNames(true)
 		var values []Expression
 		if reader.accept("=") {
 			values = reader.expressions()
 		}
-		return &Local{StatementNode: node, Names: names, Values: values}
+		return &Local{StatementNode: node, Names: names, Attributes: attributes, Values: values}
 	case "return":
 		reader.take()
 		var values []Expression
@@ -184,8 +178,23 @@ func (reader *parser) statement() Statement {
 	case "for":
 		reader.take()
 		return reader.forLoop(node)
-	case "global", "goto", "::":
-		reader.fail(current.at, current.kind+" statements are not implemented")
+	case "name":
+		// like the reference implementation's compatibility mode, "global" is an ordinary name
+		// except where it can only begin a declaration.
+		following := reader.tokens[reader.index+1].kind
+		if current.text == "global" && (following == "name" || following == "<" || following == "*" ||
+			following == "function") {
+			reader.take()
+			return reader.global(node)
+		}
+	case "goto":
+		reader.take()
+		return &Goto{StatementNode: node, Label: reader.expect("name").text}
+	case "::":
+		reader.take()
+		name := reader.expect("name").text
+		reader.expect("::")
+		return &Label{StatementNode: node, Name: name}
 	}
 	first := reader.expression(0)
 	if call, ok := first.(*Call); ok && reader.current().kind != "=" && reader.current().kind != "," {
@@ -204,6 +213,68 @@ func (reader *parser) statement() Statement {
 	}
 	reader.expect("=")
 	return &Assignment{StatementNode: node, Targets: targets, Values: reader.expressions()}
+}
+
+func (reader *parser) attribute() string {
+	if !reader.accept("<") {
+		return ""
+	}
+	name := reader.expect("name")
+	if name.text != "const" && name.text != "close" {
+		reader.fail(name.at, "unknown attribute '"+name.text+"'")
+	}
+	reader.expect(">")
+	return name.text
+}
+
+// attributedNames reads a name list in which an attribute may precede the list, applying to
+// every name, and may follow any name. only a local list may hold a to-be-closed variable, and
+// only one.
+func (reader *parser) attributedNames(local bool) (names, attributes []string) {
+	shared, closing := reader.attribute(), 0
+	for {
+		name := reader.expect("name")
+		attribute := reader.attribute()
+		if attribute == "" {
+			attribute = shared
+		}
+		if attribute == "close" {
+			if !local {
+				reader.fail(name.at, "global variables cannot be to-be-closed")
+			}
+			if closing++; closing > 1 {
+				reader.fail(name.at, "multiple to-be-closed variables in local list")
+			}
+		}
+		names, attributes = append(names, name.text), append(attributes, attribute)
+		if !reader.accept(",") {
+			return names, attributes
+		}
+	}
+}
+
+func (reader *parser) global(node StatementNode) Statement {
+	if reader.accept("function") {
+		name := reader.expect("name")
+		function := reader.function(node.At)
+		return &Global{StatementNode: node, Names: []string{name.text}, Attributes: []string{""},
+			Values: []Expression{function}, Initialized: true}
+	}
+	position := reader.index
+	attribute := reader.attribute()
+	if reader.accept("*") {
+		if attribute == "close" {
+			reader.fail(node.At, "global variables cannot be to-be-closed")
+		}
+		return &Global{StatementNode: node, Attributes: []string{attribute}, Collective: true}
+	}
+	reader.index = position
+	statement := &Global{StatementNode: node}
+	statement.Names, statement.Attributes = reader.attributedNames(false)
+	if reader.accept("=") {
+		statement.Values, statement.Initialized = reader.expressions(), true
+	}
+	return statement
 }
 
 func (reader *parser) forLoop(node StatementNode) Statement {

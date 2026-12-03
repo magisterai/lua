@@ -120,7 +120,7 @@ func (scanner *lexer) next() token {
 		}
 		text := scanner.source[at.Offset:scanner.offset]
 		kind := "name"
-		if strings.Contains("|and|break|do|else|elseif|end|false|for|function|global|goto|if|in|local|nil|not|or|"+
+		if strings.Contains("|and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|"+
 			"repeat|return|then|true|until|while|", "|"+text+"|") {
 			kind = text
 		}

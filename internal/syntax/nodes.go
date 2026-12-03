@@ -99,11 +99,34 @@ type StatementNode struct{ At Position }
 func (node StatementNode) Position() Position { return node.At }
 func (node StatementNode) statementNode()     {}
 
+// Attributes parallels Names: "", "const", or "close".
 type Local struct {
 	StatementNode
-	Names     []string
-	Values    []Expression
-	Recursive bool
+	Names      []string
+	Attributes []string
+	Values     []Expression
+	Recursive  bool
+}
+
+// Global declares names as global variables. Collective is the form "global *". Initialized
+// reports that Values initialize the names, which fails at run time for a name already defined.
+type Global struct {
+	StatementNode
+	Names       []string
+	Attributes  []string
+	Values      []Expression
+	Collective  bool
+	Initialized bool
+}
+
+type Goto struct {
+	StatementNode
+	Label string
+}
+
+type Label struct {
+	StatementNode
+	Name string
 }
 
 type Assignment struct {

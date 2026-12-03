@@ -167,6 +167,11 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 			fuzz.Add(example.source)
 		}
 	}
+	for _, sources := range conformanceSources {
+		for _, source := range sources {
+			fuzz.Add(source)
+		}
+	}
 	fuzz.Fuzz(func(test *testing.T, source string) {
 		if len(source) > 4096 {
 			return
@@ -176,6 +181,7 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 			return
 		}
 		state := newTestState(test)
+		state.SetOutput(nil)
 		if err := state.SetLimits(500, 16); err != nil {
 			test.Fatal(err)
 		}
@@ -209,7 +215,9 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 		verifyHeap(test, state)
 		collectTestState(test, state)
 		verifyHeap(test, state)
-		if len(state.thread.frames) != 0 || state.thread.stackTop != 0 || state.thread.executing {
+		thread := &state.thread
+		if len(thread.frames) != 0 || thread.stackTop != 0 || thread.executing || len(thread.closing) != 0 ||
+			thread.hostDepth != 0 || len(thread.hostRoots) != 0 {
 			test.Fatal("execution did not unwind")
 		}
 	})

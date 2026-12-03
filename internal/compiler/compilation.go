@@ -13,11 +13,15 @@ type sourceCompilation struct {
 	routines []bytecode.Routine
 }
 
+// a localBinding is a local variable, or with global set a global declaration, which owns no
+// register: its name is the declared name, or "*" for the collective form.
 type localBinding struct {
 	name     string
 	register int
 	captured bool
 	constant bool
+	closing  bool
+	global   bool
 }
 
 type variableBinding struct {
@@ -45,6 +49,8 @@ type functionCompiler struct {
 	next             int
 	maximum          int
 	loops            []*loopCompilation
+	labels           []labelBinding
+	gotos            []pendingGoto
 	depth            int
 }
 
@@ -186,6 +192,10 @@ func (compiler *functionCompiler) patch(position, target int) {
 }
 
 func (compiler *functionCompiler) finish(at syntax.Position) {
+	compiler.requireLabels()
+	if compiler.highestClosing() >= 0 {
+		compiler.operation(bytecode.CloseScope, 0, 0, 0, at)
+	}
 	compiler.operation(bytecode.Return, 0, 0, 0, at)
 	compiler.routine.Registers = max(1, compiler.maximum)
 	compiler.source.routines[compiler.index] = compiler.routine

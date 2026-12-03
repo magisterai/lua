@@ -69,6 +69,10 @@ func (thread *executionThread) unwind(depth, top int) {
 		clear(thread.frames[depth:])
 		thread.frames = thread.frames[:depth]
 	}
+	// handlers that could run have run; an interruption leaves the rest uncalled.
+	for last := len(thread.closing) - 1; last >= 0 && thread.closing[last] >= top; last-- {
+		thread.closing = thread.closing[:last]
+	}
 	thread.resizeStack(top)
 }
 
@@ -95,6 +99,13 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 				continue
 			}
 			base := thread.frames[position].base
+			if len(thread.closing) != 0 {
+				if failure, err = thread.closeOnError(base, failure); err != nil {
+					thread.interrupted = err
+					return 0, 0, thread.executionError(err)
+				}
+				thread.pendingFailure = failure
+			}
 			if kind == continuationHandledWaiting {
 				// the handler runs after unwinding, with the error value as its argument, and
 				// its first result replaces that value.
@@ -123,6 +134,14 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 			break
 		}
 		if !caught {
+			if len(thread.closing) != 0 && boundary < len(thread.frames) {
+				first := &thread.frames[boundary]
+				if failure, err = thread.closeOnError(first.base-int(first.variableCount), failure); err != nil {
+					thread.interrupted = err
+					return 0, 0, thread.executionError(err)
+				}
+				thread.pendingFailure = failure
+			}
 			return 0, 0, failure
 		}
 	}

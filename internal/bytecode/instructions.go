@@ -55,6 +55,9 @@ const (
 	ShiftLeft
 	ShiftRight
 	BitNot
+	MarkClose
+	CloseScope
+	RequireUndefined
 )
 
 // Instruction uses an 8-bit operation and three 8-bit operands.
@@ -66,6 +69,11 @@ func Encode(operation Operation, destination, left, right uint8) Instruction {
 
 func EncodeConstant(destination uint8, index uint16) Instruction {
 	return Instruction(LoadConstant) | Instruction(destination)<<8 | Instruction(index)<<16
+}
+
+// EncodeIndexed packs a register and a 16-bit constant index, as LoadConstant does.
+func EncodeIndexed(operation Operation, destination uint8, index uint16) Instruction {
+	return Instruction(operation) | Instruction(destination)<<8 | Instruction(index)<<16
 }
 
 func EncodeFunction(destination uint8, index uint16) Instruction {

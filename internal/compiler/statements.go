@@ -17,13 +17,14 @@ type assignmentTarget struct {
 func (compiler *functionCompiler) target(expression syntax.Expression) assignmentTarget {
 	at := expression.Position()
 	if name, ok := expression.(*syntax.Name); ok {
-		if binding, found := compiler.lookup(name.Text, false); found {
-			compiler.requireAssignable(name, binding)
-			return assignmentTarget{binding: binding}
+		found := compiler.declared(name.Text, false)
+		if found.kind == nameLocal {
+			compiler.requireAssignable(name, found.binding)
+			return assignmentTarget{binding: found.binding}
 		}
+		compiler.requireAssignable(name, variableBinding{constant: compiler.globalConstant(name.Text, found, at)})
 		table := compiler.reserve(1, at)
-		environment, _ := compiler.lookup("_ENV", false)
-		compiler.read(environment, table, at)
+		compiler.read(compiler.environment(at), table, at)
 		if key, constant := compiler.smallText(name.Text, at); constant {
 			return assignmentTarget{table: table, key: key, isTable: true, constantKey: true}
 		}
@@ -46,21 +47,11 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 	at := statement.Position()
 	switch statement := statement.(type) {
 	case *syntax.Local:
-		first := compiler.reserve(len(statement.Names), at)
-		end := compiler.next
-		declare := func() {
-			for index, name := range statement.Names {
-				compiler.locals = append(compiler.locals, localBinding{name: name, register: first + index})
-			}
-		}
-		if statement.Recursive {
-			declare()
-		}
-		compiler.values(statement.Values, first, len(statement.Names), at)
-		if !statement.Recursive {
-			declare()
-		}
-		compiler.next = end
+		compiler.local(statement)
+	case *syntax.Global:
+		compiler.global(statement)
+	case *syntax.Goto:
+		compiler.jump(statement)
 	case *syntax.Assignment:
 		saved := compiler.next
 		// A single local can receive the completed expression directly. Other assignments
@@ -117,10 +108,7 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 			compiler.fail(at, "break outside a loop")
 		}
 		loop := compiler.loops[len(compiler.loops)-1]
-		if loop.first < 256 {
-			compiler.operation(bytecode.CloseUpvalues, loop.first, 0, 0, at)
-			compiler.maximum = max(compiler.maximum, loop.first+1)
-		}
+		compiler.leave(loop.first, at)
 		loop.jumps = append(loop.jumps, compiler.emit(bytecode.EncodeJump(0), at))
 	default:
 		panic("unhandled statement")
@@ -162,7 +150,7 @@ func (compiler *functionCompiler) repeatLoop(statement *syntax.Repeat) {
 	loop := compiler.beginLoop()
 	at := statement.Position()
 	start, saved, firstLocal := len(compiler.routine.Instructions), compiler.next, len(compiler.locals)
-	compiler.body(statement.Body)
+	compiler.scopedBody(statement.Body, true)
 	condition := compiler.reserve(1, at)
 	compiler.expression(statement.Condition, condition, 1)
 	compiler.endScope(firstLocal, saved, at)

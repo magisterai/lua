@@ -14,7 +14,7 @@ import (
 var exactInstructionBudgets = map[string]uint64{
 	"Numeric": 8199, "Array": 12294, "Field": 12294, "LuaCall": 28679, "HostCall": 24583,
 	"WhileLoop": 12293, "Float": 8202, "Branches": 21851, "ArrayWrite": 28678, "HashMiss": 20486,
-	"Sparse": 20486, "GenericFor": 12298, "ClosureCall": 32775, "MethodCall": 40970, "TailCall": 774,
+	"Sparse": 20486, "GenericFor": 12301, "ClosureCall": 32775, "MethodCall": 40970, "TailCall": 774,
 	"Varargs": 45063, "MultipleResults": 36871, "StringCompare": 16392, "ClosureAllocation": 1159,
 	"TableAllocation": 775, "ShortStrings": 647, "LongStrings": 520, "ProtectedSuccess": 53255,
 	"ProtectedFailure": 4103, "HostReentry": 36871,
