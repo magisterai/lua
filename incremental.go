@@ -65,8 +65,10 @@ func (thread *executionThread) root(values ...Value) {
 }
 
 func (thread *executionThread) dropRoots(count int) {
-	thread.release((len(thread.hostRoots) - count) * valueBytes)
-	thread.hostRoots = thread.hostRoots[:count]
+	if len(thread.hostRoots) != count {
+		thread.release((len(thread.hostRoots) - count) * valueBytes)
+		thread.hostRoots = thread.hostRoots[:count]
+	}
 }
 
 func (state *State) markRoots() {
@@ -96,10 +98,16 @@ func (state *State) markRoots() {
 }
 
 func (state *State) beginCycle() {
+	state.beginMarking()
+	state.markRoots()
+}
+
+// beginMarking leaves the roots unmarked. a cycle that runs to completion at once starts here:
+// finishMarking marks the roots anyway, and nothing can change between the two.
+func (state *State) beginMarking() {
 	state.compactTrackedTables()
 	state.cycle.tracer = collector{state: state, work: state.cycle.tracer.work[:0]}
 	state.cycle.phase, state.thread.marking = collectionMarking, true
-	state.markRoots()
 }
 
 // abandonCycle returns to the unmarked state from any phase.
@@ -195,10 +203,15 @@ func (state *State) unswept(value Value) bool {
 // traversal, because nothing else would find what it comes to reference. ahead of the sweep it is
 // marked so the sweep keeps it; behind the sweep it stays unmarked like every other survivor.
 func (state *State) born(value Value) {
-	switch {
-	case state.cycle.phase == collectionMarking:
+	if state.cycle.phase != collectionPaused {
+		state.color(value)
+	}
+}
+
+func (state *State) color(value Value) {
+	if state.cycle.phase == collectionMarking {
 		state.cycle.tracer.mark(value)
-	case state.unswept(value):
+	} else if state.unswept(value) {
 		state.setMark(value)
 	}
 }
@@ -246,7 +259,7 @@ func (state *State) step() {
 		state.beginCycle()
 	case collectionMarking:
 		cycle.tracer.drain(work)
-		if len(cycle.tracer.work) == 0 {
+		if cycle.tracer.idle() {
 			state.finalizeAutomatically(state.finishMarking(true))
 		}
 	case collectionSweeping:
@@ -284,8 +297,7 @@ func (state *State) reclaim() bool {
 		return false
 	}
 	state.abandonCycle()
-	state.beginCycle()
-	state.cycle.tracer.drain(int(^uint(0) >> 1))
+	state.beginMarking()
 	state.finishMarking(false)
 	for !state.sweepStep(int(^uint(0) >> 1)) {
 	}

@@ -60,6 +60,13 @@ objects from a work list. One atomic step ends marking: it marks the roots again
 weak references. Sweep steps then walk the three arenas in order, releasing unmarked objects and unmarking the
 survivors. The atomic step is proportional to the stack and the weak tables, not to the heap.
 
+**Large tables.** A step traverses a table only as far as its budget allows, and at least 64 slots, then leaves
+it as the cycle's one partial table; the next step continues it before anything else. Writes into the table need
+no extra care, because the barrier marks whatever is stored. Rebuilding the table's storage moves entries without
+a barrier, so the traversal remembers the array and hash storage it was reading and starts the table over when
+either has been replaced. The 64-slot minimum lets the step that reaches a small table finish it, so marking
+always outpaces a program that allocates one small object per step.
+
 **Write barrier.** While marking, storing a reference into a table, a closed captured variable, or a metatable
 slot marks the stored value. Closing a captured variable marks its value too, because the closure may already be
 traversed and the stack slot is about to die. The stack, frames, and host roots have no barrier, which is why
@@ -96,12 +103,15 @@ Tests run every source case with a step at each allocation and compare results w
 the heap for references to released objects. Each barrier and coloring rule has a direct test, and removing any
 of fourteen of them makes a test fail. Further cases cover host-only allocation with and without a limit, live
 memory over the limit, automatic finalization, explicit collection inside a callback, charged callback roots,
-and stack growth at the limit. Removing any of eleven of those rules also makes a test fail.
+and stack growth at the limit. Removing any of eleven of those rules also makes a test fail. Large-table
+traversal is tested against every way a table's storage can change while it is partly traversed.
 
 ## Remaining design work
 
 - A generational mode would need object ages and a second barrier; no workload has shown the need.
-- Pause and throughput measurements under representative programs are still missing.
+- Pauses and churn throughput are [measured](../../performance/incremental-collection.md) by driving the
+  collector directly. Pauses inside running programs, with deep stacks or large weak tables, are not.
+- The atomic step grows with the stack depth and with weak tables, which it clears whole.
 - Coroutine stacks and userdata must participate in tracing when implemented. Captured locals and explicit
   host references already participate, including captures closed during error cleanup.
 - Lua `__gc`, `__close`, and error unwinding must integrate with real Lua calls.

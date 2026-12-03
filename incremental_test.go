@@ -138,6 +138,13 @@ var collectionWorkloads = map[string]string{
 	"metatables": `local total = 0; for index = 1, 5000 do
 		local object = setmetatable({}, {__index = {value = index}, __add = function(a, b) return a.value + b end})
 		total = total + (object + 1) end; return total`,
+	"large table": `local large, total = {}, 0
+		for round = 1, 12 do
+			for index = 1, 1500 do large[index] = {index}; large["k" .. index] = large[index] end
+			for index = 1, 1500, 3 do large[index] = nil; large["k" .. index] = nil end
+			for index = 1500, 1, -1 do local item = large[index]; if item then total = total + item[1] end end
+			if round % 4 == 0 then large = {} end
+		end; return total`,
 	"weak cache": `local cache = setmetatable({}, {__mode = "v"}); local kept = {}
 		for index = 1, 5000 do local item = {index}; cache[index] = item
 			if index % 500 == 0 then kept[#kept + 1] = item end end

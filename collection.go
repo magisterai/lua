@@ -52,8 +52,7 @@ func (state *State) Collect() (CollectionStats, error) {
 	defer func() { state.collecting = false }()
 	before := state.strings.live + state.tables.live + state.functions.live
 	state.abandonCycle()
-	state.beginCycle()
-	state.cycle.tracer.drain(math.MaxInt)
+	state.beginMarking()
 	pending := state.finishMarking(true)
 	for !state.sweepStep(math.MaxInt) {
 	}
@@ -120,6 +119,28 @@ type collector struct {
 	state *State
 	work  []Value
 	codes map[*loadedCode]bool
+	// partial is the table whose traversal a step's budget interrupted. it stays marked and off
+	// the work list, and is always continued before anything else.
+	partial tableTraversal
+}
+
+// tableTraversal is a position in a table's array and then its hash slots. the storage pointers
+// detect a repartition, which moves entries without a write barrier: traversal then starts over.
+// a write into the same storage needs no such care, because the barrier marks what it stores.
+type tableTraversal struct {
+	table    Value
+	array    *Value
+	slots    *tableEntry
+	position int
+}
+
+// traversalChunk is the least a step traverses of a table, whatever is left of its budget. a
+// small table is then finished by the step that reaches it, so marking always outpaces a program
+// that allocates one small object per step.
+const traversalChunk = 64
+
+func (tracer *collector) idle() bool {
+	return len(tracer.work) == 0 && tracer.partial.table.Kind() == NilKind
 }
 
 func (tracer *collector) mark(value Value) bool {
@@ -175,7 +196,14 @@ func weakCollectible(value Value) bool {
 
 // drain traverses gray objects until the work list is empty or about budget slots were visited.
 func (tracer *collector) drain(budget int) {
-	for len(tracer.work) != 0 && budget > 0 {
+	for budget > 0 {
+		if tracer.partial.table.Kind() != NilKind {
+			budget = min(budget, tracer.traverse(max(budget, traversalChunk)))
+			continue
+		}
+		if len(tracer.work) == 0 {
+			return
+		}
 		value := tracer.work[len(tracer.work)-1]
 		tracer.work = tracer.work[:len(tracer.work)-1]
 		budget--
@@ -197,29 +225,54 @@ func (tracer *collector) drain(budget int) {
 				tracer.mark(capturedValue(capture))
 			}
 		case TableKind:
-			table := &tracer.state.tables.find(value).value
-			budget -= len(table.array) + len(table.entries.slots)
-			tracer.mark(table.metatable)
-			for _, element := range table.array {
-				if !table.weakValues || !weakCollectible(element) {
-					tracer.mark(element)
-				}
-			}
-			for _, entry := range table.entries.slots {
-				if entry.value.Kind() == NilKind {
-					continue
-				}
-				key, element := entry.key, entry.value
-				if !table.weakKeys || !weakCollectible(key) {
-					tracer.mark(key)
-				}
-				strongValue := !table.weakValues && (!table.weakKeys || tracer.marked(key))
-				if strongValue || !weakCollectible(element) {
-					tracer.mark(element)
-				}
-			}
+			tracer.mark(tracer.state.tables.find(value).value.metatable)
+			tracer.partial = tableTraversal{table: value}
+			budget = min(budget, tracer.traverse(max(budget, traversalChunk)))
 		}
 	}
+}
+
+func storage[Element any](elements []Element) *Element {
+	if len(elements) == 0 {
+		return nil
+	}
+	return &elements[0]
+}
+
+// traverse marks up to budget slots of the partial table and returns the budget left over.
+func (tracer *collector) traverse(budget int) int {
+	partial := &tracer.partial
+	table := &tracer.state.tables.find(partial.table).value
+	array, slots := table.array, table.entries.slots
+	if partial.array != storage(array) || partial.slots != storage(slots) {
+		partial.array, partial.slots, partial.position = storage(array), storage(slots), 0
+	}
+	position := partial.position
+	for ; position < len(array) && budget > 0; position, budget = position+1, budget-1 {
+		if element := array[position]; !table.weakValues || !weakCollectible(element) {
+			tracer.mark(element)
+		}
+	}
+	for ; position < len(array)+len(slots) && budget > 0; position, budget = position+1, budget-1 {
+		entry := slots[position-len(array)]
+		if entry.value.Kind() == NilKind {
+			continue
+		}
+		key, element := entry.key, entry.value
+		if !table.weakKeys || !weakCollectible(key) {
+			tracer.mark(key)
+		}
+		strongValue := !table.weakValues && (!table.weakKeys || tracer.marked(key))
+		if strongValue || !weakCollectible(element) {
+			tracer.mark(element)
+		}
+	}
+	if position >= len(array)+len(slots) {
+		*partial = tableTraversal{}
+	} else {
+		partial.position = position
+	}
+	return budget
 }
 
 func (tracer *collector) converge() {
