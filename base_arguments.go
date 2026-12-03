@@ -1,0 +1,89 @@
+package lua
+
+import "math"
+
+// the checks below are C Lua's luaL_check and luaL_opt functions: each returns the argument or
+// the error C Lua raises for it.
+
+func (call CallContext) argumentTypeName(index int) string {
+	if index >= call.argumentCount {
+		return "no value"
+	}
+	return call.thread.objectTypeName(call.Argument(index))
+}
+
+func (call CallContext) typeMismatch(index int, expected string) error {
+	return call.argumentError(index+1, expected+" expected, got "+call.argumentTypeName(index))
+}
+
+// stringArgument accepts a string or a number, which stands for its text.
+func (call CallContext) stringArgument(index int) (string, error) {
+	if text, valid := call.thread.stringOrNumber(call.Argument(index)); valid {
+		return text, nil
+	}
+	return "", call.typeMismatch(index, "string")
+}
+
+func (call CallContext) optionalString(index int, fallback string) (string, error) {
+	if call.Argument(index).Kind() == NilKind {
+		return fallback, nil
+	}
+	return call.stringArgument(index)
+}
+
+// requiredInteger accepts an integer, a float with an integer value, or a string spelling one.
+func (call CallContext) requiredInteger(index int) (int64, error) {
+	number, valid := call.thread.coerced(call.Argument(index))
+	if !valid {
+		return 0, call.typeMismatch(index, "number")
+	}
+	if number.Kind() == IntegerKind {
+		return int64(number.payload), nil
+	}
+	integer, exact := exactInteger(math.Float64frombits(number.payload))
+	if !exact {
+		return 0, call.argumentError(index+1, "number has no integer representation")
+	}
+	return integer, nil
+}
+
+func (call CallContext) optionalInteger(index int, fallback int64) (int64, error) {
+	if call.Argument(index).Kind() == NilKind {
+		return fallback, nil
+	}
+	return call.requiredInteger(index)
+}
+
+// numberArgument accepts a number or a string spelling one, and returns it as a number.
+func (call CallContext) numberArgument(index int) (Value, error) {
+	number, valid := call.thread.coerced(call.Argument(index))
+	if !valid {
+		return Nil(), call.typeMismatch(index, "number")
+	}
+	return number, nil
+}
+
+// bytesPerUnit is how many bytes of string a library function may produce or scan for one unit
+// of the instruction budget. without it one call could do work bounded only by the memory limit.
+const bytesPerUnit = 64
+
+func (thread *executionThread) spend(bytes int) error {
+	cost := uint64(bytes / bytesPerUnit)
+	if cost >= thread.remaining {
+		thread.remaining = 0
+		return ErrInstructionLimit
+	}
+	thread.remaining -= cost
+	return nil
+}
+
+func (call CallContext) returnText(text string) (int, error) {
+	if err := call.thread.spend(len(text)); err != nil {
+		return 0, err
+	}
+	value, err := call.thread.State.String(text)
+	if err != nil {
+		return 0, err
+	}
+	return call.setResults(value)
+}

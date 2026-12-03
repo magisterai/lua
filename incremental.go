@@ -128,6 +128,7 @@ func (state *State) markRoots() {
 	tracer.mark(state.iterators.next)
 	tracer.mark(state.iterators.array)
 	tracer.mark(state.globals)
+	tracer.mark(state.stringMetatable)
 	for _, value := range state.finalizeQueue {
 		tracer.mark(value)
 	}

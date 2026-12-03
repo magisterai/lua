@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+
+	"magisterai/lua/internal/bytecode"
 )
 
 // SetOutput chooses where print writes. A new state writes to the process's standard output;
@@ -21,22 +23,59 @@ type argumentFailure struct {
 func (failure *argumentFailure) Error() string { return failure.message }
 func (failure *argumentFailure) Unwrap() error { return failure.cause }
 
-func argumentError(position int, function, message string) error {
-	return &argumentFailure{message: fmt.Sprintf("bad argument #%d to '%s' (%s)", position, function, message)}
+// argumentError words a complaint about an argument the way C Lua does. the function is named
+// as the caller named it: by the variable or field it was called through, and for a method call
+// the receiver is not counted among the arguments.
+func (call CallContext) argumentError(position int, message string) error {
+	name, method := call.thread.calledName()
+	if method {
+		if position--; position == 0 {
+			return &argumentFailure{message: "calling '" + name + "' on bad self (" + message + ")"}
+		}
+	}
+	return &argumentFailure{message: fmt.Sprintf("bad argument #%d to '%s' (%s)", position, name, message)}
+}
+
+// calledName is the name of the running host function as its caller wrote it. a caller that
+// is not lua code, such as pcall, wrote no name: then the function is named by where a library
+// installed it.
+func (thread *executionThread) calledName() (name string, method bool) {
+	top := len(thread.frames) - 1
+	if top > 0 {
+		caller := &thread.frames[top-1]
+		if caller.routine != nil && caller.instruction > 0 {
+			position := caller.instruction - 1
+			instruction := caller.routine.Instructions[position]
+			if instruction.Operation() == bytecode.GenericForCall {
+				return "for iterator", false
+			}
+			if callOperation(instruction.Operation()) {
+				if kind, found := caller.routine.objectName(position, instruction.Destination(), 0); kind != "" {
+					return found, kind == "method"
+				}
+			}
+		}
+	}
+	if top >= 0 {
+		if installed, known := thread.functionNames[thread.frames[top].function]; known {
+			return installed, false
+		}
+	}
+	return "?", false
 }
 
 // requireValue and requireTable are C Lua's checks for an argument that must be present, and
 // for one that must be a table.
-func (call CallContext) requireValue(index int, function string) error {
+func (call CallContext) requireValue(index int) error {
 	if index >= call.argumentCount {
-		return argumentError(index+1, function, "value expected")
+		return call.argumentError(index+1, "value expected")
 	}
 	return nil
 }
 
-func (call CallContext) requireTable(index int, function string) error {
+func (call CallContext) requireTable(index int) error {
 	if call.Argument(index).Kind() != TableKind {
-		failure := argumentError(index+1, function, "table expected, got "+suppliedType(call, index))
+		failure := call.argumentError(index+1, "table expected, got "+suppliedType(call, index))
 		failure.(*argumentFailure).cause = ErrTableExpected
 		return failure
 	}
@@ -62,7 +101,7 @@ func typeName(value Value) string {
 
 func baseType(call CallContext) (int, error) {
 	if call.argumentCount == 0 {
-		return 0, argumentError(1, "type", "value expected")
+		return 0, call.argumentError(1, "value expected")
 	}
 	return call.setResults(call.thread.intern(typeName(call.Argument(0))))
 }
@@ -103,7 +142,7 @@ func (call CallContext) text(value Value) (Value, error) {
 
 func baseToString(call CallContext) (int, error) {
 	if call.argumentCount == 0 {
-		return 0, argumentError(1, "tostring", "value expected")
+		return 0, call.argumentError(1, "value expected")
 	}
 	text, err := call.text(call.Argument(0))
 	if err != nil {
@@ -146,7 +185,7 @@ func (call CallContext) integerArgument(index int) (int64, bool) {
 
 func baseToNumber(call CallContext) (int, error) {
 	if call.argumentCount == 0 {
-		return 0, argumentError(1, "tonumber", "value expected")
+		return 0, call.argumentError(1, "value expected")
 	}
 	value, thread := call.Argument(0), call.thread
 	if call.Argument(1).Kind() == NilKind {
@@ -163,11 +202,11 @@ func baseToNumber(call CallContext) (int, error) {
 		return call.setResults(value)
 	}
 	if value.Kind() != StringKind {
-		return 0, argumentError(1, "tonumber", "string expected, got "+typeName(value))
+		return 0, call.argumentError(1, "string expected, got "+typeName(value))
 	}
 	base, valid := call.integerArgument(1)
 	if !valid || base < 2 || base > 36 {
-		return 0, argumentError(2, "tonumber", "base out of range")
+		return 0, call.argumentError(2, "base out of range")
 	}
 	number, valid := parseInteger(thread.strings.at(value.index()).value.text, uint64(base))
 	if !valid {
@@ -221,13 +260,13 @@ func baseSelect(call CallContext) (int, error) {
 	}
 	position, valid := call.integerArgument(0)
 	if !valid {
-		return 0, argumentError(1, "select", "number expected, got "+typeName(call.Argument(0)))
+		return 0, call.argumentError(1, "number expected, got "+typeName(call.Argument(0)))
 	}
 	if position < 0 {
 		position += count + 1
 	}
 	if position < 1 {
-		return 0, argumentError(1, "select", "index out of range")
+		return 0, call.argumentError(1, "index out of range")
 	}
 	if position > count {
 		return 0, nil
@@ -241,7 +280,7 @@ func baseSelect(call CallContext) (int, error) {
 
 func baseAssert(call CallContext) (int, error) {
 	if call.argumentCount == 0 {
-		return 0, argumentError(1, "assert", "value expected")
+		return 0, call.argumentError(1, "value expected")
 	}
 	if call.Argument(0).Truth() {
 		return call.argumentCount, nil

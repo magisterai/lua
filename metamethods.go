@@ -72,10 +72,13 @@ func (state *State) internEvents() {
 }
 
 func (state *State) metatable(value Value) Value {
-	if value.Kind() != TableKind {
-		return Nil()
+	switch value.Kind() {
+	case TableKind:
+		return state.tables.at(value.index()).value.metatable
+	case StringKind:
+		return state.stringMetatable
 	}
-	return state.tables.at(value.index()).value.metatable
+	return Nil()
 }
 
 func (state *State) handler(value Value, event metaEvent) Value {

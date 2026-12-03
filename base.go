@@ -25,24 +25,15 @@ func (state *State) OpenBase(environment Value) error {
 			return err
 		}
 	}
-	for _, entry := range []struct {
-		name     string
-		function HostFunction
-	}{
+	if err := state.install(table, "", []libraryFunction{
 		{"error", baseError}, {"pcall", baseProtectedCall}, {"pairs", basePairs}, {"ipairs", baseArrayPairs},
 		{"setmetatable", baseSetMetatable}, {"getmetatable", baseGetMetatable}, {"rawget", baseRawGet},
 		{"rawset", baseRawSet}, {"rawequal", baseRawEqual}, {"rawlen", baseRawLength}, {"type", baseType},
 		{"tostring", baseToString}, {"tonumber", baseToNumber}, {"select", baseSelect}, {"assert", baseAssert},
 		{"print", basePrint}, {"xpcall", baseHandledCall}, {"collectgarbage", baseCollectGarbage},
 		{"load", baseLoad},
-	} {
-		function, err := state.NewHostFunction(entry.function)
-		if err != nil {
-			return err
-		}
-		if err := state.store(table, state.intern(entry.name), function); err != nil {
-			return err
-		}
+	}); err != nil {
+		return err
 	}
 	state.globals = environment
 	if err := state.store(table, state.intern("_G"), environment); err != nil {
@@ -54,8 +45,31 @@ func (state *State) OpenBase(environment Value) error {
 	return state.store(table, state.intern("next"), state.iterators.next)
 }
 
+type libraryFunction struct {
+	name     string
+	function HostFunction
+}
+
+// install creates a library's functions in a table and records the name each is known by.
+func (state *State) install(table *tableObject, prefix string, functions []libraryFunction) error {
+	if state.functionNames == nil {
+		state.functionNames = make(map[Value]string)
+	}
+	for _, entry := range functions {
+		function, err := state.NewHostFunction(entry.function)
+		if err != nil {
+			return err
+		}
+		if err := state.store(table, state.intern(entry.name), function); err != nil {
+			return err
+		}
+		state.functionNames[function] = prefix + entry.name
+	}
+	return nil
+}
+
 func baseNext(call CallContext) (int, error) {
-	if err := call.requireTable(0, "next"); err != nil {
+	if err := call.requireTable(0); err != nil {
 		return 0, err
 	}
 	key, value, found, err := call.thread.Next(call.Argument(0), call.Argument(1))
@@ -83,7 +97,7 @@ func basePairs(call CallContext) (int, error) {
 		return call.setResults(destination[:]...)
 	}
 	if call.argumentCount == 0 {
-		return 0, argumentError(1, "pairs", "value expected")
+		return 0, call.argumentError(1, "value expected")
 	}
 	// like C Lua, pairs does not look at what it was given: next reports a value that is no table.
 	return call.setResults(call.thread.iterators.next, table, Nil())
@@ -91,7 +105,7 @@ func basePairs(call CallContext) (int, error) {
 
 func baseArrayPairs(call CallContext) (int, error) {
 	if call.argumentCount == 0 {
-		return 0, argumentError(1, "ipairs", "value expected")
+		return 0, call.argumentError(1, "value expected")
 	}
 	return call.setResults(call.thread.iterators.array, call.Argument(0), Integer(0))
 }

@@ -57,8 +57,8 @@ func (call CallContext) SetResult(index int, value Value) error {
 	if !call.active() {
 		return ErrInactiveCallContext
 	}
-	if index < 0 || index >= 256 {
-		return fmt.Errorf("host result index exceeds register window")
+	if index < 0 || index >= maximumCallValues {
+		return fmt.Errorf("host result index exceeds the result limit")
 	}
 	if err := call.thread.validate(value); err != nil {
 		return err

@@ -34,8 +34,13 @@ type State struct {
 	// globals is the environment the base library was last opened in: load's default environment.
 	globals Value
 	output  io.Writer
-	events  *[eventCount]Value
-	cycle   collectionCycle
+	// functionNames names library functions by where they were installed, for error messages
+	// about a function called from host code.
+	functionNames map[Value]string
+	// stringMetatable is the metatable every string shares once the string library is open.
+	stringMetatable Value
+	events          *[eventCount]Value
+	cycle           collectionCycle
 	// finalizeQueue holds tables whose __gc an automatic cycle found pending. they run at the
 	// next point where the interpreter can call lua, and are roots until then.
 	finalizeQueue []Value

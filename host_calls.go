@@ -123,7 +123,7 @@ func (thread *executionThread) advanceHost(boundary int) (done bool, start, coun
 	}
 	// Reentry can move the frame backing array. Never retain a frame pointer over a callback.
 	frame = &thread.frames[position]
-	if count < 0 || count > 256 || frame.base+count > thread.stackTop {
+	if count < 0 || count > maximumCallValues || frame.base+count > thread.stackTop {
 		return false, 0, 0, errors.New("host returned invalid result count")
 	}
 	done, start, count = thread.finish(frame.base, count, boundary)

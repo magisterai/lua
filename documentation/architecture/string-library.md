@@ -1,0 +1,75 @@
+# String library
+
+`State.OpenString(environment)` installs the table `string` and makes it the `__index` of a metatable that every
+string shares, so `s:upper()` and `("x"):rep(3)` work. It provides `byte`, `char`, `find`, `format`, `gmatch`,
+`gsub`, `len`, `lower`, `match`, `rep`, `reverse`, `sub`, and `upper`. Results and error messages were compared
+with C Lua 5.5.1 case by case; see [conformance](core-language.md#conformance). What is missing is listed in
+[TODO.md](../../TODO.md).
+
+## Strings and their metatable
+
+A string is a sequence of bytes; no function here knows about encodings. Character classes and case conversion
+follow the C locale, as an unconfigured C Lua does: only ASCII letters have a case.
+
+Only strings and tables have metatables. A string's is one table per state, rooted by the collector. A method
+call on a string finds no raw field, falls back as any missing key does, and follows `__index` to the library
+table. The arithmetic metamethods C Lua keeps in this metatable are not there: the interpreter converts numeric
+strings itself, with the same results, whether or not the library is open.
+
+## Arguments and their errors
+
+Library functions check arguments with the equivalents of C Lua's `luaL_check` functions and raise the same
+messages. The function is named as the caller wrote it, which the debug information recorded for
+[variable names](core-language.md#error-messages-and-positions) makes possible:
+
+- `string.rep()` reports `bad argument #1 to 'rep'`, and `local f = string.rep; f()` reports `to 'f'`.
+- A method call does not count the receiver: `("x"):rep({})` reports argument #1, and a bad receiver reports
+  `calling 'rep' on bad self`.
+- A caller that is not Lua code wrote no name. Then the name is where a library installed the function:
+  `pcall(string.rep)` reports `to 'string.rep'`.
+
+This applies to the base library too.
+
+## Formatting
+
+`string.format` parses each conversion as C Lua does, with at most two digits of width and of precision and the
+flags each conversion allows, and rejects the rest with C Lua's messages. Integers and the `e`, `f`, and `g`
+conversions are formatted by Go's `fmt`, which agrees with C's `printf` once the precision is explicit. The
+cases where they differ are handled here: infinities and not-a-number are spelled `inf` and `nan`; `%a` writes
+as few exponent digits as it can; `%x` and `%o` treat the integer as unsigned and print no prefix for zero;
+`%s` truncates by bytes; `%q` writes a literal the Lua lexer reads back, with floats in hexadecimal.
+
+## Patterns
+
+The matcher is a port of C Lua's, kept close to it so that it accepts and rejects the same patterns with the
+same messages: character classes, sets, the four repetition suffixes, anchors, captures and position captures,
+back references, `%b`, and `%f`. Like the original it recurses for alternatives, to a depth of 200, and holds at
+most 32 captures. `gmatch` returns a new function for each call, whose state is the subject, the pattern, and
+two positions held in a Go closure; nothing in it needs tracing.
+
+## Limits
+
+A script chooses the subject and the pattern, so the library bounds what one call can cost:
+
+- **Time.** Matching counts its steps, and 16 steps cost one unit of the instruction budget. A pattern that
+  backtracks exponentially therefore stops at the instruction limit, like a loop would. Building or scanning
+  a string costs one unit per 64 bytes, so a call cannot do work bounded only by the memory limit.
+- **Memory.** Every result is reserved against the memory limit before it is built. A single string may not
+  exceed 1 GiB whatever the limit: `string.rep("x", 1 << 40)` fails with `not enough memory`, an ordinary error
+  that `pcall` catches, where C Lua would ask the allocator.
+- **Results.** A host function may now return up to 65,536 values, the limit for any call, which
+  `string.byte(s, 1, -1)` needs. The earlier limit was 256.
+
+Concatenation with `..` is not charged by length; it predates this accounting.
+
+## Verification
+
+- 232 string and pattern chunks agree with C Lua 5.5.1, including every error message.
+- A fuzz target feeds arbitrary subjects, patterns, and replacements to `find`, `match`, `gsub`, `gmatch`, and
+  `format` under a small budget and requires that each either finishes or stops at the limit. It found one
+  defect: a back reference to a position capture read a negative length. The input is kept as a seed.
+- Go tests cover the budget for eight kinds of expensive call, the memory bounds, and the library under a
+  collector step at every allocation.
+- Of 21 rules deliberately broken, 19 make a test fail or hang. The other two change no result: reserving
+  memory for `rep` before building it, which only avoids a wasted allocation, and returning early when `rep`
+  would produce nothing, which only saves time.

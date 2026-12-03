@@ -2,11 +2,11 @@ package lua
 
 func baseSetMetatable(call CallContext) (int, error) {
 	table, metatable := call.Argument(0), call.Argument(1)
-	if err := call.requireTable(0, "setmetatable"); err != nil {
+	if err := call.requireTable(0); err != nil {
 		return 0, err
 	}
 	if call.argumentCount < 2 || metatable.Kind() != NilKind && metatable.Kind() != TableKind {
-		return 0, argumentError(2, "setmetatable", "nil or table expected, got "+suppliedType(call, 1))
+		return 0, call.argumentError(2, "nil or table expected, got "+suppliedType(call, 1))
 	}
 	if call.thread.handler(table, eventMetatable).Kind() != NilKind {
 		return 0, ErrProtectedMetatable
@@ -18,7 +18,7 @@ func baseSetMetatable(call CallContext) (int, error) {
 }
 
 func baseGetMetatable(call CallContext) (int, error) {
-	if err := call.requireValue(0, "getmetatable"); err != nil {
+	if err := call.requireValue(0); err != nil {
 		return 0, err
 	}
 	value := call.Argument(0)
@@ -29,10 +29,10 @@ func baseGetMetatable(call CallContext) (int, error) {
 }
 
 func baseRawGet(call CallContext) (int, error) {
-	if err := call.requireTable(0, "rawget"); err != nil {
+	if err := call.requireTable(0); err != nil {
 		return 0, err
 	}
-	if err := call.requireValue(1, "rawget"); err != nil {
+	if err := call.requireValue(1); err != nil {
 		return 0, err
 	}
 	value, err := call.thread.Get(call.Argument(0), call.Argument(1))
@@ -44,10 +44,10 @@ func baseRawGet(call CallContext) (int, error) {
 
 func baseRawSet(call CallContext) (int, error) {
 	table := call.Argument(0)
-	if err := call.requireTable(0, "rawset"); err != nil {
+	if err := call.requireTable(0); err != nil {
 		return 0, err
 	}
-	if err := call.requireValue(2, "rawset"); err != nil {
+	if err := call.requireValue(2); err != nil {
 		return 0, err
 	}
 	if err := call.thread.Set(table, call.Argument(1), call.Argument(2)); err != nil {
@@ -57,7 +57,7 @@ func baseRawSet(call CallContext) (int, error) {
 }
 
 func baseRawEqual(call CallContext) (int, error) {
-	if err := call.requireValue(1, "rawequal"); err != nil {
+	if err := call.requireValue(1); err != nil {
 		return 0, err
 	}
 	return call.setResults(Boolean(call.Argument(0).Equal(call.Argument(1))))
@@ -71,7 +71,7 @@ func baseRawLength(call CallContext) (int, error) {
 	case StringKind:
 		return call.setResults(Integer(int64(len(call.thread.strings.at(value.index()).value.text))))
 	default:
-		return 0, argumentError(1, "rawlen", "table or string expected, got "+suppliedType(call, 0))
+		return 0, call.argumentError(1, "table or string expected, got "+suppliedType(call, 0))
 	}
 }
 

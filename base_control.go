@@ -7,7 +7,7 @@ import (
 
 func baseHandledCall(call CallContext) (int, error) {
 	if call.argumentCount < 2 || call.Argument(1).Kind() != FunctionKind {
-		return 0, argumentError(2, "xpcall", "function expected, got "+suppliedType(call, 1))
+		return 0, call.argumentError(2, "function expected, got "+suppliedType(call, 1))
 	}
 	// the handler stays in the frame's second slot: the callee's results are delivered there
 	// only when it returns, and a failure reads the handler before overwriting it.
@@ -32,7 +32,7 @@ func baseCollectGarbage(call CallContext) (int, error) {
 	if supplied := call.Argument(0); supplied.Kind() == StringKind {
 		option = state.strings.at(supplied.index()).value.text
 	} else if supplied.Kind() != NilKind {
-		return 0, argumentError(1, "collectgarbage", "string expected, got "+typeName(supplied))
+		return 0, call.argumentError(1, "string expected, got "+typeName(supplied))
 	}
 	switch option {
 	case "collect":
@@ -66,15 +66,15 @@ func baseCollectGarbage(call CallContext) (int, error) {
 		}
 		name := call.Argument(1)
 		if name.Kind() != StringKind {
-			return 0, argumentError(2, "collectgarbage", "string expected, got "+suppliedType(call, 1))
+			return 0, call.argumentError(2, "string expected, got "+suppliedType(call, 1))
 		}
 		value, known := parameters[state.strings.at(name.index()).value.text]
 		if !known {
-			return 0, argumentError(2, "collectgarbage", "invalid option")
+			return 0, call.argumentError(2, "invalid option")
 		}
 		return call.setResults(Integer(value))
 	}
-	return 0, argumentError(1, "collectgarbage", "invalid option '"+option+"'")
+	return 0, call.argumentError(1, "invalid option '"+option+"'")
 }
 
 // chunkDisplayName follows C Lua: "=name" and "@file" name themselves, and anything else is
@@ -145,7 +145,7 @@ func baseLoad(call CallContext) (int, error) {
 			source.WriteString(piece)
 		}
 	default:
-		return 0, argumentError(1, "load", "function expected, got "+suppliedType(call, 0))
+		return 0, call.argumentError(1, "function expected, got "+suppliedType(call, 0))
 	}
 	if supplied := call.Argument(1); supplied.Kind() == StringKind {
 		name = thread.strings.at(supplied.index()).value.text

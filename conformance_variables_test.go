@@ -35,7 +35,8 @@ func init() {
 		`local t = {}; return t[true].x`, `local t = {}; local i = 1; return t[i].x`,
 		`local t = {}; return t.x.y.z`, `local t = {}; t.method(t)`, `local t = {a = {}}; t.a:go()`,
 		`local t = {a = {}}; t.a.go()`, `local t = {}; return (t.x)()`, `local t = {}; return t.f(1)(2)`,
-		`return ({}).x.y`, `return ({}).x()`, `return ({}):method()`,
+		`return ({}).x.y`, `return ({}).x()`, `return ({}):method()`, `local s = "str"; return s.x.y`,
+		`return ("a").b.c`, `return ("x"):bad()`, `local s = "x"; s:missing()`, `return ("x").len.y.z`,
 		`up = {}; return up.field.sub`, `up = {}; up.method()`, `up = {}; up:method()`,
 		// constants and temporaries
 		`return ("x")()`, `return ("x") & 1`, `return 1 & "y"`, `return ~"z"`,
@@ -49,6 +50,8 @@ func init() {
 		`for k, v in pairs({1}) do return k() end`, `local t = {}; for i = 1, 1 do t.x.y = i end`,
 		`local a = 1; local function f() return a end; local b; return b.x`,
 		`local x = nil; do local x = {}; end; return x.y`, `do local inner; end; local outer; return outer.x`,
+		`do local gone = 1 end; return ({}).x.y`, `do local gone = 1 end; return (nil)()`,
+		`for i = 1, 1 do local scoped = i end; local t = {}; return t.a.b`,
 		`local a; a = a or nil; return a.x`, `local a = false and 1; return a.x`,
 		`local t = {}; local a = t.x or t.y; return a.z`, `local t = {}; return (t.x or t.y).z`,
 		`for a in 5 do end`, `for a in nil do end`, `for a in {} do end`, `local it; for a in it do end`,

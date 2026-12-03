@@ -1,0 +1,373 @@
+package lua
+
+import "strings"
+
+// the matcher is a port of C Lua's, kept close to it so that it accepts and rejects the same
+// patterns with the same messages. positions are byte indices; -1 stands for C's NULL.
+
+const (
+	maximumCaptures     = 32
+	maximumPatternDepth = 200
+	captureUnfinished   = -1
+	capturePosition     = -2
+	// stepsPerUnit is how many matching steps one unit of the instruction budget buys. a
+	// backtracking pattern can take time exponential in its subject, so the work is counted.
+	stepsPerUnit = 16
+)
+
+type patternCapture struct{ start, length int }
+
+type patternMatcher struct {
+	source, pattern string
+	level           int
+	captures        [maximumCaptures]patternCapture
+	depth           int
+	steps, limit    uint64
+}
+
+// patternFailure carries a malformed-pattern message, or an exhausted budget, out of the
+// recursive matcher.
+type patternFailure struct {
+	message  string
+	exceeded bool
+}
+
+func (matcher *patternMatcher) fail(message string) { panic(&patternFailure{message: message}) }
+
+func (matcher *patternMatcher) step() {
+	if matcher.steps++; matcher.steps > matcher.limit {
+		panic(&patternFailure{exceeded: true})
+	}
+}
+
+// at reads a byte, with a zero past the end as C's terminator provides.
+func at(text string, position int) byte {
+	if position < len(text) {
+		return text[position]
+	}
+	return 0
+}
+
+func (matcher *patternMatcher) reset() {
+	matcher.level, matcher.depth = 0, maximumPatternDepth
+}
+
+func (matcher *patternMatcher) classEnd(position int) int {
+	pattern := matcher.pattern
+	character := pattern[position]
+	position++
+	switch character {
+	case '%':
+		if position == len(pattern) {
+			matcher.fail("malformed pattern (ends with '%')")
+		}
+		return position + 1
+	case '[':
+		if at(pattern, position) == '^' {
+			position++
+		}
+		for {
+			if position == len(pattern) {
+				matcher.fail("malformed pattern (missing ']')")
+			}
+			current := pattern[position]
+			position++
+			if current == '%' && position < len(pattern) {
+				position++
+			}
+			if at(pattern, position) == ']' {
+				break
+			}
+		}
+		return position + 1
+	}
+	return position
+}
+
+func classMatches(character, class byte) bool {
+	lower := class | 0x20
+	var matches bool
+	switch lower {
+	case 'a':
+		matches = character|0x20 >= 'a' && character|0x20 <= 'z'
+	case 'c':
+		matches = character < 0x20 || character == 0x7f
+	case 'd':
+		matches = character >= '0' && character <= '9'
+	case 'g':
+		matches = character > 0x20 && character < 0x7f
+	case 'l':
+		matches = character >= 'a' && character <= 'z'
+	case 'p':
+		matches = character > 0x20 && character < 0x7f && !(character >= '0' && character <= '9') &&
+			!(character|0x20 >= 'a' && character|0x20 <= 'z')
+	case 's':
+		matches = character == ' ' || character >= '\t' && character <= '\r'
+	case 'u':
+		matches = character >= 'A' && character <= 'Z'
+	case 'w':
+		matches = character >= '0' && character <= '9' || character|0x20 >= 'a' && character|0x20 <= 'z'
+	case 'x':
+		matches = character >= '0' && character <= '9' || character|0x20 >= 'a' && character|0x20 <= 'f'
+	case 'z':
+		// deprecated, and still honored by the reference implementation.
+		matches = character == 0
+	default:
+		return class == character
+	}
+	if class >= 'A' && class <= 'Z' {
+		return !matches
+	}
+	return matches
+}
+
+// setMatches tests a character against the set from position to end, which are the indices of
+// its '[' and ']'.
+func (matcher *patternMatcher) setMatches(character byte, position, end int) bool {
+	pattern, positive := matcher.pattern, true
+	if pattern[position+1] == '^' {
+		positive = false
+		position++
+	}
+	for position++; position < end; position++ {
+		switch {
+		case pattern[position] == '%':
+			position++
+			if classMatches(character, at(pattern, position)) {
+				return positive
+			}
+		case at(pattern, position+1) == '-' && position+2 < end:
+			position += 2
+			if pattern[position-2] <= character && character <= pattern[position] {
+				return positive
+			}
+		case pattern[position] == character:
+			return positive
+		}
+	}
+	return !positive
+}
+
+func (matcher *patternMatcher) singleMatches(source, position, end int) bool {
+	matcher.step()
+	if source >= len(matcher.source) {
+		return false
+	}
+	character := matcher.source[source]
+	switch matcher.pattern[position] {
+	case '.':
+		return true
+	case '%':
+		return classMatches(character, matcher.pattern[position+1])
+	case '[':
+		return matcher.setMatches(character, position, end-1)
+	}
+	return matcher.pattern[position] == character
+}
+
+func (matcher *patternMatcher) balance(source, position int) int {
+	if position >= len(matcher.pattern)-1 {
+		matcher.fail("malformed pattern (missing arguments to '%b')")
+	}
+	if source >= len(matcher.source) || matcher.source[source] != matcher.pattern[position] {
+		return -1
+	}
+	open, closing, depth := matcher.pattern[position], matcher.pattern[position+1], 1
+	for source++; source < len(matcher.source); source++ {
+		matcher.step()
+		switch matcher.source[source] {
+		case closing:
+			if depth--; depth == 0 {
+				return source + 1
+			}
+		case open:
+			depth++
+		}
+	}
+	return -1
+}
+
+func (matcher *patternMatcher) maximumExpansion(source, position, end int) int {
+	count := 0
+	for matcher.singleMatches(source+count, position, end) {
+		count++
+	}
+	for ; count >= 0; count-- {
+		if result := matcher.match(source+count, end+1); result >= 0 {
+			return result
+		}
+	}
+	return -1
+}
+
+func (matcher *patternMatcher) minimumExpansion(source, position, end int) int {
+	for {
+		if result := matcher.match(source, end+1); result >= 0 {
+			return result
+		}
+		if !matcher.singleMatches(source, position, end) {
+			return -1
+		}
+		source++
+	}
+}
+
+func (matcher *patternMatcher) startCapture(source, position, kind int) int {
+	if matcher.level >= maximumCaptures {
+		matcher.fail("too many captures")
+	}
+	matcher.captures[matcher.level] = patternCapture{start: source, length: kind}
+	matcher.level++
+	result := matcher.match(source, position)
+	if result < 0 {
+		matcher.level--
+	}
+	return result
+}
+
+func (matcher *patternMatcher) endCapture(source, position int) int {
+	level := matcher.level - 1
+	for ; level >= 0; level-- {
+		if matcher.captures[level].length == captureUnfinished {
+			break
+		}
+	}
+	if level < 0 {
+		matcher.fail("invalid pattern capture")
+	}
+	matcher.captures[level].length = source - matcher.captures[level].start
+	result := matcher.match(source, position)
+	if result < 0 {
+		matcher.captures[level].length = captureUnfinished
+	}
+	return result
+}
+
+func (matcher *patternMatcher) checkCapture(digit byte) int {
+	level := int(digit) - '1'
+	if level < 0 || level >= matcher.level || matcher.captures[level].length == captureUnfinished {
+		matcher.fail("invalid capture index %" + string(rune('1'+level)))
+	}
+	return level
+}
+
+func (matcher *patternMatcher) backReference(source int, digit byte) int {
+	capture := matcher.captures[matcher.checkCapture(digit)]
+	if capture.length < 0 {
+		// a position capture holds no text to match again. C Lua compares its marker as an
+		// unsigned length, which no subject is long enough for.
+		return -1
+	}
+	captured := matcher.source[capture.start : capture.start+capture.length]
+	if strings.HasPrefix(matcher.source[source:], captured) {
+		return source + capture.length
+	}
+	return -1
+}
+
+// match reports where a match of the pattern from position ends when it starts at source.
+func (matcher *patternMatcher) match(source, position int) int {
+	if matcher.depth == 0 {
+		matcher.fail("pattern too complex")
+	}
+	matcher.depth--
+	defer func() { matcher.depth++ }()
+	pattern := matcher.pattern
+	for position != len(pattern) {
+		matcher.step()
+		switch pattern[position] {
+		case '(':
+			if at(pattern, position+1) == ')' {
+				return matcher.startCapture(source, position+2, capturePosition)
+			}
+			return matcher.startCapture(source, position+1, captureUnfinished)
+		case ')':
+			return matcher.endCapture(source, position+1)
+		case '$':
+			if position+1 == len(pattern) {
+				if source == len(matcher.source) {
+					return source
+				}
+				return -1
+			}
+		case '%':
+			switch next := at(pattern, position+1); {
+			case next == 'b':
+				if source = matcher.balance(source, position+2); source < 0 {
+					return -1
+				}
+				position += 4
+				continue
+			case next == 'f':
+				position += 2
+				if at(pattern, position) != '[' {
+					matcher.fail("missing '[' after '%f' in pattern")
+				}
+				end := matcher.classEnd(position)
+				previous := byte(0)
+				if source != 0 {
+					previous = matcher.source[source-1]
+				}
+				if matcher.setMatches(previous, position, end-1) ||
+					!matcher.setMatches(at(matcher.source, source), position, end-1) {
+					return -1
+				}
+				position = end
+				continue
+			case next >= '0' && next <= '9':
+				if source = matcher.backReference(source, next); source < 0 {
+					return -1
+				}
+				position += 2
+				continue
+			}
+		}
+		end := matcher.classEnd(position)
+		suffix := at(pattern, end)
+		if !matcher.singleMatches(source, position, end) {
+			if suffix == '*' || suffix == '?' || suffix == '-' {
+				position = end + 1
+				continue
+			}
+			return -1
+		}
+		switch suffix {
+		case '?':
+			if result := matcher.match(source+1, end+1); result >= 0 {
+				return result
+			}
+			position = end + 1
+		case '+':
+			return matcher.maximumExpansion(source+1, position, end)
+		case '*':
+			return matcher.maximumExpansion(source, position, end)
+		case '-':
+			return matcher.minimumExpansion(source, position, end)
+		default:
+			source++
+			position = end
+		}
+	}
+	return source
+}
+
+// capture returns capture number index of a match from start to end as text, or as a position.
+// with no captures at all, capture zero is the whole match.
+func (matcher *patternMatcher) capture(index, start, end int) (text string, position int64, isPosition bool) {
+	if index >= matcher.level {
+		if index != 0 {
+			matcher.fail("invalid capture index %" + string(rune('1'+index)))
+		}
+		return matcher.source[start:end], 0, false
+	}
+	captured := matcher.captures[index]
+	switch captured.length {
+	case captureUnfinished:
+		matcher.fail("unfinished capture")
+	case capturePosition:
+		return "", int64(captured.start) + 1, true
+	}
+	return matcher.source[captured.start : captured.start+captured.length], 0, false
+}
+
+func plainPattern(pattern string) bool { return !strings.ContainsAny(pattern, "^$*+?.([%-") }

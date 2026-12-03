@@ -73,7 +73,7 @@ reuse the frame.
   outlasts the call that made it; `SetAutomaticCollection(true)` undoes it.
 - **`assert`** raises through the same path as `error`, so a string message gains the caller's position.
 
-A host function may return at most 256 results. `select` and `assert` therefore fail when asked to return more.
+Argument errors name the function as the caller wrote it; see [the string library](string-library.md).
 
 ## Statements
 
@@ -125,7 +125,7 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`conformance_test.go` runs 464 chunks and compares each result, or the fact of an error, with what C Lua
+`conformance_test.go` runs 831 chunks and compares each result, or the fact of an error, with what C Lua
 5.5.1 returned. The reference results are recorded in `testdata/conformance.json`, so the ordinary suite needs no
 interpreter. With `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with
 `LUA_UPDATE_GOLDEN=1` rewrites it. The reference loads each chunk under the name this runtime compiles it with,
@@ -139,7 +139,7 @@ the frame above is the callee of the call being waited for; no compiled program 
 ## Not implemented
 
 - Constant folding and compile-time constants, which change two error messages; see `TODO.md`.
-- The string, table, math, utf8, os, and io libraries; strings have no metatable, so `("x"):len()` fails.
+- The table, math, utf8, os, and io libraries, and part of the [string library](string-library.md).
 - Coroutines and userdata.
-- `warn`, and more than 256 results from a host function.
+- `warn`.
 - `collectgarbage` cannot change collector parameters.

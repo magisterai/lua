@@ -38,6 +38,7 @@ The performance tools are separate from the runtime.
 - [Interpreter loop review](interpreter-loop-review.md)
 - [Memory limits, loops, and metamethods](language-features.md)
 - [Core language and base library](core-language.md)
+- [String library](string-library.md)
 - [Call continuation design](continuations.md)
 - [Execution and bytecode](execution.md)
 - [Source compilation and embedding](source.md)
