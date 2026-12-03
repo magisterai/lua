@@ -200,6 +200,10 @@ func (state *State) setMark(value Value) {
 
 // barrier keeps marking correct when a reference is stored into an object that may already
 // have been traversed: the stored value is marked. callers test thread.marking first.
+// barrier and the paced operations below stay out of line: inlined into the interpreter loop,
+// their checks made every call-heavy workload 5-7% slower.
+//
+//go:noinline
 func (state *State) barrier(value Value) {
 	state.cycle.tracer.mark(value)
 }
@@ -249,4 +253,28 @@ func (state *State) reclaim() bool {
 	for !state.sweepStep(int(^uint(0) >> 1)) {
 	}
 	return true
+}
+
+//go:noinline
+func (thread *executionThread) pacedFunction(enclosing Value, routine int) Value {
+	thread.pace()
+	return thread.plainFunction(thread.functions.at(enclosing.index()).value.code, routine)
+}
+
+//go:noinline
+func (thread *executionThread) pacedClosure(enclosing Value, routine, base int) Value {
+	thread.pace()
+	return thread.closure(enclosing, routine, base)
+}
+
+//go:noinline
+func (thread *executionThread) pacedTable() Value {
+	thread.pace()
+	return thread.newTable(0)
+}
+
+//go:noinline
+func (thread *executionThread) pacedConcatenate(left, right Value) (Value, error) {
+	thread.pace()
+	return thread.concatenate(left, right)
 }

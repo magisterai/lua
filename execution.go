@@ -59,14 +59,9 @@ activation:
 				registers[destination] = constants[instruction.Index()]
 				continue
 			case bytecode.LoadFunction:
-				routine := instruction.Index()
-				thread.pace()
-				function := &thread.functions.at(frame.function.index()).value
-				result, err = thread.plainFunction(function.code, routine), thread.memoryError()
+				result, err = thread.pacedFunction(frame.function, instruction.Index()), thread.memoryError()
 			case bytecode.LoadClosure:
-				routine := instruction.Index()
-				thread.pace()
-				result, err = thread.closure(frame.function, routine, base), thread.memoryError()
+				result, err = thread.pacedClosure(frame.function, instruction.Index(), base), thread.memoryError()
 			case bytecode.GetUpvalue:
 				function := &thread.functions.at(frame.function.index()).value
 				result = capturedValue(function.upvalues[instruction.Left()])
@@ -85,8 +80,7 @@ activation:
 				thread.closeUpvalues(base + destination)
 				continue
 			case bytecode.CreateTable:
-				thread.pace()
-				result, err = thread.newTable(0), thread.memoryError()
+				result, err = thread.pacedTable(), thread.memoryError()
 			case bytecode.Add:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				var decided bool
@@ -132,9 +126,7 @@ activation:
 			case bytecode.Length:
 				result, err = thread.length(registers[instruction.Left()])
 			case bytecode.Concatenate:
-				left, right := registers[instruction.Left()], registers[instruction.Right()]
-				thread.pace()
-				result, err = thread.concatenate(left, right)
+				result, err = thread.pacedConcatenate(registers[instruction.Left()], registers[instruction.Right()])
 			case bytecode.Equal:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				equal := left.Equal(right)
