@@ -7,8 +7,10 @@ import (
 
 var (
 	ErrTableExpected       = errors.New("table value required")
-	ErrInvalidIterationKey = errors.New("invalid key to next")
+	ErrInvalidIterationKey = errors.New("invalid key to 'next'")
 	ErrInvalidKey          = errors.New("table key is nil or NaN")
+	errNilIndex            = &runtimeError{"table index is nil", ErrInvalidKey}
+	errNaNIndex            = &runtimeError{"table index is NaN", ErrInvalidKey}
 )
 
 type tableObject struct {
@@ -64,11 +66,11 @@ func canonicalKey(key Value) (Value, error) {
 		return key, nil
 	}
 	if key.Kind() == NilKind {
-		return Nil(), ErrInvalidKey
+		return Nil(), errNilIndex
 	}
 	number := math.Float64frombits(key.payload)
 	if math.IsNaN(number) {
-		return Nil(), ErrInvalidKey
+		return Nil(), errNaNIndex
 	}
 	if integer, exact := exactInteger(number); exact {
 		return Integer(integer), nil

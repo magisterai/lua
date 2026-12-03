@@ -9,6 +9,9 @@ const (
 	continuationProtectedWaiting
 	continuationProtectedReady
 	continuationComparison
+	// an xpcall frame waits for its callee, and after a failure for its message handler.
+	continuationHandledWaiting
+	continuationHandlerRunning
 )
 
 func (thread *executionThread) finish(start, count, boundary int) (bool, int, int) {
@@ -34,8 +37,11 @@ func (thread *executionThread) finish(start, count, boundary int) (bool, int, in
 	caller := &thread.frames[len(thread.frames)-2]
 	end := frame.returnBase + expected
 	switch caller.continuation {
-	case continuationProtectedWaiting:
-		thread.stack[caller.base] = Boolean(true)
+	case continuationProtectedWaiting, continuationHandledWaiting, continuationHandlerRunning:
+		if caller.continuation == continuationHandlerRunning && thread.stack[frame.returnBase].Kind() == NilKind {
+			thread.stack[frame.returnBase] = thread.intern("<no error object>")
+		}
+		thread.stack[caller.base] = Boolean(caller.continuation != continuationHandlerRunning)
 		caller.top = int32(end - caller.base)
 		caller.continuation = continuationProtectedReady
 	case continuationComparison:
@@ -83,12 +89,33 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 		thread.pendingFailure = failure
 		caught := false
 		for position := len(thread.frames) - 1; position >= boundary; position-- {
-			if thread.frames[position].continuation != continuationProtectedWaiting {
+			kind := thread.frames[position].continuation
+			if kind != continuationProtectedWaiting && kind != continuationHandledWaiting &&
+				kind != continuationHandlerRunning {
 				continue
 			}
 			base := thread.frames[position].base
+			if kind == continuationHandledWaiting {
+				// the handler runs after unwinding, with the error value as its argument, and
+				// its first result replaces that value.
+				handler := thread.stack[base+1]
+				thread.unwind(position+1, base+3)
+				thread.stack[base+2] = failure.value
+				thread.frames[position].continuation = continuationHandlerRunning
+				thread.pendingFailure = nil
+				if err := thread.enter(handler, nil, base+2, 1, base+1, 1, false); err != nil {
+					thread.interrupted = err
+					return 0, 0, thread.executionError(err)
+				}
+				caught = true
+				break
+			}
+			value := failure.value
+			if kind == continuationHandlerRunning {
+				value = thread.intern("error in error handling")
+			}
 			thread.unwind(position+1, base+2)
-			thread.stack[base], thread.stack[base+1] = Boolean(false), failure.value
+			thread.stack[base], thread.stack[base+1] = Boolean(false), value
 			frame := &thread.frames[position]
 			frame.top, frame.continuation = 2, continuationProtectedReady
 			thread.pendingFailure = nil

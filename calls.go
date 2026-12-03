@@ -232,6 +232,11 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 		}
 		object = &thread.functions.at(function.index()).value
 	}
+	if reuse && object.host != nil {
+		// a host function called in tail position keeps the calling frame, as in C Lua: its
+		// errors are reported at the caller, and the instruction after the call returns its results.
+		reuse = false
+	}
 	if !reuse && len(thread.frames) >= thread.frameLimit {
 		return ErrFrameLimit
 	}

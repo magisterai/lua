@@ -9,8 +9,8 @@ import (
 // per state and rooted by the collector, so a program cannot make them stale by clearing globals.
 type baseIterators struct{ next, array Value }
 
-// OpenBase installs the implemented base functions in environment: error, pcall, next, pairs,
-// ipairs, setmetatable, getmetatable, rawget, rawset, rawequal, and rawlen.
+// OpenBase installs the base library in environment, along with _G and _VERSION. it has no
+// dofile, loadfile, or require: a state reads no files. load compiles text chunks only.
 // loading a chunk does not install libraries implicitly.
 func (state *State) OpenBase(environment Value) error {
 	table, err := state.table(environment)
@@ -31,7 +31,10 @@ func (state *State) OpenBase(environment Value) error {
 	}{
 		{"error", baseError}, {"pcall", baseProtectedCall}, {"pairs", basePairs}, {"ipairs", baseArrayPairs},
 		{"setmetatable", baseSetMetatable}, {"getmetatable", baseGetMetatable}, {"rawget", baseRawGet},
-		{"rawset", baseRawSet}, {"rawequal", baseRawEqual}, {"rawlen", baseRawLength},
+		{"rawset", baseRawSet}, {"rawequal", baseRawEqual}, {"rawlen", baseRawLength}, {"type", baseType},
+		{"tostring", baseToString}, {"tonumber", baseToNumber}, {"select", baseSelect}, {"assert", baseAssert},
+		{"print", basePrint}, {"xpcall", baseHandledCall}, {"collectgarbage", baseCollectGarbage},
+		{"load", baseLoad},
 	} {
 		function, err := state.NewHostFunction(entry.function)
 		if err != nil {
@@ -41,10 +44,20 @@ func (state *State) OpenBase(environment Value) error {
 			return err
 		}
 	}
+	state.globals = environment
+	if err := state.store(table, state.intern("_G"), environment); err != nil {
+		return err
+	}
+	if err := state.store(table, state.intern("_VERSION"), state.intern("Lua 5.5")); err != nil {
+		return err
+	}
 	return state.store(table, state.intern("next"), state.iterators.next)
 }
 
 func baseNext(call CallContext) (int, error) {
+	if err := call.requireTable(0, "next"); err != nil {
+		return 0, err
+	}
 	key, value, found, err := call.thread.Next(call.Argument(0), call.Argument(1))
 	if err != nil {
 		return 0, err
@@ -69,15 +82,16 @@ func basePairs(call CallContext) (int, error) {
 		copy(destination[:], results[:min(len(results), 3)])
 		return call.setResults(destination[:]...)
 	}
-	if table.Kind() != TableKind {
-		return 0, ErrTableExpected
+	if call.argumentCount == 0 {
+		return 0, argumentError(1, "pairs", "value expected")
 	}
+	// like C Lua, pairs does not look at what it was given: next reports a value that is no table.
 	return call.setResults(call.thread.iterators.next, table, Nil())
 }
 
 func baseArrayPairs(call CallContext) (int, error) {
 	if call.argumentCount == 0 {
-		return 0, errors.New("bad argument #1 to 'ipairs' (table expected, got no value)")
+		return 0, argumentError(1, "ipairs", "value expected")
 	}
 	return call.setResults(call.thread.iterators.array, call.Argument(0), Integer(0))
 }
@@ -133,6 +147,12 @@ func baseError(call CallContext) (int, error) {
 			return 0, errors.New("bad argument #2 to 'error' (integer expected)")
 		}
 	}
+	return 0, call.raiseAt(value, level)
+}
+
+// raiseAt raises value as error does: a string gains the position of the function level frames
+// above this one, when that function is a lua function.
+func (call CallContext) raiseAt(value Value, level int64) error {
 	if value.Kind() == StringKind && level > 0 && level < int64(len(call.thread.frames)) {
 		frame := &call.thread.frames[len(call.thread.frames)-1-int(level)]
 		if frame.routine != nil && len(frame.routine.Positions) != 0 && frame.instruction > 0 {
@@ -141,8 +161,8 @@ func baseError(call CallContext) (int, error) {
 			value = call.thread.intern(fmt.Sprintf("%s:%d: %s", location.Source, location.Line, text))
 			failure := call.Raise(value).(*raisedError)
 			failure.cause = &SourceError{Location: location, Cause: errors.New(text)}
-			return 0, failure
+			return failure
 		}
 	}
-	return 0, call.Raise(value)
+	return call.Raise(value)
 }

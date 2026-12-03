@@ -70,6 +70,18 @@ type loadedCode struct {
 	routines []loadedRoutine
 	// This cache is weak: collection does not trace its handles.
 	functions []Value
+	// bytes is charged while any function refers to the code, which references counts.
+	bytes      int
+	references int
+}
+
+func codeFootprint(program *bytecode.Program) int {
+	bytes := 0
+	for _, routine := range program.Routines {
+		bytes += routineBytes + len(routine.Instructions)*4 + len(routine.Positions)*8 +
+			len(routine.Constants)*valueBytes + len(routine.Captures)*valueBytes
+	}
+	return bytes
 }
 
 // A Lua function refers directly to its loaded routine; a host function has none.
@@ -119,6 +131,20 @@ func (state *State) Load(program *Program) (*LoadedProgram, error) {
 // LoadWithEnvironment binds the entry routine's sole upvalue to environment.
 // Nil requests a fresh table. Nested captured functions are created only by executing their parent.
 func (state *State) LoadWithEnvironment(program *Program, environment Value) (*LoadedProgram, error) {
+	if environment.Kind() == NilKind && program != nil && program.code != nil &&
+		len(program.code.Routines) != 0 && len(program.code.Routines[0].Captures) != 0 {
+		var err error
+		if environment, err = state.NewTable(0); err != nil {
+			return nil, err
+		}
+	}
+	return state.load(program, environment)
+}
+
+// load binds the entry routine's environment to exactly the value given, nil included. it
+// allocates nothing that could start a collection, so the constants it interns stay alive
+// until the functions that refer to them exist.
+func (state *State) load(program *Program, environment Value) (*LoadedProgram, error) {
 	if err := state.validate(environment); err != nil {
 		return nil, err
 	}
@@ -130,7 +156,7 @@ func (state *State) LoadWithEnvironment(program *Program, environment Value) (*L
 	}
 	code := &loadedCode{
 		program: program.code, routines: make([]loadedRoutine, len(program.code.Routines)),
-		functions: make([]Value, len(program.code.Routines)),
+		functions: make([]Value, len(program.code.Routines)), bytes: codeFootprint(program.code),
 	}
 	for position, routine := range program.code.Routines {
 		constants := make([]Value, len(routine.Constants))
@@ -159,14 +185,6 @@ func (state *State) LoadWithEnvironment(program *Program, environment Value) (*L
 		if len(routine.Captures) == 0 {
 			function = state.plainFunction(code, index)
 		} else if index == 0 {
-			if environment.Kind() == NilKind {
-				var err error
-				environment, err = state.NewTable(0)
-				if err != nil {
-					loaded.Close()
-					return nil, err
-				}
-			}
 			function = state.newFunction(functionObject{
 				code: code, routine: &code.routines[index], upvalues: []*upvalue{{value: environment}},
 			})

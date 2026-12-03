@@ -7,7 +7,8 @@ import (
 
 var (
 	ErrNumberExpected = errors.New("numeric operands required")
-	ErrDivisionByZero = errors.New("integer division by zero")
+	ErrDivisionByZero = errors.New("attempt to divide by zero")
+	errModuloByZero   = &runtimeError{"attempt to perform 'n%0'", ErrDivisionByZero}
 )
 
 // The integer rules below are the only implementations of wrapping integer arithmetic and
@@ -143,7 +144,7 @@ func ModuloValues(left, right Value) (Value, error) {
 	if left.Kind() == IntegerKind && right.Kind() == IntegerKind {
 		dividend, divisor := int64(left.payload), int64(right.payload)
 		if divisor == 0 {
-			return Nil(), ErrDivisionByZero
+			return Nil(), errModuloByZero
 		}
 		remainder := dividend % divisor
 		if remainder != 0 && (remainder < 0) != (divisor < 0) {

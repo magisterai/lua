@@ -131,11 +131,10 @@ func recursiveRoutine(tail bool) Routine {
 	instructions := []Instruction{
 		EncodeConstant(1, 0), Encode(Equal, 2, 0, 1), EncodeConditionalJump(2, 1),
 		Encode(Return, 0, 1, 0), EncodeConstant(3, 1), Encode(Subtract, 0, 0, 3),
-		EncodeFunction(5, 0), Encode(Move, 6, 0, 0), Encode(TailCall, 5, 1, 0),
+		EncodeFunction(5, 0), Encode(Move, 6, 0, 0), Encode(TailCall, 5, 1, 0), Encode(ReturnAll, 5, 0, 0),
 	}
 	if !tail {
-		instructions[8] = Encode(Call, 5, 1, 1)
-		instructions = append(instructions, Encode(Return, 5, 1, 0))
+		instructions[8], instructions[9] = Encode(Call, 5, 1, 1), Encode(Return, 5, 1, 0)
 	}
 	return Routine{
 		Registers: 7, Parameters: 1,
@@ -164,7 +163,7 @@ func TestCallFramesAndTailCalls(test *testing.T) {
 	}
 	small := loadTestProgram(test, state, []Routine{
 		{Registers: 24, Parameters: 1, Instructions: []Instruction{
-			EncodeFunction(20, 1), Encode(Move, 21, 0, 0), Encode(TailCall, 20, 1, 0),
+			EncodeFunction(20, 1), Encode(Move, 21, 0, 0), Encode(TailCall, 20, 1, 0), Encode(ReturnAll, 20, 0, 0),
 		}},
 		{Registers: 1, Parameters: 1, Instructions: []Instruction{Encode(Return, 0, 1, 0)}},
 	})

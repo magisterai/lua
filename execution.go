@@ -273,7 +273,7 @@ activation:
 				thread.remaining, frame.instruction = remaining, position
 				function := base + destination
 				if err := thread.enter(registers[destination], nil, function+1,
-					instruction.Left(), frame.returnBase, int(frame.expectedResults), true); err != nil {
+					instruction.Left(), function, -1, true); err != nil {
 					return 0, 0, err
 				}
 				continue activation
@@ -291,6 +291,9 @@ activation:
 					expected = -1
 				}
 				reuse := operation == bytecode.TailCallWithTailArguments
+				if reuse {
+					expected = -1
+				}
 				if err := thread.enter(registers[destination], nil, function+1,
 					count, function, expected, reuse); err != nil {
 					return 0, 0, err

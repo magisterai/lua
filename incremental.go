@@ -87,6 +87,7 @@ func (state *State) markRoots() {
 	}
 	tracer.mark(state.iterators.next)
 	tracer.mark(state.iterators.array)
+	tracer.mark(state.globals)
 	if state.events != nil {
 		for _, name := range state.events {
 			tracer.mark(name)
@@ -173,6 +174,11 @@ func (state *State) sweepStep(budget int) bool {
 			limit = state.functions.count
 			cycle.position, _ = state.functions.sweepRange(cycle.position, count, func(object *functionObject) {
 				state.release(object.footprint())
+				if code := object.code; code != nil {
+					if code.references--; code.references == 0 {
+						state.release(code.bytes)
+					}
+				}
 			})
 		}
 		budget -= int(count)
@@ -237,12 +243,31 @@ func (state *State) barrier(value Value) {
 	state.cycle.tracer.mark(value)
 }
 
-// pace runs one bounded step when allocation has reached the next threshold. it is called by
+// pace lets the collector work when allocation has reached the next threshold. it is called by
 // allocating instructions before they allocate, when every live value is in a register or
 // reachable from one.
 func (thread *executionThread) pace() {
 	if (thread.memoryUsed >= thread.cycle.threshold || thread.cycle.stress) && thread.cycle.automatic {
-		thread.step()
+		thread.repay()
+	}
+}
+
+// maximumStepsPerPace bounds the pause after one large allocation.
+const maximumStepsPerPace = 64
+
+// repay runs one step for each stepBytes allocated since the collector last worked. most
+// allocations are small and owe one step; a large one, such as a loaded chunk, owes in proportion.
+func (state *State) repay() {
+	steps := 1
+	debt := state.memoryUsed - min(state.memoryUsed, state.cycle.threshold)
+	if debt >= stepBytes && !state.cycle.stress {
+		steps = int(min(debt/stepBytes+1, maximumStepsPerPace))
+	}
+	for ; steps > 0 && !state.collecting; steps-- {
+		state.step()
+		if state.cycle.phase == collectionPaused {
+			return
+		}
 	}
 }
 

@@ -34,13 +34,17 @@ const (
 	eventShiftLeft
 	eventShiftRight
 	eventBitNot
+	eventToString
+	eventName
+	eventClose
+	eventFinalize
 	eventCount
 )
 
 var eventNames = [eventCount]string{
 	"__index", "__newindex", "__call", "__add", "__sub", "__mul", "__div", "__idiv", "__mod", "__unm",
 	"__concat", "__len", "__eq", "__lt", "__le", "__metatable", "__mode", "__pairs",
-	"__pow", "__band", "__bor", "__bxor", "__shl", "__shr", "__bnot",
+	"__pow", "__band", "__bor", "__bxor", "__shl", "__shr", "__bnot", "__tostring", "__name", "__close", "__gc",
 }
 
 var (
@@ -149,7 +153,7 @@ func (thread *executionThread) enterCallable(callee Value, arguments, count, ret
 	for range maximumHandlerChain {
 		handler := thread.handler(callee, eventCall)
 		if handler.Kind() == NilKind || count >= maximumCallValues {
-			return ErrFunctionExpected
+			return thread.typeError(ErrFunctionExpected, "call", callee)
 		}
 		top := thread.stackTop
 		thread.resizeStack(top + count + 1)
@@ -234,7 +238,7 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 				result, err := negateValue(number)
 				return result, false, err
 			}
-			return Nil(), false, operandError(cause)
+			return Nil(), false, thread.unaryError(operation, left, operandError(cause))
 		}
 		return Nil(), true, thread.callHandler(handler, destination, 1, left, left)
 	case bytecode.Equal, bytecode.LessThan, bytecode.LessEqual, bytecode.CompareJump:
@@ -255,7 +259,7 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 				return result, false, err
 			}
 		}
-		return Nil(), false, cause
+		return Nil(), false, thread.binaryError(event, left, right, cause)
 	}
 	return Nil(), true, thread.callHandler(handler, destination, 1, left, right)
 }
@@ -266,6 +270,52 @@ var arithmeticEvents = map[bytecode.Operation]metaEvent{
 	bytecode.Modulo: eventModulo, bytecode.Concatenate: eventConcatenate, bytecode.Power: eventPower,
 	bytecode.BitAnd: eventBitAnd, bytecode.BitOr: eventBitOr, bytecode.BitXor: eventBitXor,
 	bytecode.ShiftLeft: eventShiftLeft, bytecode.ShiftRight: eventShiftRight,
+}
+
+var arithmeticNames = map[metaEvent]string{
+	eventAdd: "add", eventSubtract: "sub", eventMultiply: "mul", eventDivide: "div", eventFloorDivide: "idiv",
+	eventModulo: "mod", eventPower: "pow", eventNegate: "unm",
+}
+
+// binaryError words a failed binary operation the way C Lua does. a string operand reaches the
+// string library's arithmetic there, which reports both operand types.
+func (thread *executionThread) binaryError(event metaEvent, left, right Value, cause error) error {
+	numeric := func(value Value) bool { return value.Kind() == IntegerKind || value.Kind() == FloatKind }
+	culprit := right
+	switch {
+	case event == eventConcatenate:
+		if left.Kind() != StringKind && !numeric(left) {
+			culprit = left
+		}
+		return thread.typeError(cause, "concatenate", culprit)
+	case !numeric(left):
+		culprit = left
+	}
+	name, plain := arithmeticNames[event]
+	if !plain {
+		if left.Kind() == StringKind {
+			culprit = left
+		} else if right.Kind() == StringKind {
+			culprit = right
+		}
+		return thread.typeError(cause, "perform bitwise operation on", culprit)
+	}
+	if left.Kind() == StringKind || right.Kind() == StringKind {
+		return &runtimeError{"attempt to " + name + " a '" + typeName(left) + "' with a '" + typeName(right) + "'", cause}
+	}
+	return thread.typeError(cause, "perform arithmetic on", culprit)
+}
+
+func (thread *executionThread) unaryError(operation bytecode.Operation, operand Value, cause error) error {
+	switch {
+	case operation == bytecode.Length:
+		return thread.typeError(cause, "get length of", operand)
+	case operation == bytecode.BitNot:
+		return thread.typeError(cause, "perform bitwise operation on", operand)
+	case operand.Kind() == StringKind:
+		return &runtimeError{"attempt to unm a 'string' with a 'string'", cause}
+	}
+	return thread.typeError(cause, "perform arithmetic on", operand)
 }
 
 // operandError keeps the internal sentinel from escaping when no handler applies.
@@ -285,7 +335,7 @@ func (thread *executionThread) indexFallback(container, key Value, destination i
 				return value, false, err
 			}
 		} else if handler.Kind() == NilKind {
-			return Nil(), false, operandError(cause)
+			return Nil(), false, thread.typeError(operandError(cause), "index", container)
 		}
 		if handler.Kind() == FunctionKind {
 			return Nil(), true, thread.callHandler(handler, destination, 1, container, key)
@@ -304,7 +354,7 @@ func (thread *executionThread) assignFallback(container, key, value Value, cause
 				return thread.rawSet(container, key, value)
 			}
 		} else if handler.Kind() == NilKind {
-			return operandError(cause)
+			return thread.typeError(operandError(cause), "index", container)
 		}
 		if handler.Kind() == FunctionKind {
 			// the handler's results are discarded; its return window is the argument area.
@@ -337,7 +387,12 @@ func (thread *executionThread) compareFallback(frame *callFrame, instruction byt
 	handler := thread.eitherHandler(left, right, event)
 	if handler.Kind() == NilKind {
 		if event != eventEqual {
-			return Nil(), false, operandError(cause)
+			first, second := thread.objectTypeName(left), thread.objectTypeName(right)
+			message := "attempt to compare " + first + " with " + second
+			if first == second {
+				message = "attempt to compare two " + first + " values"
+			}
+			return Nil(), false, &runtimeError{message, operandError(cause)}
 		}
 		if !fused {
 			return Boolean(false), false, nil

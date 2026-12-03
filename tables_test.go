@@ -1,6 +1,7 @@
 package lua
 
 import (
+	"errors"
 	"math"
 	"testing"
 )
@@ -71,7 +72,7 @@ func TestTableKeysAndArrayMigration(test *testing.T) {
 	requireSet(test, state, table, same, Nil())
 	requireGet(test, state, table, key, Nil())
 	for _, key := range []Value{Nil(), Float(math.NaN())} {
-		if err := state.Set(table, key, Integer(1)); err != ErrInvalidKey {
+		if err := state.Set(table, key, Integer(1)); !errors.Is(err, ErrInvalidKey) {
 			test.Fatal("invalid assignment key accepted")
 		}
 		requireGet(test, state, table, key, Nil())

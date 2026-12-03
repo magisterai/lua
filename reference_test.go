@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,10 @@ local function encode(value)
   end
   return kind..":"..tostring(value)
 end
-local values=table.pack(pcall(subject))
+local file=assert(io.open(arg[1],"rb"))
+local subject=load(file:read("a"),"=conformance.lua")
+file:close()
+local values=subject and table.pack(pcall(subject)) or {false}
 if not values[1] then io.write("error\n") else
   for index=2,values.n do io.write(encode(values[index]),"\n") end
 end
@@ -121,10 +125,17 @@ func referenceOutput(test *testing.T, executable, source string) string {
 	test.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, executable, "-E", "-")
-	command.Stdin = strings.NewReader("local function subject()\nlocal _ENV=_ENV\n" +
-		source + "\nend\n" + referenceEncoder)
-	output, err := command.CombinedOutput()
+	// the chunk is loaded under the name this runtime's tests compile it with, so that positions
+	// in error messages agree.
+	directory := test.TempDir()
+	chunk, encoder := filepath.Join(directory, "chunk.lua"), filepath.Join(directory, "encoder.lua")
+	if err := os.WriteFile(chunk, []byte(source), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	if err := os.WriteFile(encoder, []byte(referenceEncoder), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	output, err := exec.CommandContext(ctx, executable, "-E", encoder, chunk).CombinedOutput()
 	if err != nil {
 		// a chunk the reference refuses to compile is an error like any other.
 		return "error\n"

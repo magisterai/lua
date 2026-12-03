@@ -50,6 +50,10 @@ func (compiler *functionCompiler) call(call *syntax.Call, destination, wanted in
 		operation = bytecode.CallWithTailArguments
 	}
 	compiler.operation(operation, destination, argumentCount, max(0, wanted), at)
+	if tail {
+		// a host function cannot take over the frame, so its results are returned from here.
+		compiler.operation(bytecode.ReturnAll, destination, 0, 0, at)
+	}
 }
 
 func (compiler *functionCompiler) values(values []syntax.Expression, destination, wanted int, at syntax.Position) {

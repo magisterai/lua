@@ -110,6 +110,14 @@ func numberText(value Value) (string, bool) {
 	return "", false
 }
 
+// stringOrNumber is the text of a value C Lua accepts wherever it wants a string.
+func (state *State) stringOrNumber(value Value) (string, bool) {
+	if value.Kind() == StringKind {
+		return state.strings.at(value.index()).value.text, true
+	}
+	return numberText(value)
+}
+
 // coerced is the number an arithmetic operand stands for: itself, or the number a string spells.
 func (state *State) coerced(value Value) (Value, bool) {
 	switch value.Kind() {

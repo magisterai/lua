@@ -10,6 +10,10 @@ var (
 	ErrLoopNumberExpected = errors.New("'for' initial value, limit, and step must be numbers")
 )
 
+func loopOperandError(role string, value Value) error {
+	return &runtimeError{"bad 'for' " + role + " (number expected, got " + typeName(value) + ")", ErrLoopNumberExpected}
+}
+
 // prepareNumericLoop receives start, limit, and step, and leaves the remaining iteration count
 // (or the float limit), the step, and the control variable. counting iterations up front keeps
 // an integer loop from wrapping around. it reports whether the body runs at all.
@@ -37,8 +41,14 @@ func prepareNumericLoop(control *[3]Value) (bool, error) {
 	first, validStart := start.Number()
 	last, validLimit := limit.Number()
 	stride, validStep := step.Number()
-	if !validStart || !validLimit || !validStep {
-		return false, ErrLoopNumberExpected
+	// C Lua checks them in this order.
+	switch {
+	case !validLimit:
+		return false, loopOperandError("limit", limit)
+	case !validStep:
+		return false, loopOperandError("step", step)
+	case !validStart:
+		return false, loopOperandError("initial value", start)
 	}
 	if stride == 0 {
 		return false, ErrLoopStepZero
@@ -75,7 +85,7 @@ func integerLoopLimit(first int64, limit Value, stride int64) (last int64, skip 
 			last = math.MinInt64
 		}
 	default:
-		return 0, false, ErrLoopNumberExpected
+		return 0, false, loopOperandError("limit", limit)
 	}
 	if stride > 0 {
 		return last, first > last, nil

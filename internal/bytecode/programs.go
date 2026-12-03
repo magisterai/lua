@@ -55,6 +55,13 @@ func NewProgram(routines []Routine) (*Program, error) {
 	return program, nil
 }
 
+// returnsAll reports that the instruction after a tail call returns the call's results. a host
+// function called in tail position keeps the calling frame and continues there.
+func returnsAll(routine Routine, next, destination int) bool {
+	return next < len(routine.Instructions) && routine.Instructions[next].Operation() == ReturnAll &&
+		routine.Instructions[next].Destination() == destination
+}
+
 func validateRoutine(routine Routine, functionCount int) error {
 	if routine.Registers < 1 || routine.Registers > 256 {
 		return fmt.Errorf("register count must be within 1..256")
@@ -132,7 +139,9 @@ func validateRoutine(routine Routine, functionCount int) error {
 		case CallWithTailArguments:
 			valid = valid && destination+right <= routine.Registers
 		case CallAllWithTailArguments:
-		case TailCallWithTailArguments, ReturnAll:
+		case TailCallWithTailArguments:
+			valid = valid && returnsAll(routine, next, destination)
+		case ReturnAll:
 			fallsThrough = false
 		case LoadVarargs:
 			valid = valid && routine.Variadic && destination+left <= routine.Registers
@@ -144,8 +153,7 @@ func validateRoutine(routine Routine, functionCount int) error {
 		case SetListAll:
 			valid = valid && register(left) && right > 0
 		case TailCall:
-			valid = valid && destination+left < routine.Registers
-			fallsThrough = false
+			valid = valid && destination+left < routine.Registers && returnsAll(routine, next, destination)
 		case Return:
 			valid = valid && destination+left <= routine.Registers
 			fallsThrough = false

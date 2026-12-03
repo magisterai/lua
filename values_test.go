@@ -1,6 +1,7 @@
 package lua
 
 import (
+	"errors"
 	"math"
 	"reflect"
 	"testing"
@@ -101,7 +102,7 @@ func TestArithmeticSemantics(test *testing.T) {
 	if _, err := FloorDivideValues(Integer(1), Integer(0)); err != ErrDivisionByZero {
 		test.Fatal("integer division by zero must fail")
 	}
-	if _, err := ModuloValues(Integer(1), Integer(0)); err != ErrDivisionByZero {
+	if _, err := ModuloValues(Integer(1), Integer(0)); !errors.Is(err, ErrDivisionByZero) {
 		test.Fatal("integer modulo by zero must fail")
 	}
 	if _, err := AddValues(Boolean(true), Integer(1)); err != ErrNumberExpected {

@@ -19,6 +19,39 @@ func (failure *LuaError) Unwrap() error         { return failure.cause }
 func (failure *LuaError) Value() (Value, error) { return failure.root.Value() }
 func (failure *LuaError) Close()                { failure.root.Close() }
 
+// runtimeError carries the message C Lua gives a failed operation; its cause keeps errors.Is
+// working for the Go sentinel.
+type runtimeError struct {
+	message string
+	cause   error
+}
+
+func (failure *runtimeError) Error() string { return failure.message }
+func (failure *runtimeError) Unwrap() error { return failure.cause }
+
+// typeError names the type of the value an operation could not be applied to.
+func (state *State) typeError(cause error, operation string, culprit Value) error {
+	return &runtimeError{"attempt to " + operation + " a " + state.objectTypeName(culprit) + " value", cause}
+}
+
+// objectTypeName prefers a metatable's __name, as C Lua's error messages do.
+func (state *State) objectTypeName(value Value) string {
+	if named := state.handler(value, eventName); named.Kind() == StringKind {
+		return state.strings.at(named.index()).value.text
+	}
+	return typeName(value)
+}
+
+// scriptMessage is the text a script sees for an error: C Lua's "source:line: message", without
+// the column that Go callers get.
+func scriptMessage(cause error) string {
+	var located *SourceError
+	if errors.As(cause, &located) {
+		return fmt.Sprintf("%s:%d: %v", located.Location.Source, located.Location.Line, located.Cause)
+	}
+	return cause.Error()
+}
+
 type raisedError struct {
 	value Value
 	cause error
@@ -76,7 +109,7 @@ func (thread *executionThread) describeWrappedFailure(err error) *executionFailu
 	if errors.As(err, &raised) {
 		return &executionFailure{value: raised.value, cause: cause}
 	}
-	return &executionFailure{value: thread.intern(cause.Error()), cause: cause}
+	return &executionFailure{value: thread.intern(scriptMessage(cause)), cause: cause}
 }
 
 func (thread *executionThread) exportError(err error) error {

@@ -15,6 +15,7 @@ const (
 	stringOverheadBytes = 64
 	tableOverheadBytes  = 128
 	functionBytes       = 64
+	routineBytes        = 128
 	frameBytes          = 64
 	captureBytes        = 32
 )
@@ -78,6 +79,12 @@ func (function *functionObject) footprint() int {
 }
 
 func (state *State) newFunction(function functionObject) Value {
+	if code := function.code; code != nil {
+		if code.references == 0 {
+			state.charge(code.bytes)
+		}
+		code.references++
+	}
 	state.charge(function.footprint())
 	value := state.functions.allocate(function, FunctionKind, state.owner)
 	state.born(value)

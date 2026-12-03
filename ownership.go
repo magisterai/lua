@@ -2,6 +2,8 @@ package lua
 
 import (
 	"errors"
+	"io"
+	"os"
 	"sync/atomic"
 )
 
@@ -29,8 +31,11 @@ type State struct {
 	finalizerTables []Value
 	collecting      bool
 	iterators       baseIterators
-	events          *[eventCount]Value
-	cycle           collectionCycle
+	// globals is the environment the base library was last opened in: load's default environment.
+	globals Value
+	output  io.Writer
+	events  *[eventCount]Value
+	cycle   collectionCycle
 	// deferred holds what automatic finalization did since the last Collect reported it.
 	deferred    CollectionStats
 	memoryUsed  uint64
@@ -45,7 +50,8 @@ func NewState() *State {
 	}
 	state := &State{
 		owner: owner, interned: make(map[string]Value), roots: make(map[uint64]Value),
-		cycle: collectionCycle{automatic: true, threshold: minimumThreshold},
+		cycle:  collectionCycle{automatic: true, threshold: minimumThreshold},
+		output: os.Stdout,
 	}
 	state.thread = executionThread{State: state, instructionLimit: 1_000_000, frameLimit: 10_000}
 	return state
