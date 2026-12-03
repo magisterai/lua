@@ -4,9 +4,16 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Variable names and the string library
+
+The current [results](string-library.md) add debug information for error messages and the string library.
+Against the previous commit, 93 of 96 benchmarks move by less than 5% and all pass the timing gate. The three
+above 5% run code that compiles identically in both builds. Compilation is about 4% slower, which is the cost
+of recording the debug information.
+
 ## Core language and base library
 
-The current [core language results](core-language.md) add the remaining operators, statements, base functions,
+The [core language results](core-language.md) add the remaining operators, statements, base functions,
 and metamethods. Against the previous commit, 95 of 96 benchmarks move by less than 5% and all pass the timing
 gate; nine allocation checks fail by small amounts. Error values escaping to Go are 7% slower, because a host
 function in tail position now keeps its caller's frame and the error records a position.
