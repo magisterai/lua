@@ -1,5 +1,7 @@
 package lua
 
+import "magisterai/lua/internal/bytecode"
+
 type collectionPhase uint8
 
 const (
@@ -71,14 +73,52 @@ func (thread *executionThread) dropRoots(count int) {
 	}
 }
 
+// markStack marks the live part of the stack. a lua frame waiting for a call it made has
+// nothing live above the called function's register: the compiler places a call's operands at
+// the top of the registers in use, and the callee works on its own copy of the arguments. those
+// dead registers are cleared, so that a value last held by one is collected, as C Lua does.
+// every other frame is marked whole.
+func (state *State) markStack() {
+	thread, tracer := &state.thread, &state.cycle.tracer
+	limit := thread.stackTop
+	for position := len(thread.frames) - 1; position >= 0; position-- {
+		frame := &thread.frames[position]
+		first, live := frame.base-int(frame.variableCount), limit
+		if position+1 < len(thread.frames) && frame.routine != nil && frame.instruction > 0 {
+			call := frame.routine.Instructions[frame.instruction-1]
+			function := frame.base + call.Destination()
+			// a frame resumed for a metamethod or a finalizer is not waiting at a call, whatever
+			// instruction precedes the one it will run next: its callee returns elsewhere.
+			if callOperation(call.Operation()) && thread.frames[position+1].returnBase == function {
+				live = min(limit, function+1)
+			}
+		}
+		for _, value := range thread.stack[first:live] {
+			tracer.mark(value)
+		}
+		clear(thread.stack[live:limit])
+		limit = first
+	}
+	for _, value := range thread.stack[:limit] {
+		tracer.mark(value)
+	}
+}
+
+func callOperation(operation bytecode.Operation) bool {
+	switch operation {
+	case bytecode.Call, bytecode.CallAll, bytecode.CallWithTailArguments, bytecode.CallAllWithTailArguments,
+		bytecode.TailCall, bytecode.TailCallWithTailArguments:
+		return true
+	}
+	return false
+}
+
 func (state *State) markRoots() {
 	tracer := &state.cycle.tracer
 	for _, value := range state.roots {
 		tracer.mark(value)
 	}
-	for _, value := range state.thread.stack[:state.thread.stackTop] {
-		tracer.mark(value)
-	}
+	state.markStack()
 	for _, frame := range state.thread.frames {
 		tracer.mark(frame.function)
 	}
@@ -88,6 +128,9 @@ func (state *State) markRoots() {
 	tracer.mark(state.iterators.next)
 	tracer.mark(state.iterators.array)
 	tracer.mark(state.globals)
+	for _, value := range state.finalizeQueue {
+		tracer.mark(value)
+	}
 	if state.events != nil {
 		for _, name := range state.events {
 			tracer.mark(name)
@@ -310,7 +353,18 @@ func (state *State) finalizeAutomatically(pending []finalization) {
 		state.collecting = false
 		state.thread.dropRoots(roots)
 	}()
-	state.runFinalizers(pending, &state.deferred)
+	// a __gc handler has to call lua, which cannot happen inside a collector step: it is queued,
+	// unregistered so that the next cycle does not find it again.
+	immediate := pending[:0]
+	for _, finalizer := range pending {
+		if slot := state.tables.find(finalizer.value); slot.value.scripted {
+			slot.value.finalizer, slot.value.scripted = nil, false
+			state.finalizeQueue = append(state.finalizeQueue, finalizer.value)
+		} else {
+			immediate = append(immediate, finalizer)
+		}
+	}
+	state.runFinalizers(immediate, &state.deferred)
 	if len(state.deferred.Warnings) > maximumDeferredWarnings {
 		state.deferred.Warnings = state.deferred.Warnings[:maximumDeferredWarnings]
 	}
@@ -329,26 +383,44 @@ func (state *State) reclaim() bool {
 	return true
 }
 
-//go:noinline
-func (thread *executionThread) pacedFunction(enclosing Value, routine int) Value {
+// paced lets the collector work before an allocating instruction. when that leaves __gc
+// handlers to run it reports errFinalize, and the instruction runs again after them.
+func (thread *executionThread) paced() error {
 	thread.pace()
-	return thread.plainFunction(thread.functions.at(enclosing.index()).value.code, routine)
+	if len(thread.finalizeQueue) != 0 && !thread.collecting {
+		return errFinalize
+	}
+	return nil
 }
 
 //go:noinline
-func (thread *executionThread) pacedClosure(enclosing Value, routine, base int) Value {
-	thread.pace()
-	return thread.closure(enclosing, routine, base)
+func (thread *executionThread) pacedFunction(enclosing Value, routine int) (Value, error) {
+	if err := thread.paced(); err != nil {
+		return Nil(), err
+	}
+	return thread.plainFunction(thread.functions.at(enclosing.index()).value.code, routine), thread.memoryError()
 }
 
 //go:noinline
-func (thread *executionThread) pacedTable() Value {
-	thread.pace()
-	return thread.newTable(0)
+func (thread *executionThread) pacedClosure(enclosing Value, routine, base int) (Value, error) {
+	if err := thread.paced(); err != nil {
+		return Nil(), err
+	}
+	return thread.closure(enclosing, routine, base), thread.memoryError()
+}
+
+//go:noinline
+func (thread *executionThread) pacedTable() (Value, error) {
+	if err := thread.paced(); err != nil {
+		return Nil(), err
+	}
+	return thread.newTable(0), thread.memoryError()
 }
 
 //go:noinline
 func (thread *executionThread) pacedConcatenate(left, right Value) (Value, error) {
-	thread.pace()
+	if err := thread.paced(); err != nil {
+		return Nil(), err
+	}
 	return thread.concatenate(left, right)
 }

@@ -117,6 +117,9 @@ func (state *State) SetMetatable(tableValue, metatable Value) error {
 	if state.thread.marking {
 		state.barrier(metatable)
 	}
+	if metatable.Kind() != NilKind {
+		state.markForFinalization(tableValue, table, &state.tables.at(metatable.index()).value)
+	}
 	return state.SetWeakness(tableValue, weakKeys, weakValues)
 }
 
@@ -174,6 +177,15 @@ var errResume = errors.New("resume execution")
 // result directly, so nothing in the instruction loop outlives this call: a recovered instruction
 // publishes its value here and resumes through run.
 func (thread *executionThread) recover(frame *callFrame, cause error) error {
+	if cause == errFinalize {
+		// every register is written back, so lua can be called here. the instruction has not
+		// allocated yet and runs again afterwards.
+		frame.instruction--
+		if err := thread.runQueuedFinalizers(); err != nil {
+			return err
+		}
+		return errResume
+	}
 	if cause == ErrMemoryLimit && thread.reclaimed != thread.remaining+1 && thread.reclaim() {
 		// every live value is reachable here, so a full collection is safe. if it brought the
 		// charge under the limit the instruction runs again; if that fails again immediately,

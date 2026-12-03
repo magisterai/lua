@@ -1,0 +1,172 @@
+package lua
+
+import (
+	"errors"
+	"testing"
+)
+
+// automatic cycles find __gc handlers pending inside a collector step, where lua cannot be
+// called. they run at the next allocating instruction or host call instead.
+func TestAutomaticCyclesRunScriptedFinalizers(test *testing.T) {
+	sources := map[string]string{
+		"lua allocation": `local count = 0
+			for index = 1, 3000 do
+				local object = setmetatable({index}, {__gc = function(self) count = count + self[1] end})
+			end
+			collectgarbage()
+			return count`,
+		"host calls only": `local count = 0
+			local meta = {__gc = function(self) count = count + 1 end}
+			local function make() return setmetatable(make_table(), meta) end
+			for index = 1, 3000 do make() end
+			collectgarbage()
+			return count`,
+		"finalizers that allocate": `local count, kept = 0, {}
+			for index = 1, 2000 do
+				setmetatable({}, {__gc = function() kept[#kept % 10 + 1] = {index}; count = count + 1 end})
+			end
+			collectgarbage()
+			return count`,
+	}
+	expected := map[string]int64{
+		"lua allocation": 3000 * 3001 / 2, "host calls only": 3000, "finalizers that allocate": 2000,
+	}
+	for name, source := range sources {
+		for _, stress := range []bool{false, true} {
+			test.Run(name, func(test *testing.T) {
+				state := limitedState(test, 512<<10)
+				state.cycle.stress = stress
+				make := mustHost(test, state, func(call CallContext) (int, error) {
+					table, err := call.State().NewTable(0)
+					if err != nil {
+						return 0, err
+					}
+					return 1, call.SetResult(0, table)
+				})
+				function := compileControlSource(test, state, source, map[string]Value{"make_table": make})
+				values, err := state.Call(function, nil, nil)
+				requireResults(test, values, []Value{Integer(expected[name])}, err)
+				verifyHeap(test, state)
+				if len(state.finalizeQueue) != 0 || state.collecting {
+					test.Fatal("finalizers stayed queued after an explicit collection")
+				}
+				stats := collectTestState(test, state)
+				if stats.Finalized == 0 {
+					test.Fatal("automatic finalization was not reported")
+				}
+			})
+		}
+	}
+}
+
+func TestScriptedFinalizerFailuresAreWarnings(test *testing.T) {
+	state := newTestState(test)
+	function := compileControlSource(test, state, `for index = 1, 5 do
+			setmetatable({}, {__gc = function() error("finalizer " .. index, 0) end})
+		end
+		ran = 0
+		setmetatable({}, {__gc = function() ran = ran + 1 end})`, nil)
+	if _, err := state.Call(function, nil, nil); err != nil {
+		test.Fatal(err)
+	}
+	stats := collectTestState(test, state)
+	if stats.Finalized != 6 || len(stats.Warnings) != 5 {
+		test.Fatalf("%d finalized with %d warnings, want 6 and 5", stats.Finalized, len(stats.Warnings))
+	}
+	if len(state.roots) > 2 {
+		test.Fatalf("%d roots remain; a finalizer's error value was not released", len(state.roots))
+	}
+}
+
+// a finalizer shares the instruction budget of the call it interrupts, and exhausting it stops
+// that call like any other interruption.
+func TestScriptedFinalizersAreBudgeted(test *testing.T) {
+	state := newTestState(test)
+	state.cycle.stress = true
+	if err := state.SetLimits(50_000, 100); err != nil {
+		test.Fatal(err)
+	}
+	function := compileControlSource(test, state, `setmetatable({}, {__gc = function() while true do end end})
+		local kept = {}
+		for index = 1, 100000 do kept[index % 10 + 1] = {index} end
+		return #kept`, nil)
+	_, err := state.Call(function, nil, nil)
+	if !errors.Is(err, ErrInstructionLimit) {
+		test.Fatalf("error %v, want the instruction limit from the spinning finalizer", err)
+	}
+	if thread := &state.thread; len(thread.frames) != 0 || thread.hostDepth != 0 || state.collecting {
+		test.Fatal("an interrupted finalizer left state behind")
+	}
+	values, err := state.Call(compileControlSource(test, state, `return 1 + 1`, nil), nil, nil)
+	requireResults(test, values, []Value{Integer(2)}, err)
+}
+
+func TestClosingAStateRunsScriptedFinalizers(test *testing.T) {
+	state := NewState()
+	environment, err := state.NewTable(0)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if err := state.OpenBase(environment); err != nil {
+		test.Fatal(err)
+	}
+	ran := 0
+	note := mustHost(test, state, func(CallContext) (int, error) { ran++; return 0, nil })
+	key, _ := state.String("note")
+	if err := state.Set(environment, key, note); err != nil {
+		test.Fatal(err)
+	}
+	program, err := Compile("close.lua", `live = setmetatable({}, {__gc = function() note() end})
+		setmetatable({}, {__gc = function() note() end})`)
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := state.LoadWithEnvironment(program, environment)
+	if err != nil {
+		test.Fatal(err)
+	}
+	function, _ := loaded.Function(0)
+	if _, err := state.Call(function, nil, nil); err != nil {
+		test.Fatal(err)
+	}
+	stats, err := state.Close()
+	if err != nil || ran != 2 || stats.Finalized != 2 {
+		test.Fatalf("closing ran %d finalizers (%d reported): %v", ran, stats.Finalized, err)
+	}
+}
+
+// handlers queued by an automatic cycle that no later allocation gave a chance to run are run by
+// the next explicit collection.
+func TestCollectRunsQueuedFinalizers(test *testing.T) {
+	state := newTestState(test)
+	ran := 0
+	note := mustHost(test, state, func(CallContext) (int, error) { ran++; return 0, nil })
+	function := compileControlSource(test, state,
+		`for index = 1, 40 do setmetatable({}, {__gc = function() note() end}) end`, map[string]Value{"note": note})
+	if _, err := state.Call(function, nil, nil); err != nil {
+		test.Fatal(err)
+	}
+	// an automatic cycle up to the end of marking, with no instruction after it.
+	state.abandonCycle()
+	state.beginCycle()
+	state.cycle.tracer.drain(1 << 30)
+	state.finalizeAutomatically(state.finishMarking(true))
+	if len(state.finalizeQueue) != 40 {
+		test.Fatalf("%d handlers queued, want 40", len(state.finalizeQueue))
+	}
+	// the queue alone keeps them alive through the cycles that follow.
+	finishCycle(state)
+	for range 3 {
+		state.reclaim()
+	}
+	verifyHeap(test, state)
+	for _, queued := range state.finalizeQueue {
+		if state.validate(queued) != nil {
+			test.Fatal("a table waiting for its finalizer was collected")
+		}
+	}
+	stats := collectTestState(test, state)
+	if stats.Finalized != 40 || ran != 40 || len(state.finalizeQueue) != 0 {
+		test.Fatalf("%d finalized, %d ran, %d still queued", stats.Finalized, ran, len(state.finalizeQueue))
+	}
+}

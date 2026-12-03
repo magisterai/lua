@@ -65,12 +65,15 @@ func (thread *executionThread) closeOnError(level int, failure *executionFailure
 	}
 }
 
-func (thread *executionThread) callClose(value Value, failure *executionFailure) (*executionFailure, error) {
+// nestedCall runs a metamethod to completion from inside the runtime, at a point where the
+// frames below are consistent. like host reentry it nests go calls, so it shares that limit.
+// the arguments stay rooted for the duration.
+func (thread *executionThread) nestedCall(handler Value, arguments ...Value) error {
 	if thread.hostDepth >= maximumHostCalls {
-		return nil, ErrHostCallLimit
+		return ErrHostCallLimit
 	}
 	roots, activation := len(thread.hostRoots), thread.activeHost
-	thread.root(failure.value)
+	thread.root(arguments...)
 	thread.hostDepth++
 	thread.activeHost = 0
 	defer func() {
@@ -78,18 +81,24 @@ func (thread *executionThread) callClose(value Value, failure *executionFailure)
 		thread.hostDepth--
 		thread.dropRoots(roots)
 	}()
-	handler := thread.handler(value, eventClose)
-	arguments := [2]Value{value, failure.value}
 	var object *functionObject
 	if handler.Kind() == FunctionKind {
 		object = &thread.functions.at(handler.index()).value
 	}
-	_, err := thread.invoke(handler, object, arguments[:], nil)
+	_, err := thread.invoke(handler, object, arguments, nil)
+	return err
+}
+
+func (thread *executionThread) callClose(value Value, failure *executionFailure) (*executionFailure, error) {
+	err := thread.nestedCall(thread.handler(value, eventClose), value, failure.value)
 	if err == nil {
 		return nil, nil
 	}
 	if thread.interrupted != nil {
 		return nil, thread.interrupted
+	}
+	if errors.Is(err, ErrHostCallLimit) {
+		return nil, err
 	}
 	var raised *LuaError
 	if !errors.As(err, &raised) {

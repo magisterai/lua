@@ -48,6 +48,9 @@ func (state *State) Collect() (CollectionStats, error) {
 	if state.collecting {
 		return CollectionStats{}, ErrCollectionActive
 	}
+	// handlers an automatic cycle queued run first: they were found first. an interruption they
+	// cause stops the surrounding execution when the callback that asked for this returns.
+	_ = state.thread.runQueuedFinalizers()
 	state.collecting = true
 	defer func() { state.collecting = false }()
 	before := state.strings.live + state.tables.live + state.functions.live
@@ -83,7 +86,7 @@ func (state *State) runFinalizers(pending []finalization, stats *CollectionStats
 	for _, finalizer := range pending {
 		slot := state.tables.find(finalizer.value)
 		// Clear the old registration before running code that may register it again.
-		slot.value.finalizer = nil
+		slot.value.finalizer, slot.value.scripted = nil, false
 		if err := finalizer.callback(state, finalizer.value); err != nil {
 			stats.Warnings = append(stats.Warnings, err)
 		}
@@ -99,6 +102,7 @@ func (state *State) Close() (CollectionStats, error) {
 	if state.collecting || state.thread.executing {
 		return CollectionStats{}, ErrCollectionActive
 	}
+	_ = state.thread.runQueuedFinalizers()
 	state.collecting = true
 	stats := state.deferred
 	state.deferred = CollectionStats{}
@@ -109,7 +113,7 @@ func (state *State) Close() (CollectionStats, error) {
 	state.functions = arena[functionObject]{}
 	state.interned, state.roots, state.thread.stack, state.thread.frames = nil, nil, nil, nil
 	state.thread.openUpvalues, state.thread.argumentScratch, state.thread.closing = nil, nil, nil
-	state.weakTables, state.finalizerTables = nil, nil
+	state.weakTables, state.finalizerTables, state.finalizeQueue = nil, nil, nil
 	state.thread.hostRoots, state.thread.pendingFailure = nil, nil
 	state.memoryUsed = 0
 	return stats, nil

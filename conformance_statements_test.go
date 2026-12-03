@@ -66,6 +66,26 @@ func init() {
 			return i`,
 		`if true then goto yes else goto no end; ::yes:: do return "yes" end; ::no:: return "no"`,
 		`local x = 0; goto a; ::b:: x = x + 10; goto c; ::a:: x = x + 1; goto b; ::c:: return x`,
+		`local functions = {}
+			for i = 1, 3 do
+				do
+					local x = i * 10
+					functions[i] = function() x = x + 1; return x end
+					if i > 0 then goto skip end
+				end
+				::skip::
+			end
+			return functions[1](), functions[2](), functions[3](), functions[1]()`,
+		`local functions = {}
+			do
+				local x = 1
+				functions[1] = function() x = x + 1; return x end
+				goto out
+			end
+			::out::
+			local y = 100
+			functions[2] = function() y = y + 1; return y end
+			return functions[1](), functions[2](), functions[1]()`,
 		// const
 		`local x <const> = 5; return x + 1`, `local x <const> = 1; x = 2`, `local <const> a, b = 1, 2; return a + b`,
 		`local <const> a, b = 1, 2; b = 3`, `local a <const>, b = 1, 2; b = 3; return a, b`,
@@ -95,6 +115,10 @@ func init() {
 		closer + `local function recurse(n) local a <close> = closer(n); if n > 1 then return recurse(n - 1) end; return n end
 			return recurse(3), log`,
 		closer + `local a <close> = closer("chunk"); return log`,
+		closer + `do local a <close> = closer("a"); goto out end; ::out:: return log`,
+		closer + `do local a <close> = closer("a"); do local b <close> = closer("b"); goto out end end; ::out:: return log`,
+		closer + `for i = 1, 2 do do local a <close> = closer("a" .. i); if i < 3 then goto next end end; ::next:: end
+			return log`,
 		closer + `do local a <close> = nil; local b <close> = false; local c <close> = closer("c") end; return log`,
 		`local x <close> = 5`, `local x <close> = {}`, `local x <close> = "text"`,
 		`local x <close>, y <close> = nil, nil`, `local x <close> = nil; x = 1`,

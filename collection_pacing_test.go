@@ -466,3 +466,43 @@ func TestLimitLowersTheCycleThreshold(test *testing.T) {
 		test.Fatalf("threshold %d without a limit, want %d", state.cycle.threshold, want)
 	}
 }
+
+// one large allocation owes the collector as many steps as its size is worth. with a single step
+// per allocation, a program that allocates in large pieces would outrun a cycle on a large heap.
+func TestLargeAllocationsPayForCollection(test *testing.T) {
+	state := newTestState(test)
+	if err := state.SetLimits(1<<40, 100); err != nil {
+		test.Fatal(err)
+	}
+	serial := 0
+	large := mustHost(test, state, func(call CallContext) (int, error) {
+		serial++
+		text, err := call.State().String(fmt.Sprintf("%08d%s", serial, strings.Repeat("x", 64<<10)))
+		if err != nil {
+			return 0, err
+		}
+		return 1, call.SetResult(0, text)
+	})
+	function := compileControlSource(test, state, `local kept = {}
+		for index = 1, 100000 do kept[index] = {index} end
+		local before = collectgarbage("count")
+		local peak = 0
+		for index = 1, 1500 do
+			local garbage = large()
+			local now = collectgarbage("count") - before
+			if now > peak then peak = now end
+		end
+		return peak, before`, map[string]Value{"large": large})
+	values, err := state.Call(function, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	// a cycle starts when garbage reaches one and a half times what survived the last one. what
+	// is allocated while a cycle runs survives it and comes on top: about five megabytes here
+	// when each allocation pays its share, and several times that when it pays for one step.
+	peak, _ := values[0].Float()
+	live, _ := values[1].Float()
+	if allowance := live*1.5 + 8*1024; peak > allowance {
+		test.Fatalf("garbage peaked at %.0f KiB over a live heap of %.0f KiB; at most %.0f expected", peak, live, allowance)
+	}
+}

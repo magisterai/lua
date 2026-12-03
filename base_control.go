@@ -37,7 +37,14 @@ func baseCollectGarbage(call CallContext) (int, error) {
 	switch option {
 	case "collect":
 		// inside a finalizer a collection is already under way; like C Lua, do nothing then.
-		_, _ = state.Collect()
+		// what the collection finalized stays owed to the host's next Collect.
+		stats, _ := state.Collect()
+		state.deferred.Finalized += stats.Finalized
+		for _, warning := range stats.Warnings {
+			if len(state.deferred.Warnings) < maximumDeferredWarnings {
+				state.deferred.Warnings = append(state.deferred.Warnings, warning)
+			}
+		}
 		return call.setResults(Integer(0))
 	case "count":
 		return call.setResults(Float(float64(state.memoryUsed) / 1024))

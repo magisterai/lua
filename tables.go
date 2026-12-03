@@ -21,8 +21,10 @@ type tableObject struct {
 	weakValues       bool
 	weakTracked      bool
 	finalizerTracked bool
-	finalizer        Finalizer
-	finalizerOrder   uint64
+	// scripted marks a finalizer that calls lua, which an automatic cycle has to defer.
+	scripted       bool
+	finalizer      Finalizer
+	finalizerOrder uint64
 }
 
 func (state *State) NewTable(arrayCapacity int) (Value, error) {

@@ -59,9 +59,9 @@ activation:
 				registers[destination] = constants[instruction.Index()]
 				continue
 			case bytecode.LoadFunction:
-				result, err = thread.pacedFunction(frame.function, instruction.Index()), thread.memoryError()
+				result, err = thread.pacedFunction(frame.function, instruction.Index())
 			case bytecode.LoadClosure:
-				result, err = thread.pacedClosure(frame.function, instruction.Index(), base), thread.memoryError()
+				result, err = thread.pacedClosure(frame.function, instruction.Index(), base)
 			case bytecode.GetUpvalue:
 				function := &thread.functions.at(frame.function.index()).value
 				result = capturedValue(function.upvalues[instruction.Left()])
@@ -95,7 +95,7 @@ activation:
 				}
 				err = thread.definedError(constants[instruction.Index()])
 			case bytecode.CreateTable:
-				result, err = thread.pacedTable(), thread.memoryError()
+				result, err = thread.pacedTable()
 			case bytecode.Add:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				var decided bool

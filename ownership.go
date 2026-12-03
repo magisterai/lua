@@ -36,6 +36,9 @@ type State struct {
 	output  io.Writer
 	events  *[eventCount]Value
 	cycle   collectionCycle
+	// finalizeQueue holds tables whose __gc an automatic cycle found pending. they run at the
+	// next point where the interpreter can call lua, and are roots until then.
+	finalizeQueue []Value
 	// deferred holds what automatic finalization did since the last Collect reported it.
 	deferred    CollectionStats
 	memoryUsed  uint64
