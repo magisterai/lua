@@ -4,9 +4,16 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Host calls and string functions
+
+The current [results](host-calls.md) make host functions run in their caller's registers and cut allocation in
+the string library. Host calls are 27–29% faster and protected calls 13%. Against C Lua 5.5.1 a host call goes
+from 3.5 times slower to 2.5 and a string method call from 4.4 to 2.1; the median over 30 shared workloads is
+2.09 times C.
+
 ## Variable names and the string library
 
-The current [results](string-library.md) add debug information for error messages and the string library.
+The [string library results](string-library.md) add debug information for error messages and the string library.
 Against the previous commit, 93 of 96 benchmarks move by less than 5% and all pass the timing gate. The three
 above 5% run code that compiles identically in both builds. Compilation is about 4% slower, which is the cost
 of recording the debug information.
