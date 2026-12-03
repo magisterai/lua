@@ -19,7 +19,7 @@ func (compiler *functionCompiler) local(statement *syntax.Local) {
 	declare := func() {
 		for index, name := range statement.Names {
 			kind := attribute(statement.Attributes, index)
-			compiler.locals = append(compiler.locals, localBinding{
+			compiler.declare(localBinding{
 				name: name, register: first + index, constant: kind != "", closing: kind == "close",
 			})
 		}
@@ -50,12 +50,12 @@ func (compiler *functionCompiler) global(statement *syntax.Global) {
 	at := statement.Position()
 	declare := func() {
 		if statement.Collective {
-			compiler.locals = append(compiler.locals, localBinding{
+			compiler.declare(localBinding{
 				name: "*", global: true, constant: attribute(statement.Attributes, 0) == "const",
 			})
 		}
 		for index, name := range statement.Names {
-			compiler.locals = append(compiler.locals, localBinding{
+			compiler.declare(localBinding{
 				name: name, global: true, constant: attribute(statement.Attributes, index) == "const",
 			})
 		}
@@ -67,7 +67,7 @@ func (compiler *functionCompiler) global(statement *syntax.Global) {
 	saved := compiler.next
 	if _, function := statement.Values[0].(*syntax.Function); function && len(statement.Names) == 1 {
 		// a global function is declared before its body so that it can refer to itself.
-		compiler.locals = append(compiler.locals, localBinding{name: statement.Names[0], global: true})
+		compiler.declare(localBinding{name: statement.Names[0], global: true})
 		defer func() { compiler.locals = compiler.locals[:len(compiler.locals)-1]; declare() }()
 	} else {
 		defer declare()

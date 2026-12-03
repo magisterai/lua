@@ -25,14 +25,20 @@ func (failure *LuaError) Close()                { failure.root.Close() }
 type runtimeError struct {
 	message string
 	cause   error
+	// call marks a failed call whose message still lacks the origin of the called value: only
+	// the frame that made the call can supply it.
+	call bool
 }
 
 func (failure *runtimeError) Error() string { return failure.message }
 func (failure *runtimeError) Unwrap() error { return failure.cause }
 
-// typeError names the type of the value an operation could not be applied to.
-func (state *State) typeError(cause error, operation string, culprit Value) error {
-	return &runtimeError{"attempt to " + operation + " a " + state.objectTypeName(culprit) + " value", cause}
+// typeError names the type of the value an operation could not be applied to. origin is what
+// variableInfo found out about where the value came from.
+func (state *State) typeError(cause error, operation string, culprit Value, origin string) error {
+	return &runtimeError{
+		message: "attempt to " + operation + " a " + state.objectTypeName(culprit) + " value" + origin, cause: cause,
+	}
 }
 
 // objectTypeName prefers a metatable's __name, as C Lua's error messages do.

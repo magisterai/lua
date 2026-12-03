@@ -11,7 +11,9 @@ var (
 )
 
 func loopOperandError(role string, value Value) error {
-	return &runtimeError{"bad 'for' " + role + " (number expected, got " + typeName(value) + ")", ErrLoopNumberExpected}
+	return &runtimeError{
+		message: "bad 'for' " + role + " (number expected, got " + typeName(value) + ")", cause: ErrLoopNumberExpected,
+	}
 }
 
 // prepareNumericLoop receives start, limit, and step, and leaves the remaining iteration count

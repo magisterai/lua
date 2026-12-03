@@ -5,6 +5,24 @@ import "magisterai/lua/internal/bytecode"
 type SourceLocation = bytecode.SourceLocation
 type SourceError = bytecode.SourceError
 
+// nameCalledValue completes the message of a failed call. the call was refused before a frame
+// existed for it, so the frame that made it is on top and its instruction says which register
+// held the value.
+func (thread *executionThread) nameCalledValue(frame *callFrame, err error) {
+	failure, failed := err.(*runtimeError)
+	if !failed || !failure.call || frame != &thread.frames[len(thread.frames)-1] {
+		return
+	}
+	failure.call = false
+	instruction := frame.routine.Instructions[frame.instruction-1]
+	switch {
+	case instruction.Operation() == bytecode.GenericForCall:
+		failure.message += " (for iterator 'for iterator')"
+	case callOperation(instruction.Operation()):
+		failure.message += thread.variableInfo(frame, instruction.Destination())
+	}
+}
+
 // executionError adds the position C Lua reports: where the failing lua function was, or for a
 // host function where its caller was. a host function called by another host function, as
 // through pcall, has no position.
@@ -19,8 +37,9 @@ func (thread *executionThread) executionError(err error) error {
 		index--
 	}
 	if index >= 0 {
-		frame := thread.frames[index]
+		frame := &thread.frames[index]
 		if frame.routine != nil && len(frame.routine.Positions) != 0 && frame.instruction > 0 {
+			thread.nameCalledValue(frame, err)
 			return &SourceError{Location: frame.routine.Location(frame.instruction - 1), Cause: err}
 		}
 	}

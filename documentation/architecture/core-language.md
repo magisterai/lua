@@ -34,8 +34,13 @@ Runtime errors carry C Lua's messages: `attempt to index a nil value`, `attempt 
 metatable's `__name` replaces the type name where C Lua uses it. The Go sentinels (`ErrNumberExpected`,
 `ErrTableExpected`, …) remain the causes, so `errors.Is` works as before.
 
-C Lua also names the variable an operand came from, as in `(local 't')`. That needs debug information the
-compiler does not keep, so these messages end before that suffix.
+C Lua also names the variable an operand came from, as in `(local 't')`, `(global 'x')`, `(field 'y')`,
+`(method 'm')`, `(upvalue 'u')`, and `(constant 'c')`. The compiler records each local's name, register, and the
+instructions over which it is in scope, the name of each captured variable, and which table reads are method
+lookups. When an error is reported, `variableInfo` applies C Lua's rule: a register holding a local in scope is
+that local; otherwise the instruction that last wrote the register, ignoring writes a forward jump could skip,
+says what the value is. This runs only for errors and costs nothing otherwise. The debug information is charged
+to the memory limit with the rest of the loaded code.
 
 The message a script sees is `source:line: message`; the Go error keeps the column as well. The position is
 where the failing Lua function was. For a host function it is where its caller was, if the caller is a Lua
@@ -133,7 +138,7 @@ the frame above is the callee of the call being waited for; no compiled program 
 
 ## Not implemented
 
-- Variable names in error messages.
+- Constant folding and compile-time constants, which change two error messages; see `TODO.md`.
 - The string, table, math, utf8, os, and io libraries; strings have no metatable, so `("x"):len()` fails.
 - Coroutines and userdata.
 - `warn`, and more than 256 results from a host function.

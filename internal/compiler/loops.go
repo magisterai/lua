@@ -16,9 +16,7 @@ func (compiler *functionCompiler) requireAssignable(name *syntax.Name, binding v
 func (compiler *functionCompiler) loopBody(names []string, first int, body []syntax.Statement, at syntax.Position) {
 	firstLocal := len(compiler.locals)
 	for index, name := range names {
-		compiler.locals = append(compiler.locals, localBinding{
-			name: name, register: first + index, constant: index == 0,
-		})
+		compiler.declare(localBinding{name: name, register: first + index, constant: index == 0})
 	}
 	compiler.next = first + len(names)
 	compiler.body(body)
@@ -70,7 +68,7 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 		compiler.values(values, state, 4, at)
 		compiler.move(closer, state+3, at)
 		compiler.markClose(closer, "(for state)", at)
-		compiler.locals = append(compiler.locals, localBinding{name: "(for state)", register: closer, closing: true})
+		compiler.declare(localBinding{name: "(for state)", register: closer, closing: true})
 	} else {
 		compiler.values(values, state, 3, at)
 	}
@@ -89,6 +87,6 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 		// normal exit and every break arrive here.
 		compiler.operation(bytecode.CloseScope, closer, 0, 0, at)
 	}
-	compiler.locals = compiler.locals[:firstLocal]
+	compiler.release(firstLocal)
 	compiler.next = saved
 }

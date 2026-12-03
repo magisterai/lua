@@ -156,7 +156,9 @@ func (thread *executionThread) enterCallable(callee Value, arguments, count, ret
 	for range maximumHandlerChain {
 		handler := thread.handler(callee, eventCall)
 		if handler.Kind() == NilKind || count >= maximumCallValues {
-			return thread.typeError(ErrFunctionExpected, "call", callee)
+			failure := thread.typeError(ErrFunctionExpected, "call", callee, "").(*runtimeError)
+			failure.call = true
+			return failure
 		}
 		top := thread.stackTop
 		thread.resizeStack(top + count + 1)
@@ -213,6 +215,9 @@ func (thread *executionThread) recover(frame *callFrame, cause error) error {
 // with no applicable handler the original failure stands.
 func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.Instruction,
 	cause error) (result Value, restart bool, err error) {
+	if cause == ErrIntegerRepresentation {
+		return Nil(), false, thread.representationError(frame, instruction)
+	}
 	if cause != errMetamethod && cause != ErrNumberExpected && cause != ErrTableExpected &&
 		cause != ErrConcatenateOperands {
 		return Nil(), false, cause
@@ -228,12 +233,14 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	}
 	switch operation {
 	case bytecode.GetTable, bytecode.GetTableConstant:
-		return thread.indexFallback(left, right, destination, cause)
+		return thread.indexFallback(frame, instruction.Left(), left, right, destination, cause)
 	case bytecode.SetTable:
-		return Nil(), true, thread.assignFallback(register(instruction.Destination()), left, right, cause)
+		return Nil(), true, thread.assignFallback(frame, instruction.Destination(),
+			register(instruction.Destination()), left, right, cause)
 	case bytecode.SetTableConstant:
 		key := frame.routine.constants[instruction.Left()]
-		return Nil(), true, thread.assignFallback(register(instruction.Destination()), key, right, cause)
+		return Nil(), true, thread.assignFallback(frame, instruction.Destination(),
+			register(instruction.Destination()), key, right, cause)
 	case bytecode.Length, bytecode.Negate, bytecode.BitNot:
 		event := eventLength
 		if operation == bytecode.Negate {
@@ -250,7 +257,8 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 				result, err := negateValue(number)
 				return result, false, err
 			}
-			return Nil(), false, thread.unaryError(operation, left, operandError(cause))
+			return Nil(), false, thread.unaryError(operation, left, operandError(cause),
+				thread.variableInfo(frame, instruction.Left()))
 		}
 		return Nil(), true, thread.callHandler(handler, destination, 1, left, left)
 	case bytecode.Equal, bytecode.LessThan, bytecode.LessEqual, bytecode.CompareJump:
@@ -271,7 +279,7 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 				return result, false, err
 			}
 		}
-		return Nil(), false, thread.binaryError(event, left, right, cause)
+		return Nil(), false, thread.binaryError(frame, instruction, event, left, right, cause)
 	}
 	return Nil(), true, thread.callHandler(handler, destination, 1, left, right)
 }
@@ -291,43 +299,75 @@ var arithmeticNames = map[metaEvent]string{
 
 // binaryError words a failed binary operation the way C Lua does. a string operand reaches the
 // string library's arithmetic there, which reports both operand types.
-func (thread *executionThread) binaryError(event metaEvent, left, right Value, cause error) error {
+func (thread *executionThread) binaryError(frame *callFrame, instruction bytecode.Instruction, event metaEvent,
+	left, right Value, cause error) error {
 	numeric := func(value Value) bool { return value.Kind() == IntegerKind || value.Kind() == FloatKind }
-	culprit := right
+	// the operand at fault is the left one unless only the right one is unusable.
+	culprit, leftAtFault := right, false
+	name, plain := arithmeticNames[event]
 	switch {
 	case event == eventConcatenate:
-		if left.Kind() != StringKind && !numeric(left) {
-			culprit = left
-		}
-		return thread.typeError(cause, "concatenate", culprit)
-	case !numeric(left):
+		leftAtFault = left.Kind() != StringKind && !numeric(left)
+	case !plain && (left.Kind() == StringKind || right.Kind() == StringKind):
+		leftAtFault = left.Kind() == StringKind
+	default:
+		leftAtFault = !numeric(left)
+	}
+	if leftAtFault {
 		culprit = left
 	}
-	name, plain := arithmeticNames[event]
-	if !plain {
-		if left.Kind() == StringKind {
-			culprit = left
-		} else if right.Kind() == StringKind {
-			culprit = right
+	origin := thread.operandInfo(frame, instruction, leftAtFault)
+	switch {
+	case event == eventConcatenate:
+		return thread.typeError(cause, "concatenate", culprit, origin)
+	case !plain:
+		return thread.typeError(cause, "perform bitwise operation on", culprit, origin)
+	case left.Kind() == StringKind || right.Kind() == StringKind:
+		return &runtimeError{
+			message: "attempt to " + name + " a '" + typeName(left) + "' with a '" + typeName(right) + "'", cause: cause,
 		}
-		return thread.typeError(cause, "perform bitwise operation on", culprit)
 	}
-	if left.Kind() == StringKind || right.Kind() == StringKind {
-		return &runtimeError{"attempt to " + name + " a '" + typeName(left) + "' with a '" + typeName(right) + "'", cause}
-	}
-	return thread.typeError(cause, "perform arithmetic on", culprit)
+	return thread.typeError(cause, "perform arithmetic on", culprit, origin)
 }
 
-func (thread *executionThread) unaryError(operation bytecode.Operation, operand Value, cause error) error {
+// representationError names the operand of a bitwise instruction that is a float with no
+// integer value: the left one if it is at fault, as in C Lua.
+func (thread *executionThread) representationError(frame *callFrame, instruction bytecode.Instruction) error {
+	left := thread.stack[frame.base+instruction.Left()]
+	_, exact := integerOperand(left)
+	leftAtFault := instruction.Operation() == bytecode.BitNot || left.Kind() == FloatKind && !exact
+	return &runtimeError{
+		message: "number" + thread.operandInfo(frame, instruction, leftAtFault) + " has no integer representation",
+		cause:   ErrIntegerRepresentation,
+	}
+}
+
+// operandInfo is variableInfo for one operand of a binary instruction. the right operand of an
+// instruction with a constant operand is that constant, which is named only if it is a string.
+func (thread *executionThread) operandInfo(frame *callFrame, instruction bytecode.Instruction, left bool) string {
+	if left {
+		return thread.variableInfo(frame, instruction.Left())
+	}
+	if instruction.Operation() != bytecode.AddConstant {
+		return thread.variableInfo(frame, instruction.Right())
+	}
+	if constant := frame.routine.Constants[instruction.Right()]; constant.Kind == bytecode.StringLiteral {
+		return " (constant '" + constant.Text + "')"
+	}
+	return ""
+}
+
+func (thread *executionThread) unaryError(operation bytecode.Operation, operand Value, cause error,
+	origin string) error {
 	switch {
 	case operation == bytecode.Length:
-		return thread.typeError(cause, "get length of", operand)
+		return thread.typeError(cause, "get length of", operand, origin)
 	case operation == bytecode.BitNot:
-		return thread.typeError(cause, "perform bitwise operation on", operand)
+		return thread.typeError(cause, "perform bitwise operation on", operand, origin)
 	case operand.Kind() == StringKind:
-		return &runtimeError{"attempt to unm a 'string' with a 'string'", cause}
+		return &runtimeError{message: "attempt to unm a 'string' with a 'string'", cause: cause}
 	}
-	return thread.typeError(cause, "perform arithmetic on", operand)
+	return thread.typeError(cause, "perform arithmetic on", operand, origin)
 }
 
 // operandError keeps the internal sentinel from escaping when no handler applies.
@@ -338,8 +378,11 @@ func operandError(cause error) error {
 	return cause
 }
 
-func (thread *executionThread) indexFallback(container, key Value, destination int, cause error) (Value, bool, error) {
-	for range maximumHandlerChain {
+// indexFallback and assignFallback take the frame and register of the indexed value so that a
+// failure on the value itself can name its origin; a handler further along the chain has none.
+func (thread *executionThread) indexFallback(frame *callFrame, register int, container, key Value,
+	destination int, cause error) (Value, bool, error) {
+	for step := range maximumHandlerChain {
 		handler := thread.handler(container, eventIndex)
 		if container.Kind() == TableKind {
 			value, err := thread.rawGet(container, key)
@@ -347,7 +390,8 @@ func (thread *executionThread) indexFallback(container, key Value, destination i
 				return value, false, err
 			}
 		} else if handler.Kind() == NilKind {
-			return Nil(), false, thread.typeError(operandError(cause), "index", container)
+			return Nil(), false, thread.typeError(operandError(cause), "index", container,
+				thread.chainOrigin(frame, register, step))
 		}
 		if handler.Kind() == FunctionKind {
 			return Nil(), true, thread.callHandler(handler, destination, 1, container, key)
@@ -357,8 +401,9 @@ func (thread *executionThread) indexFallback(container, key Value, destination i
 	return Nil(), false, ErrHandlerChain
 }
 
-func (thread *executionThread) assignFallback(container, key, value Value, cause error) error {
-	for range maximumHandlerChain {
+func (thread *executionThread) assignFallback(frame *callFrame, register int, container, key, value Value,
+	cause error) error {
+	for step := range maximumHandlerChain {
 		handler := thread.handler(container, eventNewIndex)
 		if container.Kind() == TableKind {
 			existing, err := thread.rawGet(container, key)
@@ -366,7 +411,7 @@ func (thread *executionThread) assignFallback(container, key, value Value, cause
 				return thread.rawSet(container, key, value)
 			}
 		} else if handler.Kind() == NilKind {
-			return thread.typeError(operandError(cause), "index", container)
+			return thread.typeError(operandError(cause), "index", container, thread.chainOrigin(frame, register, step))
 		}
 		if handler.Kind() == FunctionKind {
 			// the handler's results are discarded; its return window is the argument area.
@@ -375,6 +420,13 @@ func (thread *executionThread) assignFallback(container, key, value Value, cause
 		container = handler
 	}
 	return ErrHandlerChain
+}
+
+func (thread *executionThread) chainOrigin(frame *callFrame, register, step int) string {
+	if step != 0 {
+		return ""
+	}
+	return thread.variableInfo(frame, register)
 }
 
 // compareFallback serves both the value-producing comparisons and the fused branch. a handler's
@@ -404,7 +456,7 @@ func (thread *executionThread) compareFallback(frame *callFrame, instruction byt
 			if first == second {
 				message = "attempt to compare two " + first + " values"
 			}
-			return Nil(), false, &runtimeError{message, operandError(cause)}
+			return Nil(), false, &runtimeError{message: message, cause: operandError(cause)}
 		}
 		if !fused {
 			return Boolean(false), false, nil

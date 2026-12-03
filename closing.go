@@ -15,15 +15,17 @@ func (thread *executionThread) markClose(index int, name Value) error {
 		return nil
 	}
 	if thread.handler(value, eventClose).Kind() == NilKind {
-		return &runtimeError{"variable '" + thread.strings.at(name.index()).value.text +
-			"' got a non-closable value", ErrNotClosable}
+		return &runtimeError{message: "variable '" + thread.strings.at(name.index()).value.text +
+			"' got a non-closable value", cause: ErrNotClosable}
 	}
 	thread.closing = append(thread.closing, index)
 	return nil
 }
 
 func (state *State) definedError(name Value) error {
-	return &runtimeError{"global '" + state.strings.at(name.index()).value.text + "' already defined", ErrGlobalDefined}
+	return &runtimeError{
+		message: "global '" + state.strings.at(name.index()).value.text + "' already defined", cause: ErrGlobalDefined,
+	}
 }
 
 // closeScope leaves the scopes at and above a stack index: captured variables are closed, and

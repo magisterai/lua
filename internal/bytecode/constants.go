@@ -54,4 +54,6 @@ func (constant Constant) valid() bool {
 type Capture struct {
 	Local bool
 	Index int
+	// Name is debug information, as Routine.Locals is.
+	Name string
 }

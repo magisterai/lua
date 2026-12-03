@@ -9,8 +9,8 @@ var (
 	ErrTableExpected       = errors.New("table value required")
 	ErrInvalidIterationKey = errors.New("invalid key to 'next'")
 	ErrInvalidKey          = errors.New("table key is nil or NaN")
-	errNilIndex            = &runtimeError{"table index is nil", ErrInvalidKey}
-	errNaNIndex            = &runtimeError{"table index is NaN", ErrInvalidKey}
+	errNilIndex            = &runtimeError{message: "table index is nil", cause: ErrInvalidKey}
+	errNaNIndex            = &runtimeError{message: "table index is NaN", cause: ErrInvalidKey}
 )
 
 type tableObject struct {

@@ -63,7 +63,7 @@ func (compiler *functionCompiler) declared(name string, capturing bool) declarat
 			compiler.fail(syntax.Position{Line: 1, Column: 1}, "function exceeds 256 captured variables")
 		}
 		compiler.routine.Captures = append(compiler.routine.Captures, bytecode.Capture{
-			Local: !outer.binding.upvalue, Index: outer.binding.index,
+			Local: !outer.binding.upvalue, Index: outer.binding.index, Name: name,
 		})
 		compiler.captureNames[name] = index
 		compiler.captureConstants = append(compiler.captureConstants, outer.binding.constant)
@@ -179,8 +179,28 @@ func (compiler *functionCompiler) endScope(firstLocal, firstRegister int, at syn
 	} else if captured {
 		compiler.operation(bytecode.CloseUpvalues, firstRegister, 0, 0, at)
 	}
-	compiler.locals = compiler.locals[:firstLocal]
+	compiler.release(firstLocal)
 	compiler.next = firstRegister
+}
+
+// declare brings a local or a global declaration into scope from the next instruction on.
+func (compiler *functionCompiler) declare(binding localBinding) {
+	binding.start = len(compiler.routine.Instructions)
+	compiler.locals = append(compiler.locals, binding)
+}
+
+// release ends the scope of the declarations from firstLocal on, recording each local's range
+// for error messages.
+func (compiler *functionCompiler) release(firstLocal int) {
+	end := uint32(len(compiler.routine.Instructions))
+	for _, local := range compiler.locals[firstLocal:] {
+		if !local.global && local.register < 256 {
+			compiler.routine.Locals = append(compiler.routine.Locals, bytecode.LocalVariable{
+				Name: local.name, Register: uint8(local.register), Start: uint32(local.start), End: end,
+			})
+		}
+	}
+	compiler.locals = compiler.locals[:firstLocal]
 }
 
 func (compiler *functionCompiler) block(body []syntax.Statement, at syntax.Position) {

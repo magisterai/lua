@@ -23,6 +23,8 @@ func (compiler *functionCompiler) call(call *syntax.Call, destination, wanted in
 			compiler.expression(method, key, 1)
 			compiler.operation(bytecode.GetTable, destination, firstArgument, key, at)
 		}
+		compiler.routine.MethodLookups = append(compiler.routine.MethodLookups,
+			uint32(len(compiler.routine.Instructions)-1))
 		firstArgument++
 	} else {
 		compiler.expression(call.Function, destination, 1)

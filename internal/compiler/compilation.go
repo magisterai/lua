@@ -18,6 +18,7 @@ type sourceCompilation struct {
 type localBinding struct {
 	name     string
 	register int
+	start    int
 	captured bool
 	constant bool
 	closing  bool
@@ -85,7 +86,7 @@ func compileBody(name string, body []syntax.Statement) (program *bytecode.Progra
 	}()
 	compilation := &sourceCompilation{name: name}
 	compiler := compilation.function(nil, nil, true)
-	compiler.routine.Captures = []bytecode.Capture{{Index: 0}}
+	compiler.routine.Captures = []bytecode.Capture{{Index: 0, Name: "_ENV"}}
 	compiler.captureNames["_ENV"] = 0
 	compiler.captureConstants = []bool{false}
 	compiler.body(body)
@@ -106,7 +107,7 @@ func (compilation *sourceCompilation) function(parent *functionCompiler,
 	}
 	for _, name := range parameters {
 		register := compiler.reserve(1, syntax.Position{Line: 1, Column: 1})
-		compiler.locals = append(compiler.locals, localBinding{name: name, register: register})
+		compiler.declare(localBinding{name: name, register: register})
 	}
 	return compiler
 }
@@ -197,6 +198,7 @@ func (compiler *functionCompiler) finish(at syntax.Position) {
 		compiler.operation(bytecode.CloseScope, 0, 0, 0, at)
 	}
 	compiler.operation(bytecode.Return, 0, 0, 0, at)
+	compiler.release(0)
 	compiler.routine.Registers = max(1, compiler.maximum)
 	compiler.source.routines[compiler.index] = compiler.routine
 }

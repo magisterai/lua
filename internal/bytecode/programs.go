@@ -11,6 +11,19 @@ type Routine struct {
 	Positions    []Position
 	Constants    []Constant
 	Instructions []Instruction
+	// Locals and MethodLookups are debug information: they let an error message name the
+	// variable a value came from. Neither affects execution.
+	Locals        []LocalVariable
+	MethodLookups []uint32
+}
+
+// LocalVariable is a local's register and the instructions over which it is in scope: from
+// Start up to but not including End.
+type LocalVariable struct {
+	Name     string
+	Register uint8
+	Start    uint32
+	End      uint32
 }
 
 // Program is an immutable, validated collection of routines, shareable across states.
@@ -79,6 +92,17 @@ func validateRoutine(routine Routine, functionCount int) error {
 	for _, capture := range routine.Captures {
 		if capture.Index < 0 || capture.Index > 255 {
 			return fmt.Errorf("capture index outside 0..255")
+		}
+	}
+	for _, local := range routine.Locals {
+		if int(local.Register) >= routine.Registers || local.Start > local.End ||
+			int(local.End) > len(routine.Instructions) {
+			return fmt.Errorf("local variable range outside routine")
+		}
+	}
+	for _, lookup := range routine.MethodLookups {
+		if int(lookup) >= len(routine.Instructions) {
+			return fmt.Errorf("method lookup outside routine")
 		}
 	}
 	for _, constant := range routine.Constants {

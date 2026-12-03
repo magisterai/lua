@@ -79,7 +79,8 @@ func codeFootprint(program *bytecode.Program) int {
 	bytes := 0
 	for _, routine := range program.Routines {
 		bytes += routineBytes + len(routine.Instructions)*4 + len(routine.Positions)*8 +
-			len(routine.Constants)*valueBytes + len(routine.Captures)*valueBytes
+			len(routine.Constants)*valueBytes + len(routine.Captures)*valueBytes*2 +
+			len(routine.Locals)*valueBytes*2 + len(routine.MethodLookups)*4
 	}
 	return bytes
 }

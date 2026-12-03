@@ -8,7 +8,7 @@ import (
 var (
 	ErrNumberExpected = errors.New("numeric operands required")
 	ErrDivisionByZero = errors.New("attempt to divide by zero")
-	errModuloByZero   = &runtimeError{"attempt to perform 'n%0'", ErrDivisionByZero}
+	errModuloByZero   = &runtimeError{message: "attempt to perform 'n%0'", cause: ErrDivisionByZero}
 )
 
 // The integer rules below are the only implementations of wrapping integer arithmetic and
