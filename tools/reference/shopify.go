@@ -9,6 +9,10 @@ import (
 // Keep the shared workload unchanged and record the incompatibility instead of timing a wrong result.
 var shopifyUnsupported = map[string]string{
 	"ProtectedFailure": "error(number) returns a location-prefixed string; the shared workload requires a numeric error",
+	"StringFind":       "string patterns are not implemented",
+	"StringMatch":      "string patterns are not implemented",
+	"StringGsub":       "string patterns are not implemented",
+	"StringGmatch":     "string patterns are not implemented",
 }
 
 func prepareShopify(name string) (func(), func()) {

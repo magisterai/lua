@@ -13,8 +13,11 @@ func prepareCurrent(name string) (func(), func()) {
 	check(err)
 	environment, err := state.NewTable(0)
 	check(err)
-	if specification.Base {
+	if specification.Base || specification.Strings {
 		check(state.OpenBase(environment))
+	}
+	if specification.Strings {
+		check(state.OpenString(environment))
 	}
 	loaded, err := state.LoadWithEnvironment(program, environment)
 	check(err)

@@ -10,7 +10,9 @@ func prepareExtendedWorkload(test testing.TB, specification benchmarks.Workload)
 	test.Helper()
 	state := newTestState(test)
 	var chunk Value
-	if specification.Base {
+	if specification.Strings {
+		chunk = stringSource(test, state, specification.Source, nil)
+	} else if specification.Base {
 		chunk = compileControlSource(test, state, specification.Source, nil)
 	} else {
 		_, chunk = compileTestSource(test, state, specification.Source)

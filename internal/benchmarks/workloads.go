@@ -9,6 +9,7 @@ type Workload struct {
 	Iterations int
 	Expected   int64
 	Base       bool
+	Strings    bool
 	Collect    bool
 }
 

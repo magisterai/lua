@@ -30,12 +30,14 @@ execution metadata, binary hashes, and the C adapter's compiled platform and pro
 Lua platform configuration on other operating systems. A generic build can use a much slower setjmp path for
 protected calls; do not use that build to represent the normal platform runtime.
 The remaining rows contain per-engine samples. An interrupted run can
-leave a partial file: a complete default run has 639 sample rows plus metadata. Seventeen workloads run in all
-four engines and ProtectedFailure runs in three. Shopify converts numeric error objects into location-prefixed
-strings, so the unchanged ProtectedFailure program fails its result check. That reference/workload pair is
-explicitly excluded in metadata and shown as not comparable in the report. It has no fabricated timing sample.
+leave a partial file: a complete default run has 1,035 sample rows plus metadata. Twenty-five workloads run in
+all four engines and five run in three. Shopify converts numeric error objects into location-prefixed
+strings, so the unchanged ProtectedFailure program fails its result check, and it does not implement string
+patterns, so the find, match, gsub, and gmatch workloads fail. Those reference/workload pairs are
+explicitly excluded in metadata and shown as not comparable in the report. They have no fabricated timing sample.
 The suite covers numeric types, branches, array reads/writes, hash hits/misses, sparse keys, closures, tail calls,
-varargs, multiple results, string comparisons, protected success/failure, and host reentry. Four allocation and
+varargs, multiple results, string comparisons, protected success/failure, host reentry, and nine string
+workloads restricted to what Lua 5.1 through 5.5 share. Four allocation and
 collection workloads remain in our paired suite: explicit Lua collection is not comparable to automatic GC
 simply by placing all engines in the same table.
 
