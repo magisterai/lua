@@ -1,0 +1,35 @@
+CollectionPause/Grouped10K         	    8155	    142869 ns/op	    138875 full-ns	      7500 step-ns	        27.00 steps/cycle	     93584 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped10K         	    7941	    143588 ns/op	    131083 full-ns	      7500 step-ns	        27.00 steps/cycle	    136959 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped10K         	    8102	    145245 ns/op	    128166 full-ns	      7541 step-ns	        27.00 steps/cycle	    118042 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped10K         	    8258	    144861 ns/op	    130125 full-ns	      7709 step-ns	        27.00 steps/cycle	    102542 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped10K         	    8085	    145503 ns/op	    132875 full-ns	      7875 step-ns	        27.00 steps/cycle	    141833 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped100K        	     570	   2073863 ns/op	   1552250 full-ns	     23375 step-ns	       241.0 steps/cycle	    437917 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped100K        	     576	   2045689 ns/op	   1677708 full-ns	     23000 step-ns	       241.0 steps/cycle	    134417 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped100K        	     573	   2067090 ns/op	   1635083 full-ns	     23417 step-ns	       241.0 steps/cycle	    279167 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped100K        	     584	   2035628 ns/op	   1846708 full-ns	     22666 step-ns	       241.0 steps/cycle	    356959 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped100K        	     591	   2047046 ns/op	   1944500 full-ns	     23375 step-ns	       241.0 steps/cycle	    182875 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped1M          	      46	  26504007 ns/op	  24611083 full-ns	     75291 step-ns	      2377 steps/cycle	    153041 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped1M          	      45	  26408375 ns/op	  24314750 full-ns	     73167 step-ns	      2377 steps/cycle	    119500 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped1M          	      48	  26511216 ns/op	  24794333 full-ns	     71125 step-ns	      2377 steps/cycle	    225542 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped1M          	      42	  26504763 ns/op	  24542041 full-ns	     72291 step-ns	      2377 steps/cycle	    129416 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/Grouped1M          	      43	  26329327 ns/op	  24105042 full-ns	     80542 step-ns	      2377 steps/cycle	    116875 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/OneArray1M         	      62	  19570821 ns/op	  18814125 full-ns	     53584 step-ns	      2362 steps/cycle	    134125 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/OneArray1M         	      54	  19667199 ns/op	  18482292 full-ns	     54208 step-ns	      2362 steps/cycle	    109750 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/OneArray1M         	      60	  19772482 ns/op	  18661541 full-ns	     51500 step-ns	      2362 steps/cycle	     95333 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/OneArray1M         	      62	  20016386 ns/op	  18599958 full-ns	     56167 step-ns	      2362 steps/cycle	    184000 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionPause/OneArray1M         	      55	  20063843 ns/op	  19140541 full-ns	     58750 step-ns	      2362 steps/cycle	    145417 worst-step-ns	       0 B/op	       0 allocs/op
+CollectionAutomatic/string_churn   	     538	   2133020 ns/op	  322435 B/op	   39936 allocs/op
+CollectionAutomatic/string_churn   	     573	   2097551 ns/op	  322283 B/op	   39936 allocs/op
+CollectionAutomatic/string_churn   	     549	   2136403 ns/op	  322283 B/op	   39936 allocs/op
+CollectionAutomatic/string_churn   	     562	   2108462 ns/op	  322283 B/op	   39936 allocs/op
+CollectionAutomatic/string_churn   	     577	   2154669 ns/op	  322283 B/op	   39936 allocs/op
+CollectionAutomatic/table_churn    	     328	   3529599 ns/op	 5495965 B/op	   60162 allocs/op
+CollectionAutomatic/table_churn    	     334	   3486062 ns/op	 5495965 B/op	   60162 allocs/op
+CollectionAutomatic/table_churn    	     350	   3489175 ns/op	 5495965 B/op	   60162 allocs/op
+CollectionAutomatic/table_churn    	     339	   3449087 ns/op	 5495965 B/op	   60162 allocs/op
+CollectionAutomatic/table_churn    	     340	   3419700 ns/op	 5495965 B/op	   60162 allocs/op
+CollectionAutomatic/closure_churn  	     648	   1846379 ns/op	  643922 B/op	   40041 allocs/op
+CollectionAutomatic/closure_churn  	     651	   1834062 ns/op	  643922 B/op	   40041 allocs/op
+CollectionAutomatic/closure_churn  	     657	   1825945 ns/op	  643922 B/op	   40041 allocs/op
+CollectionAutomatic/closure_churn  	     642	   1826789 ns/op	  643922 B/op	   40041 allocs/op
+CollectionAutomatic/closure_churn  	     662	   1843552 ns/op	  643922 B/op	   40041 allocs/op

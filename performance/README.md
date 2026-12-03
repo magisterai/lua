@@ -4,9 +4,17 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Incremental collection
+
+The current [collection results](incremental-collection.md) add automatic incremental collection. Against the
+previous commit, 92 of 96 unchanged benchmarks move by less than 5% and all pass the timing gate; three
+allocation-size checks fail by small amounts. A collector step pauses a program for 8–75 µs on heaps of ten
+thousand to a million tables, where a full collection of the same heaps takes 0.13–25 ms. The machine was not
+idle for these measurements.
+
 ## Memory limits, loops, and metamethods
 
-The current [language-feature results](language-features.md) add a memory limit, `for` loops, and metamethod
+The [language-feature results](language-features.md) add a memory limit, `for` loops, and metamethod
 dispatch, and convert the shared workloads to `for` loops. Benchmarks whose workload is unchanged are up to 7.9%
 slower, inside the unchanged timing gate; one allocation-size check fails for a new state's first call.
 On the 21 converted and added programs, current time is 0.79–3.41 times native C with a median of 2.12.
