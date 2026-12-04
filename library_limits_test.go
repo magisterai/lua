@@ -238,3 +238,20 @@ func TestCallsCarryAMillionValues(test *testing.T) {
 		test.Fatalf("error %v, want the memory limit for a stack of 900,000 values", err)
 	}
 }
+
+// a table whose keys are the powers of two has a border at each of them. the length must not
+// be the one near 2^62, which a loop up to the length would never finish.
+func TestLengthOfSparseTableIsSmall(test *testing.T) {
+	state := newTestState(test)
+	function := librarySource(test, state, `local t = {}; for i = 61, 0, -1 do t[2 ^ i] = true end
+		local length = #t; return length, t[length], t[length + 1]`)
+	for range 20 {
+		values, err := state.Call(function, nil, nil)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if length, _ := values[0].Integer(); length > 1<<40 || !values[1].Truth() || values[2].Kind() != NilKind {
+			test.Fatalf("length %d is not a small border", length)
+		}
+	}
+}

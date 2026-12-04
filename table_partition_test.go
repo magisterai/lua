@@ -196,7 +196,9 @@ func TestNonArrayKeysPreserveInitialArrayCapacity(test *testing.T) {
 }
 
 func TestLengthAcrossPartitionsAndIntegerLimit(test *testing.T) {
-	table := tableObject{array: []Value{Integer(1)}, entries: makeTableEntries(128, 1)}
+	// the probe takes its random bits from the seed; this one makes it double exactly, which is
+	// the path that reaches the integer limit.
+	table := tableObject{array: []Value{Integer(1)}, entries: makeTableEntries(128, 1<<63)}
 	for index := int64(2); index > 0; index *= 2 {
 		table.entries.insert(Integer(index), Boolean(true))
 	}

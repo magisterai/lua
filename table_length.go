@@ -18,16 +18,18 @@ func (table *tableObject) length() int64 {
 		}
 		return lower
 	}
+	// the probe doubles with a random low bit, as the reference's does. plain doubling finds
+	// every key of a table whose keys are the powers of two, and reports a border near 2^62.
 	lower, upper = upper, upper+1
-	for table.get(Integer(upper)).Kind() != NilKind {
+	for random := table.entries.seed; table.get(Integer(upper)).Kind() != NilKind; random >>= 1 {
 		lower = upper
 		if upper == math.MaxInt64 {
 			return upper
 		}
-		if upper > math.MaxInt64/2 {
+		if upper > math.MaxInt64/2-1 {
 			upper = math.MaxInt64
 		} else {
-			upper *= 2
+			upper = upper*2 + int64(random&1)
 		}
 	}
 	for upper-lower > 1 {
