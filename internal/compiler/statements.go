@@ -105,7 +105,7 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 		compiler.genericFor(statement)
 	case *syntax.Break:
 		if len(compiler.loops) == 0 {
-			compiler.fail(at, "break outside a loop")
+			compiler.fail(at, "break outside loop near 'break'")
 		}
 		loop := compiler.loops[len(compiler.loops)-1]
 		compiler.leave(loop.first, at)

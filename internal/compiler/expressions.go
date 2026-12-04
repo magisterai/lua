@@ -42,7 +42,7 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 		return
 	case *syntax.Varargs:
 		if !compiler.routine.Variadic {
-			compiler.fail(at, "cannot use ... outside a variadic function")
+			compiler.fail(at, "cannot use '...' outside a vararg function near '...'")
 		}
 		switch table := compiler.varargTable; {
 		case wanted < 0 && table < 0:

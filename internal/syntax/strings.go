@@ -1,24 +1,38 @@
 package syntax
 
-import (
-	"strconv"
-	"strings"
-)
+import "strings"
 
-func hexadecimal(character byte) bool {
+func hexadecimalDigit(character byte) bool {
 	return digit(character) || character >= 'a' && character <= 'f' || character >= 'A' && character <= 'F'
 }
 
-func (scanner *lexer) quotedString(at Position) string {
+func hexadecimalValue(character byte) uint32 {
+	if digit(character) {
+		return uint32(character - '0')
+	}
+	return uint32(character|0x20-'a') + 10
+}
+
+func (scanner *lexer) quotedString() string {
 	quote := scanner.advance()
 	var result strings.Builder
+	// an error inside an escape shows the string so far and the escape as written, up to and
+	// including the character that is wrong.
+	escape := 0
+	require := func(valid bool, message string) {
+		if valid {
+			return
+		}
+		end := min(scanner.offset+1, len(scanner.source))
+		scanner.fail(message, quoteNear(string(quote)+result.String()+scanner.source[escape:end]))
+	}
 	for scanner.offset < len(scanner.source) {
+		if scanner.peek(0) == '\n' || scanner.peek(0) == '\r' {
+			scanner.fail("unfinished string", quoteNear(string(quote)+result.String()))
+		}
 		character := scanner.advance()
 		if character == quote {
 			return result.String()
-		}
-		if character == '\n' {
-			scanner.fail(at, "unfinished quoted string")
 		}
 		if character != '\\' {
 			result.WriteByte(character)
@@ -27,68 +41,50 @@ func (scanner *lexer) quotedString(at Position) string {
 		if scanner.offset == len(scanner.source) {
 			break
 		}
-		escaped := scanner.advance()
-		switch escaped {
-		case 'a':
-			result.WriteByte('\a')
-		case 'b':
-			result.WriteByte('\b')
-		case 'f':
-			result.WriteByte('\f')
-		case 'n':
-			result.WriteByte('\n')
-		case 'r':
-			result.WriteByte('\r')
-		case 't':
-			result.WriteByte('\t')
-		case 'v':
-			result.WriteByte('\v')
-		case '\\', '\'', '"', '\n':
-			result.WriteByte(escaped)
+		escape = scanner.offset - 1
+		switch escaped := scanner.peek(0); escaped {
+		case 'a', 'b', 'f', 'n', 'r', 't', 'v':
+			scanner.advance()
+			result.WriteByte("\a\b\f\n\r\t\v"[strings.IndexByte("abfnrtv", escaped)])
+		case '\\', '\'', '"', '\n', '\r':
+			result.WriteByte(scanner.advance())
 		case 'z':
+			scanner.advance()
 			for whitespace(scanner.peek(0)) {
 				scanner.advance()
 			}
 		case 'x':
-			start := scanner.offset
+			scanner.advance()
+			var value uint32
 			for range 2 {
-				if !hexadecimal(scanner.peek(0)) {
-					scanner.fail(at, "hexadecimal escape requires two digits")
-				}
-				scanner.advance()
+				require(hexadecimalDigit(scanner.peek(0)), "hexadecimal digit expected")
+				value = value<<4 | hexadecimalValue(scanner.advance())
 			}
-			value, _ := strconv.ParseUint(scanner.source[start:scanner.offset], 16, 8)
 			result.WriteByte(byte(value))
 		case 'u':
-			if scanner.peek(0) != '{' {
-				scanner.fail(at, "unicode escape requires braces")
-			}
 			scanner.advance()
-			start := scanner.offset
-			for hexadecimal(scanner.peek(0)) {
-				scanner.advance()
-			}
-			value, err := strconv.ParseUint(scanner.source[start:scanner.offset], 16, 31)
-			if err != nil || scanner.peek(0) != '}' {
-				scanner.fail(at, "unicode escape requires a value up to 7FFFFFFF in braces")
-			}
+			require(scanner.peek(0) == '{', "missing '{'")
 			scanner.advance()
-			writeExtendedUTF8(&result, uint32(value))
+			require(hexadecimalDigit(scanner.peek(0)), "hexadecimal digit expected")
+			value := hexadecimalValue(scanner.advance())
+			for hexadecimalDigit(scanner.peek(0)) {
+				require(value <= 0x7FFFFFFF>>4, "UTF-8 value too large")
+				value = value<<4 | hexadecimalValue(scanner.advance())
+			}
+			require(scanner.peek(0) == '}', "missing '}'")
+			scanner.advance()
+			writeExtendedUTF8(&result, value)
 		default:
-			if !digit(escaped) {
-				scanner.fail(at, "invalid escape sequence")
-			}
-			value := int(escaped - '0')
-			for count := 1; count < 3 && digit(scanner.peek(0)); count++ {
+			require(digit(escaped), "invalid escape sequence")
+			value := 0
+			for count := 0; count < 3 && digit(scanner.peek(0)); count++ {
 				value = value*10 + int(scanner.advance()-'0')
 			}
-			if value > 255 {
-				scanner.fail(at, "decimal escape exceeds 255")
-			}
+			require(value <= 255, "decimal escape too large")
 			result.WriteByte(byte(value))
 		}
 	}
-	scanner.fail(at, "unfinished quoted string")
+	scanner.fail("unfinished string", "<eof>")
 	return ""
 }
 

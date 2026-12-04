@@ -81,6 +81,8 @@ func baseCollectGarbage(call CallContext) (int, error) {
 // source text, shown as its first line cut to fit.
 func chunkDisplayName(name string) string {
 	const limit = 60
+	// a chunk name is a C string there: it ends at a zero byte.
+	name, _, _ = strings.Cut(name, "\x00")
 	if strings.HasPrefix(name, "=") {
 		return name[1:min(len(name), limit)]
 	}
@@ -147,13 +149,16 @@ func baseLoad(call CallContext) (int, error) {
 	default:
 		return 0, call.argumentError(1, "function expected, got "+suppliedType(call, 0))
 	}
-	if supplied := call.Argument(1); supplied.Kind() == StringKind {
-		name = thread.strings.at(supplied.index()).value.text
+	name, err := call.optionalString(1, name)
+	if err != nil {
+		return 0, err
 	}
-	if mode := call.Argument(2); mode.Kind() == StringKind {
-		if text := thread.strings.at(mode.index()).value.text; !strings.Contains(text, "t") {
-			return fail("attempt to load a text chunk (mode is '" + text + "')")
-		}
+	mode, err := call.optionalString(2, "bt")
+	if err != nil {
+		return 0, err
+	}
+	if !strings.Contains(mode, "t") {
+		return fail("attempt to load a text chunk (mode is '" + mode + "')")
 	}
 	// compiling is work the instruction budget would not otherwise see.
 	if cost := uint64(source.Len()); cost >= thread.remaining {
@@ -163,7 +168,7 @@ func baseLoad(call CallContext) (int, error) {
 	}
 	program, err := Compile(chunkDisplayName(name), source.String())
 	if err != nil {
-		return fail(err.Error())
+		return fail(scriptMessage(err))
 	}
 	environment := thread.globals
 	if call.argumentCount >= 4 {

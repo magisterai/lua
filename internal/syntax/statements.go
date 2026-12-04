@@ -2,10 +2,22 @@ package syntax
 
 import "fmt"
 
+// the parser asks for tokens as it needs them, so that of two errors in a chunk the one that
+// comes first in the text is reported, whether the scanner or the parser finds it.
 type parser struct {
-	tokens []token
-	index  int
-	depth  int
+	scanner lexer
+	tokens  []token
+	index   int
+	depth   int
+	// loops counts the loops around the statement being read, within its function.
+	loops int
+}
+
+// loop reads the body of a loop.
+func (reader *parser) loop() []Statement {
+	reader.loops++
+	defer func() { reader.loops-- }()
+	return reader.block()
 }
 
 // Parse returns a bounded syntax tree. Only deliberate syntax failures are recovered.
@@ -22,21 +34,20 @@ func Parse(source string) (body []Statement, err error) {
 	if len(source) > 1<<20 {
 		return nil, &Error{At: Position{Line: 1, Column: 1}, Message: "source exceeds 1 MiB limit"}
 	}
-	scanner := lexer{source: source, line: 1, column: 1}
-	reader := parser{}
-	for {
-		next := scanner.next()
-		reader.tokens = append(reader.tokens, next)
-		if next.kind == "eof" {
-			break
-		}
-	}
+	reader := parser{scanner: lexer{source: source, line: 1, column: 1}}
 	body = reader.block()
 	reader.expect("eof")
 	return body, nil
 }
 
-func (reader *parser) current() token { return reader.tokens[reader.index] }
+func (reader *parser) token(index int) token {
+	for len(reader.tokens) <= index {
+		reader.tokens = append(reader.tokens, reader.scanner.next())
+	}
+	return reader.tokens[index]
+}
+
+func (reader *parser) current() token { return reader.token(reader.index) }
 
 func (reader *parser) take() token {
 	current := reader.current()
@@ -54,20 +65,55 @@ func (reader *parser) accept(kind string) bool {
 	return true
 }
 
-func (reader *parser) fail(at Position, message string) { panic(&Error{At: at, Message: message}) }
+// fail reports a syntax error at the current token, which the message names.
+func (reader *parser) fail(message string) {
+	current := reader.current()
+	panic(&Error{At: Position{Offset: current.at.Offset, Line: current.line, Column: current.at.Column},
+		Message: message + " near " + current.near()})
+}
+
+// reject reports an error about what the program says rather than how it is written. such a
+// message names no token.
+func (reader *parser) reject(message string) {
+	current := reader.current()
+	panic(&Error{At: Position{Offset: current.at.Offset, Line: current.line, Column: current.at.Column},
+		Message: message})
+}
+
+func expected(kind string) string {
+	switch kind {
+	case "name":
+		return "<name> expected"
+	case "eof":
+		return "<eof> expected"
+	}
+	return "'" + kind + "' expected"
+}
 
 func (reader *parser) expect(kind string) token {
-	current := reader.current()
-	if current.kind != kind {
-		reader.fail(current.at, fmt.Sprintf("expected %q, found %q", kind, current.kind))
+	if reader.current().kind != kind {
+		reader.fail(expected(kind))
 	}
 	return reader.take()
+}
+
+// closing expects the token that ends a construct, and says which construct when it began on
+// another line.
+func (reader *parser) closing(kind string, opener token) {
+	if reader.current().kind == kind {
+		reader.take()
+		return
+	}
+	if opener.line == reader.current().line {
+		reader.fail(expected(kind))
+	}
+	reader.fail(fmt.Sprintf("'%s' expected (to close '%s' at line %d)", kind, opener.kind, opener.line))
 }
 
 func (reader *parser) enter() {
 	reader.depth++
 	if reader.depth > 200 {
-		reader.fail(reader.current().at, "syntax nesting exceeds 200")
+		reader.reject("chunk has too many syntax levels")
 	}
 }
 
@@ -86,10 +132,9 @@ func (reader *parser) block() []Statement {
 		statement := reader.statement()
 		statements = append(statements, statement)
 		if _, returned := statement.(*Return); returned {
+			// whatever follows a return is for the enclosing construct to refuse.
 			reader.accept(";")
-			if !blockEnd(reader.current().kind) {
-				reader.fail(reader.current().at, "return must be the final statement in a block")
-			}
+			break
 		}
 	}
 	return statements
@@ -101,9 +146,10 @@ func (reader *parser) statement() Statement {
 	switch current.kind {
 	case "local":
 		reader.take()
-		if reader.accept("function") {
+		if reader.current().kind == "function" {
+			opener := reader.take()
 			name := reader.expect("name")
-			function := reader.function(current.at)
+			function := reader.function(opener)
 			return &Local{StatementNode: node, Names: []string{name.text}, Values: []Expression{function}, Recursive: true}
 		}
 		names, attributes := reader.attributedNames(true)
@@ -122,19 +168,19 @@ func (reader *parser) statement() Statement {
 	case "do":
 		reader.take()
 		body := reader.block()
-		reader.expect("end")
+		reader.closing("end", current)
 		return &Block{StatementNode: node, Body: body}
 	case "while":
 		reader.take()
 		condition := reader.expression(0)
 		reader.expect("do")
-		body := reader.block()
-		reader.expect("end")
+		body := reader.loop()
+		reader.closing("end", current)
 		return &While{StatementNode: node, Condition: condition, Body: body}
 	case "repeat":
 		reader.take()
-		body := reader.block()
-		reader.expect("until")
+		body := reader.loop()
+		reader.closing("until", current)
 		return &Repeat{StatementNode: node, Body: body, Condition: reader.expression(0)}
 	case "if":
 		reader.take()
@@ -150,9 +196,12 @@ func (reader *parser) statement() Statement {
 		if reader.accept("else") {
 			statement.Else = reader.block()
 		}
-		reader.expect("end")
+		reader.closing("end", current)
 		return statement
 	case "break":
+		if reader.loops == 0 {
+			reader.fail("break outside loop")
+		}
 		reader.take()
 		return &Break{StatementNode: node}
 	case "function":
@@ -170,18 +219,18 @@ func (reader *parser) statement() Statement {
 			target = &Index{ExpressionNode: ExpressionNode{At: field.at}, Table: target,
 				Key: &Literal{ExpressionNode: ExpressionNode{At: field.at}, Kind: "string", Text: field.text}}
 		}
-		function := reader.function(current.at)
+		function := reader.function(current)
 		if method {
 			function.Parameters = append([]string{"self"}, function.Parameters...)
 		}
 		return &Assignment{StatementNode: node, Targets: []Expression{target}, Values: []Expression{function}}
 	case "for":
 		reader.take()
-		return reader.forLoop(node)
+		return reader.forLoop(node, current)
 	case "name":
 		// like the reference implementation's compatibility mode, "global" is an ordinary name
 		// except where it can only begin a declaration.
-		following := reader.tokens[reader.index+1].kind
+		following := reader.token(reader.index + 1).kind
 		if current.text == "global" && (following == "name" || following == "<" || following == "*" ||
 			following == "function") {
 			reader.take()
@@ -196,23 +245,30 @@ func (reader *parser) statement() Statement {
 		reader.expect("::")
 		return &Label{StatementNode: node, Name: name}
 	}
-	first := reader.expression(0)
-	if call, ok := first.(*Call); ok && reader.current().kind != "=" && reader.current().kind != "," {
+	first := reader.suffixed()
+	if reader.current().kind != "=" && reader.current().kind != "," {
+		call, called := first.(*Call)
+		if !called {
+			reader.fail("syntax error")
+		}
 		return &CallStatement{StatementNode: node, Call: call}
 	}
-	targets := []Expression{first}
+	targets := []Expression{reader.variable(first)}
 	for reader.accept(",") {
-		targets = append(targets, reader.expression(0))
-	}
-	for _, target := range targets {
-		switch target.(type) {
-		case *Name, *Index:
-		default:
-			reader.fail(target.Position(), "assignment requires a variable or table field")
-		}
+		targets = append(targets, reader.variable(reader.suffixed()))
 	}
 	reader.expect("=")
 	return &Assignment{StatementNode: node, Targets: targets, Values: reader.expressions()}
+}
+
+// variable checks that an expression can be assigned to.
+func (reader *parser) variable(target Expression) Expression {
+	switch target.(type) {
+	case *Name, *Index:
+	default:
+		reader.fail("syntax error")
+	}
+	return target
 }
 
 func (reader *parser) attribute() string {
@@ -220,10 +276,10 @@ func (reader *parser) attribute() string {
 		return ""
 	}
 	name := reader.expect("name")
-	if name.text != "const" && name.text != "close" {
-		reader.fail(name.at, "unknown attribute '"+name.text+"'")
-	}
 	reader.expect(">")
+	if name.text != "const" && name.text != "close" {
+		reader.reject("unknown attribute '" + name.text + "'")
+	}
 	return name.text
 }
 
@@ -240,10 +296,10 @@ func (reader *parser) attributedNames(local bool) (names, attributes []string) {
 		}
 		if attribute == "close" {
 			if !local {
-				reader.fail(name.at, "global variables cannot be to-be-closed")
+				reader.reject("global variables cannot be to-be-closed")
 			}
 			if closing++; closing > 1 {
-				reader.fail(name.at, "multiple to-be-closed variables in local list")
+				reader.reject("multiple to-be-closed variables in local list")
 			}
 		}
 		names, attributes = append(names, name.text), append(attributes, attribute)
@@ -254,9 +310,10 @@ func (reader *parser) attributedNames(local bool) (names, attributes []string) {
 }
 
 func (reader *parser) global(node StatementNode) Statement {
-	if reader.accept("function") {
+	if reader.current().kind == "function" {
+		opener := reader.take()
 		name := reader.expect("name")
-		function := reader.function(node.At)
+		function := reader.function(opener)
 		return &Global{StatementNode: node, Names: []string{name.text}, Attributes: []string{""},
 			Values: []Expression{function}, Initialized: true}
 	}
@@ -264,7 +321,7 @@ func (reader *parser) global(node StatementNode) Statement {
 	attribute := reader.attribute()
 	if reader.accept("*") {
 		if attribute == "close" {
-			reader.fail(node.At, "global variables cannot be to-be-closed")
+			reader.reject("global variables cannot be to-be-closed")
 		}
 		return &Global{StatementNode: node, Attributes: []string{attribute}, Collective: true}
 	}
@@ -277,7 +334,7 @@ func (reader *parser) global(node StatementNode) Statement {
 	return statement
 }
 
-func (reader *parser) forLoop(node StatementNode) Statement {
+func (reader *parser) forLoop(node StatementNode, opener token) Statement {
 	names := []string{reader.expect("name").text}
 	if reader.accept("=") {
 		loop := &NumericFor{StatementNode: node, Variable: names[0], Start: reader.expression(0)}
@@ -287,9 +344,12 @@ func (reader *parser) forLoop(node StatementNode) Statement {
 			loop.Step = reader.expression(0)
 		}
 		reader.expect("do")
-		loop.Body = reader.block()
-		reader.expect("end")
+		loop.Body = reader.loop()
+		reader.closing("end", opener)
 		return loop
+	}
+	if kind := reader.current().kind; kind != "," && kind != "in" {
+		reader.fail("'=' or 'in' expected")
 	}
 	for reader.accept(",") {
 		names = append(names, reader.expect("name").text)
@@ -297,7 +357,7 @@ func (reader *parser) forLoop(node StatementNode) Statement {
 	reader.expect("in")
 	loop := &GenericFor{StatementNode: node, Names: names, Values: reader.expressions()}
 	reader.expect("do")
-	loop.Body = reader.block()
-	reader.expect("end")
+	loop.Body = reader.loop()
+	reader.closing("end", opener)
 	return loop
 }

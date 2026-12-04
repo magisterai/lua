@@ -52,6 +52,24 @@ frame. The frame stays, as in C Lua, and the instruction after the tail call ret
 emits that instruction after every tail call and the verifier requires it. Tail calls to Lua functions still
 reuse the frame.
 
+## Syntax errors
+
+A chunk that does not compile is reported in C Lua's words: `unexpected symbol near 'x'`,
+`'end' expected (to close 'if' at line 3) near <eof>`, `unfinished string near '"abc'`. Programs match on this
+text, since it is what `load` returns. Three things had to agree with the reference for the messages to:
+
+- **What the message is about.** A scanner error shows the text read so far, an escape as it was written up to
+  the character that is wrong, and a string with its delimiters, cut at a zero byte as C cuts it.
+- **Which line.** The line is where the token in question ends, not where it begins, and for an unfinished
+  long string the line where the text ran out.
+- **Which error.** The reference compiles in one pass and stops at the first thing wrong. Here the scanner
+  hands tokens to the parser as they are asked for, so that of a syntax error and a later scanner error the
+  first is reported. Errors about meaning (`break` outside a loop excepted, which the parser checks) are still
+  found after the whole chunk has parsed; see `TODO.md`.
+
+When a metamethod turns out not to be callable, the message names it: `attempt to call a number value
+(metamethod 'add')`.
+
 ## Base library
 
 `OpenBase` installs `assert`, `collectgarbage`, `error`, `getmetatable`, `ipairs`, `load`, `next`, `pairs`,
@@ -138,7 +156,7 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`conformance_test.go` runs 1,215 chunks and compares each result, or the fact of an error, with what C Lua
+`conformance_test.go` runs 1,540 chunks and compares each result, or the fact of an error, with what C Lua
 5.5.1 returned. The reference results are recorded in `testdata/conformance.json`, so the ordinary suite needs no
 interpreter. With `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with
 `LUA_UPDATE_GOLDEN=1` rewrites it. The reference loads each chunk under the name this runtime compiles it with,
@@ -152,7 +170,7 @@ the frame above is the callee of the call being waited for; no compiled program 
 ## Not implemented
 
 - Constant folding and compile-time constants, which change two error messages; see `TODO.md`.
-- The utf8, os, and io libraries, and part of the [string library](string-library.md).
+- The os and io libraries, and `string.dump`.
 - Coroutines and userdata.
 - `warn`.
 - `collectgarbage` cannot change collector parameters.

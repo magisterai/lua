@@ -21,9 +21,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **string**: `dump` is missing. `pack` and `unpack` use the sizes of a 64-bit C compiler and little-endian
   byte order as "native" on every machine. The string metatable has no arithmetic
   metamethods (`getmetatable("").__add` is nil); numeric strings are converted by the interpreter instead.
+- **utf8**: not implemented.
 - **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
   in the last bit.
-- **utf8**: not implemented.
 - **coroutine**: not implemented; see above.
 - **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be
   opt-in for the embedder.
@@ -45,8 +45,10 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   constant no register. This runtime does neither, which shows only in error messages: `t[1 + 1].x` reports
   `field '?'` where C Lua reports `field 'integer index'`, and a failing `<const>` local is named where C Lua
   names nothing.
-- **Compile error messages** do not follow C Lua's wording (`unexpected symbol near 'x'`), which a program that
-  matches on the text of `load`'s second result can see. Two files of C Lua's test suite stop there.
+- **Order of compile errors.** Messages follow C Lua's wording. But an error about meaning (assigning to a
+  constant, a `goto` without a label) is found only after the whole chunk has parsed, so a chunk with such an
+  error followed by a syntax error reports the syntax error; C Lua reports whichever comes first.
+- **Limits on a function** (registers, captured variables, nesting) are reported in this runtime's own words.
 - **Tracebacks.** An error carries one position, not a stack.
 
 ## Embedding

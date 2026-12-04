@@ -68,25 +68,41 @@ func (reader *parser) expression(minimum int) Expression {
 }
 
 func (reader *parser) primary() Expression {
-	current := reader.take()
+	current := reader.current()
+	node := ExpressionNode{At: current.at}
+	switch current.kind {
+	case "nil", "true", "false", "number", "string":
+		reader.take()
+		return &Literal{ExpressionNode: node, Kind: current.kind, Text: current.text}
+	case "...":
+		reader.take()
+		return &Varargs{ExpressionNode: node}
+	case "function":
+		reader.take()
+		return reader.function(current)
+	case "{":
+		reader.take()
+		return reader.table(current)
+	}
+	return reader.suffixed()
+}
+
+// suffixed reads a name or a parenthesized expression and whatever indexes and calls follow
+// it, which is all that may begin a statement.
+func (reader *parser) suffixed() Expression {
+	current := reader.current()
 	node := ExpressionNode{At: current.at}
 	var value Expression
 	switch current.kind {
-	case "nil", "true", "false", "number", "string":
-		return &Literal{ExpressionNode: node, Kind: current.kind, Text: current.text}
-	case "...":
-		return &Varargs{ExpressionNode: node}
-	case "function":
-		return reader.function(current.at)
-	case "{":
-		return reader.table(current.at)
 	case "name":
+		reader.take()
 		value = &Name{ExpressionNode: node, Text: current.text}
 	case "(":
+		reader.take()
 		value = &Parenthesized{ExpressionNode: node, Value: reader.expression(0)}
-		reader.expect(")")
+		reader.closing(")", current)
 	default:
-		reader.fail(current.at, "expected expression, found "+current.kind)
+		reader.fail("unexpected symbol")
 	}
 	for {
 		current = reader.current()
@@ -114,24 +130,26 @@ func (reader *parser) primary() Expression {
 }
 
 func (reader *parser) arguments() []Expression {
-	if reader.accept("(") {
+	switch opener := reader.current(); opener.kind {
+	case "(":
+		reader.take()
 		if reader.accept(")") {
 			return nil
 		}
 		arguments := reader.expressions()
-		reader.expect(")")
+		reader.closing(")", opener)
 		return arguments
-	}
-	if reader.current().kind == "{" || reader.current().kind == "string" {
+	case "{", "string":
 		return []Expression{reader.primary()}
 	}
-	reader.fail(reader.current().at, "expected call arguments")
+	reader.fail("function arguments expected")
 	return nil
 }
 
-func (reader *parser) function(at Position) *Function {
+// function reads a function body; opener is the function keyword that began it.
+func (reader *parser) function(opener token) *Function {
 	reader.expect("(")
-	function := &Function{ExpressionNode: ExpressionNode{At: at}}
+	function := &Function{ExpressionNode: ExpressionNode{At: opener.at}}
 	if !reader.accept(")") {
 		for {
 			if reader.accept("...") {
@@ -141,28 +159,35 @@ func (reader *parser) function(at Position) *Function {
 				}
 				break
 			}
-			function.Parameters = append(function.Parameters, reader.expect("name").text)
+			if reader.current().kind != "name" {
+				reader.fail("<name> or '...' expected")
+			}
+			function.Parameters = append(function.Parameters, reader.take().text)
 			if !reader.accept(",") {
 				break
 			}
 		}
 		reader.expect(")")
 	}
+	// a break does not reach a loop outside the function it is in.
+	loops := reader.loops
+	reader.loops = 0
 	function.Body = reader.block()
-	reader.expect("end")
+	reader.loops = loops
+	reader.closing("end", opener)
 	return function
 }
 
-func (reader *parser) table(at Position) *Table {
-	table := &Table{ExpressionNode: ExpressionNode{At: at}}
-	for !reader.accept("}") {
+func (reader *parser) table(opener token) *Table {
+	table := &Table{ExpressionNode: ExpressionNode{At: opener.at}}
+	for reader.current().kind != "}" {
 		var field Field
 		if reader.accept("[") {
 			field.Key = reader.expression(0)
 			reader.expect("]")
 			reader.expect("=")
 			field.Value = reader.expression(0)
-		} else if reader.current().kind == "name" && reader.tokens[reader.index+1].kind == "=" {
+		} else if reader.current().kind == "name" && reader.token(reader.index+1).kind == "=" {
 			name := reader.take()
 			reader.take()
 			field.Key = &Literal{ExpressionNode: ExpressionNode{At: name.at}, Kind: "string", Text: name.text}
@@ -172,9 +197,9 @@ func (reader *parser) table(at Position) *Table {
 		}
 		table.Fields = append(table.Fields, field)
 		if !reader.accept(",") && !reader.accept(";") {
-			reader.expect("}")
 			break
 		}
 	}
+	reader.closing("}", opener)
 	return table
 }

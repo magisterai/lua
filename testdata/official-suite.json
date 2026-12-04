@@ -34,8 +34,8 @@
 	"constructs.lua": {
 		"passed": false,
 		"printed": 2,
-		"position": "constructs.lua:10",
-		"reason": "assertion failed!"
+		"position": "constructs.lua:306",
+		"reason": "attempt to call a nil value (field 'getinfo')"
 	},
 	"coroutine.lua": {
 		"passed": false,
@@ -57,8 +57,8 @@
 	},
 	"errors.lua": {
 		"passed": false,
-		"printed": 1,
-		"position": "errors.lua:40",
+		"printed": 4,
+		"position": "errors.lua:30",
 		"reason": "assertion failed!"
 	},
 	"events.lua": {
