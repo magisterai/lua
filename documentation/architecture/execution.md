@@ -32,6 +32,19 @@ this is an internal encoding, not the C Lua binary chunk format.
 
 Branch displacements are relative to the following instruction. The verifier validates these forms and rejects
 branches into a fused instruction's extension word.
+
+What each operation does with its operands is written once, in the table of `internal/bytecode/operations.go`:
+the form, what each operand addresses (a register read, a register written, a constant, a function, a captured
+variable, a count), which registers the instruction leaves a value in, and whether it calls. The verifier checks
+every operand against that table and adds only what one operation alone requires. The runtime reads the same
+table when it names the variable behind a failed operand, when it decides how much of a waiting frame is live,
+and when a fallback fetches an instruction's operands. `Program.Listing()` prints a chunk's instructions from it:
+
+```
+    5  [3]  CompareJump equal r3 k2  ; 2
+    6  [3]  Jump -> 21
+    7  [3]  GetTableConstant r4 r0 k3  ; "x"
+```
 A fused comparison consumes its displacement word without another dispatch or budget charge. Per-instruction
 line/column metadata uses two uint32 fields (8 bytes); each routine stores its source name once.
 

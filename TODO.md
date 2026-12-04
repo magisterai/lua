@@ -88,6 +88,19 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   and math libraries, and the revision that added those two libraries has not been fuzzed.
 - Collector pauses are measured by driving the collector directly, not inside running programs.
 
+## Code structure
+
+- **The libraries share the runtime's package** and are written against its internals, not against the
+  interface an embedder's host functions get. Moving them out needs that interface to grow first: argument
+  checks, metamethod-aware access, a way to charge the instruction budget, and scoped roots.
+- `execution.go` is one function and stands at 514 lines against the 500-line target. Shortening it changes the
+  hottest code in the runtime, so it waits for a measured change.
+- The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.
+- The compiler emits a jump to the next instruction after the body of an `if` without `else`, and a final
+  return that nothing reaches. `Program.Listing` shows both.
+- The revision that typed the syntax tree, introduced the operation table and regrouped `State` was checked by
+  tests and by the compiler's inlining report, not by benchmarks.
+
 ## Limits that are deliberate
 
 These are implementation limits, not gaps: 1 MiB of source per chunk, 200 levels of syntax nesting, 256

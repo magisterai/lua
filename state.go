@@ -1,3 +1,19 @@
+// Package lua is an implementation of Lua 5.5 for embedding in a Go program.
+//
+// A host compiles source to a Program, which belongs to no state and can be shared. A State is
+// one Lua world: its heap, its threads, and its limits on instructions, call depth and memory. A
+// state starts with no library. The host opens the ones a script should have into an environment
+// table with OpenBase, OpenString, OpenTable, OpenMath, OpenUTF8 and OpenCoroutine, loads a
+// program with that environment, and calls the function it gets.
+//
+// A Value is a number, a boolean or nil held inline, or a handle to an object of one state. A
+// handle is borrowed: the collector may free the object once nothing in Lua reaches it, so a host
+// that keeps one between calls retains it with State.Retain. A host function receives a
+// CallContext, through which it reads arguments, sets results, calls back into Lua and raises
+// errors. An error that leaves Lua is an *Error holding the value raised.
+//
+// A state is for one goroutine at a time. Scripts run on an explicit stack of frames, never on
+// the Go stack, so a deep recursion or a runaway loop ends in an error the host can handle.
 package lua
 
 import (

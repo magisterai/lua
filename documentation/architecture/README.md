@@ -1,8 +1,32 @@
 # Architecture
 
-The target is a performant Go implementation of Lua 5.5. The current implementation compiles and executes a
-documented source subset, including lexical closures and variable arguments/results. It also includes a value
-representation, table baseline, and incremental collector. Full conformance remains the goal.
+A Go implementation of Lua 5.5 for embedding. Source is parsed to a tree, compiled to register bytecode, checked,
+and run by one interpreter loop over explicit call frames. Values are sixteen bytes with no Go pointer in them;
+objects live in arenas owned by a state and are freed by an incremental mark and sweep collector. What a Lua 5.5
+program can expect and does not get is listed in [what is missing](../../TODO.md).
+
+## Where to start reading
+
+| Subject | Files |
+| --- | --- |
+| The embedding interface | `state.go`, `programs.go`, `calls.go`, `host_calls.go`, `errors.go`, `example_test.go` |
+| Values and objects | `values.go`, `arena.go`, `objects.go`, `tables.go`, `table_*.go`, `closures.go` |
+| The interpreter | `execution.go` (the loop), `calls.go`, `calls_fixed.go`, `continuations.go`, `threads.go` |
+| What the loop leaves to slower code | `fallbacks.go`, `metamethods.go`, `operand_errors.go`, `variables.go` |
+| Numbers and operators | `numbers.go`, `arithmetic.go`, `operations.go`, `conversions.go`, `loops.go` |
+| Coroutines, scopes, overflow | `coroutines.go`, `closing.go`, `stack_overflow.go`, `vararg_tables.go` |
+| Memory and collection | `memory.go`, `collection.go`, `incremental.go`, `collection_*.go`, `finalizers.go` |
+| The libraries | `base*.go`, `libraries.go`, and the files named for the other five libraries |
+| Source to instructions | `internal/syntax`, `internal/compiler`, `internal/bytecode` |
+
+Three ideas recur. A rule is written once: the interpreter applies a small inlined form of it and the complete
+operation begins with the same call. A fast path remembers where it found something and checks before believing
+it, so it is never wrong, only unhelpful. And anything that may call Lua or fail leaves the loop, which keeps
+nothing alive across a call: [`fallbacks.go`](../../fallbacks.go) reads the instruction again from the frame.
+
+`internal/bytecode/operations.go` holds one table that says, for every operation, what each operand addresses,
+which registers it writes and whether it calls. The verifier, the listing and the runtime's reading of an
+instruction after a failure all go by that table.
 
 ## Decisions and their status
 
@@ -16,7 +40,7 @@ representation, table baseline, and incremental collector. Full conformance rema
 | Values | 16-byte tagged values; generation-checked object handles | Implemented; layout tradeoffs measured |
 | Numbers | Separate 64-bit integers and binary64 floats | Arithmetic subset and edge tests implemented |
 | Tables | Dense array plus open-addressed hash; normalized numeric keys | Checked access, raw operations, and Next |
-| Ownership | Shared heap and separate execution thread | Main-thread API; coroutine exposure remains future work |
+| Ownership | Shared heap and separate execution threads | Each coroutine is a thread; the host runs the main one |
 | Collection | Lua reachability over ordinary Go-allocated storage | Automatic, incremental mark and sweep |
 | Loops | Count-based numeric loops; iterator-call generic loops | Read-only control variable; matches C Lua 5.5 |
 | Metamethods | Raw rule first; a fallback outside the instruction loop | Index, arithmetic, comparison, call |
@@ -32,36 +56,30 @@ The performance tools are separate from the runtime.
 
 ## Design details
 
-- [Architecture review decisions](architecture-review.md)
-- [Protected execution review](continuations-review.md)
-- [Table partitioning review](table-partitioning.md)
-- [Interpreter loop review](interpreter-loop-review.md)
-- [Memory limits, loops, and metamethods](language-features.md)
-- [Core language and base library](core-language.md)
-- [String library](string-library.md)
-- [Table and math libraries](table-math-libraries.md)
-- [Coroutines](coroutines.md)
-- [Stack overflow](stack-overflow.md)
-- [Fast paths](fast-paths.md)
-- [C Lua's test suite](official-suite.md)
-- [Host calls in place](host-calls.md)
-- [Slot hints and float results](slot-hints.md)
-- [Call continuation design](continuations.md)
-- [Execution and bytecode](execution.md)
-- [Source compilation and embedding](source.md)
-- [Value representation and ownership](values.md)
-- [Collection and weak references](collection.md)
-- [Initial review and remaining work](review.md)
+How each part works:
+
+- Values and memory: [value representation and ownership](values.md), [table partitioning](table-partitioning.md),
+  [collection and weak references](collection.md)
+- Execution: [execution and bytecode](execution.md), [call continuations](continuations.md),
+  [host calls in place](host-calls.md), [coroutines](coroutines.md), [stack overflow](stack-overflow.md)
+- Speed: [fast paths](fast-paths.md), [slot hints and float results](slot-hints.md)
+- Language and libraries: [source compilation and embedding](source.md),
+  [core language and base library](core-language.md), [memory limits, loops, and metamethods](language-features.md),
+  [string library](string-library.md), [table and math libraries](table-math-libraries.md)
+- Conformance: [C Lua's test suite](official-suite.md)
+
+Records of the reviews that shaped it, kept as they were written:
+
+- [Initial review](review.md), [architecture review](architecture-review.md),
+  [protected execution review](continuations-review.md), [interpreter loop review](interpreter-loop-review.md)
 - [Performance measurements and regression checks](../../performance/README.md)
 
 ## Conformance boundaries
 
-The runtime implements source compilation, hand-authored bytecode, raw values/table operations, lexical closures,
-variable argument/result lists, frame reuse for tail calls, protected calls, host reentry, numeric and generic
-`for` loops, metamethod dispatch, and execution bounded by instruction, frame, and memory limits.
-The core language and the base library are complete apart from the points listed in
-[core language](core-language.md). Missing features include coroutines, userdata, the standard libraries other
-than the base library, and debug hooks.
+The language and the base, string, table, math, utf8 and coroutine libraries are complete apart from the points
+in [what is missing](../../TODO.md). Every run compares 1,796 chunks with the results C Lua 5.5.1 gave for them,
+and eight of the 26 files of [C Lua's own suite](official-suite.md) finish. The larger things absent are
+userdata, the io, os, debug and package libraries, and coroutines driven from the host.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,
 debug observability, and `__close` must remain correct when faster paths are introduced. Coroutine state belongs

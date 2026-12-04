@@ -1,10 +1,17 @@
 # Lua experiment
 
-An experimental Go implementation targeting Lua 5.5, with performance and conformance developed together.
-The runtime compiles a documented Lua source subset to validated register bytecode. It includes 16-byte values,
-integer/float arithmetic, array/hash tables, lexical closures, variable arguments/results, explicit call frames,
-host calls, tail calls, protected calls, controlled host reentry, and an incremental collector.
-It does not yet provide the complete language or standard libraries.
+A Go implementation of Lua 5.5 for embedding, with performance and conformance developed together.
+It compiles Lua source to validated register bytecode and runs it on explicit call frames, never on the Go stack.
+The language is complete apart from the points in [what is missing](TODO.md): coroutines, metamethods, `goto`,
+integer and float arithmetic, to-be-closed variables, and an incremental collector with weak tables and finalizers.
+The base, string, table, math, utf8 and coroutine libraries are provided, each opened separately. A state reads no
+files and no clock, and every call is bounded by instruction, call-depth and memory limits.
+
+The code is in four packages. The root package `lua` is the runtime and the embedding interface: values, the
+heap and its collector, the interpreter, and the libraries. `internal/syntax` parses source into a tree,
+`internal/compiler` turns the tree into instructions, and `internal/bytecode` defines the instructions, checks
+a compiled program, and can print a listing of one. None of the three imports the runtime.
+[Where to start reading](documentation/architecture/README.md#where-to-start-reading) lists the files by subject.
 
 - [Project rules](AGENTS.md)
 - [What is missing](TODO.md)
@@ -36,8 +43,9 @@ The default performance suite now has 87 cases, including a table-density/insert
 backing-storage checks. See [table partitioning](performance/table-partitioning.md) for the current comparison.
 
 The runtime is a Go library, without a command-line Lua interpreter. Use `Compile(name, source)` and `State.Load`,
-or `State.LoadWithEnvironment` to supply a global environment. See `source_test.go` for compiled-source examples
-and `kernel_test.go` for internal bytecode fixtures. Opcode constructors are not public API.
+or `State.LoadWithEnvironment` to supply a global environment; `example_test.go` shows the whole path.
+`Program.Listing()` prints the instructions a chunk compiled to. See `source_test.go` for more compiled-source
+examples and `kernel_test.go` for internal bytecode fixtures. Opcode constructors are not public API.
 Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
 
@@ -57,8 +65,8 @@ An optional differential test runs the same source against an explicitly selecte
 LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v .
 ```
 
-The ordinary suite requires no downloaded reference interpreter. Unsupported source constructs produce errors;
-see the source documentation for the remaining semantic boundaries.
+The ordinary suite requires no downloaded reference interpreter: the results C Lua gave for its 1,796 chunks are
+kept in `testdata/conformance.json` and every run is compared with them.
 
 An optional [four-engine comparison](tools/reference/README.md) compiles the same workloads in this runtime,
 native C Lua, the original MagisterAI Go fork, and Shopify go-lua. Unsupported reference cases are recorded explicitly.
