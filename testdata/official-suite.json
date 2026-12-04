@@ -3,17 +3,15 @@
 		"passed": false,
 		"printed": 1,
 		"position": "attrib.lua:9",
-		"reason": "module 'io' not found"
+		"reason": "module 'io' not found:\n\tno field package.preload['io']\n\tno file './io.lua'\n\tno file './io/init.lua'"
 	},
 	"big.lua": {
 		"passed": true,
 		"printed": 0
 	},
 	"bitwise.lua": {
-		"passed": false,
-		"printed": 2,
-		"position": "bitwise.lua:102",
-		"reason": "attempt to index a nil value (global 'package')"
+		"passed": true,
+		"printed": 6
 	},
 	"calls.lua": {
 		"passed": true,
@@ -42,7 +40,7 @@
 	"cstack.lua": {
 		"passed": false,
 		"printed": 0,
-		"position": "tracegc.lua:7",
+		"position": "./tracegc.lua:7",
 		"reason": "attempt to index a nil value (global 'io')"
 	},
 	"db.lua": {
@@ -90,7 +88,7 @@
 	"locals.lua": {
 		"passed": false,
 		"printed": 1,
-		"position": "tracegc.lua:7",
+		"position": "./tracegc.lua:7",
 		"reason": "attempt to index a nil value (global 'io')"
 	},
 	"math.lua": {
@@ -99,9 +97,9 @@
 	},
 	"nextvar.lua": {
 		"passed": false,
-		"printed": 8,
-		"position": "nextvar.lua:422",
-		"reason": "attempt to index a nil value (global 'package')"
+		"printed": 9,
+		"position": "nextvar.lua:489",
+		"reason": "attempt to index a nil value (global 'io')"
 	},
 	"pm.lua": {
 		"passed": false,

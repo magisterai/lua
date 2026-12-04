@@ -40,7 +40,7 @@ func collect(test testing.TB, state *lua.State) {
 
 // everything is the base and coroutine libraries and the four of this package, the way a host
 // that withholds nothing lists them.
-var everything = []lua.Library{lua.Base, lua.Coroutine, lua.Debug, String, Math, Table, UTF8}
+var everything = []lua.Library{lua.Base, lua.Coroutine, lua.Debug, lua.Package(nil), String, Math, Table, UTF8}
 
 // compiled is a chunk loaded into a fresh environment that has every library.
 func compiled(test testing.TB, state *lua.State, name, source string) (lua.Value, error) {

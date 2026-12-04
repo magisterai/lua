@@ -14,6 +14,9 @@ type Library struct {
 	name    string
 	open    func(state *State, members, environment Value) error
 	choices []choice
+	// finish runs once the whole environment is made, with the names of the libraries that
+	// went into it as tables.
+	finish func(state *State, environment Value, names []string) error
 }
 
 // a choice narrows a library to the members named, or to all but them.
@@ -58,9 +61,20 @@ func (state *State) NewEnvironment(libraries ...Library) (Value, error) {
 	if err != nil {
 		return Nil(), err
 	}
+	var names []string
 	for _, library := range libraries {
 		if err := state.openLibrary(library, environment); err != nil {
 			return Nil(), err
+		}
+		if library.name != "" {
+			names = append(names, library.name)
+		}
+	}
+	for _, library := range libraries {
+		if library.finish != nil {
+			if err := library.finish(state, environment, names); err != nil {
+				return Nil(), err
+			}
 		}
 	}
 	return environment, nil
@@ -105,11 +119,27 @@ func (state *State) openLibrary(library Library, environment Value) error {
 		if library.name != "" {
 			continue
 		}
+		if value.Kind() == TableKind {
+			// a table among a library's globals is a library within it, as package is.
+			if err := state.nameMembers(value, name+"."); err != nil {
+				return err
+			}
+		}
 		if err := state.Set(environment, key, value); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (state *State) nameMembers(table Value, prefix string) error {
+	names, err := state.memberNames(table)
+	for _, name := range names {
+		if value, _ := state.Get(table, state.intern(name)); value.Kind() == FunctionKind {
+			state.nameFunction(value, prefix+name)
+		}
+	}
+	return err
 }
 
 // memberNames lists a library's members in name order, so that a state is built the same way

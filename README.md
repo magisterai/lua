@@ -4,8 +4,8 @@ A Go implementation of Lua 5.5 for embedding, with performance and conformance d
 It compiles Lua source to validated register bytecode and runs it on explicit call frames, never on the Go stack.
 The language is complete apart from the points in [what is missing](TODO.md): coroutines, metamethods, `goto`,
 integer and float arithmetic, to-be-closed variables, and an incremental collector with weak tables and finalizers.
-The base, string, table, math, utf8, coroutine and debug libraries are provided, each opened separately. A state
-reads no files and no clock, and every call is bounded by instruction, call-depth and memory limits.
+The base, string, table, math, utf8, coroutine, debug and package libraries are provided, each opened separately.
+A state reads no files and no clock, and every call is bounded by instruction, call-depth and memory limits.
 
 The code is in five packages and one for tests. The root package `lua` is the runtime and the embedding interface:
 values, the heap and its collector, the interpreter, and the base and coroutine libraries, which are its own
@@ -55,8 +55,8 @@ use `State.Retain` when a host must keep an object alive across collection, and 
 `State.NewUserdata` wraps a Go value for a script to hold; see [userdata](documentation/architecture/userdata.md).
 
 `State.NewEnvironment` makes the table of globals a script runs with from the libraries its host lists:
-`lua.Base`, `lua.Coroutine`, `lua.Debug`, the `String`, `Table`, `Math` and `UTF8` of package `library`, and the
-host's own.
+`lua.Base`, `lua.Coroutine`, `lua.Debug`, `lua.Package`, the `String`, `Table`, `Math` and `UTF8` of package
+`library`, and the host's own.
 `Only` and `Without` narrow a library to some of its members, so an environment has exactly what was listed.
 `print` writes to the process's standard
 output unless `State.SetOutput` names another writer. `State.SetMemoryLimit` bounds the memory a state's Lua
@@ -71,7 +71,7 @@ An optional differential test runs the same source against an explicitly selecte
 LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v . ./library
 ```
 
-The ordinary suite requires no downloaded reference interpreter: the results C Lua gave for its 1,895 chunks are
+The ordinary suite requires no downloaded reference interpreter: the results C Lua gave for its 1,917 chunks are
 kept in the `testdata/conformance.json` of the root package and of `library`, and every run is compared with them.
 
 An optional [four-engine comparison](tools/reference/README.md) compiles the same workloads in this runtime,

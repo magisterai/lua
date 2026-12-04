@@ -3,7 +3,6 @@ package lua
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -77,49 +76,6 @@ func officialModule(test *testing.T, state *State, environment Value, path strin
 	return loaded.Function(0)
 }
 
-// officialRequire stands in for require, which this runtime does not have: the files could not
-// start without it. it returns an open library by name and runs the two modules that are files
-// of the suite.
-func officialRequire(test *testing.T, state *State, environment Value, directory string) HostFunction {
-	modules := map[string]Value{}
-	return func(call CallContext) (int, error) {
-		name, err := call.StringArgument(0)
-		if err != nil {
-			return 0, err
-		}
-		if module, known := modules[name]; known {
-			return call.setResults(module)
-		}
-		key, _ := state.String(name)
-		module, _ := state.Get(environment, key)
-		switch {
-		case module.Kind() != NilKind:
-		case name != "bwcoercion" && name != "tracegc":
-			return 0, fmt.Errorf("module '%s' not found", name)
-		default:
-			function, err := officialModule(test, state, environment, filepath.Join(directory, name+".lua"))
-			if err != nil {
-				return 0, fmt.Errorf("module '%s' not found: %w", name, err)
-			}
-			var destination [1]Value
-			results, err := call.Call(function, []Value{key}, destination[:0])
-			if err != nil {
-				return 0, err
-			}
-			if len(results) != 0 {
-				module = results[0]
-			}
-		}
-		reference, err := state.Retain(module)
-		if err != nil {
-			return 0, err
-		}
-		test.Cleanup(reference.Close)
-		modules[name] = module
-		return call.setResults(module)
-	}
-}
-
 func runOfficialFile(test *testing.T, directory, name string) officialOutcome {
 	state := newTestState(test)
 	printed := &lineCounter{}
@@ -130,21 +86,17 @@ func runOfficialFile(test *testing.T, directory, name string) officialOutcome {
 	if err := state.SetMemoryLimit(1 << 30); err != nil {
 		test.Fatal(err)
 	}
-	environment := fullEnvironment(test, state)
+	// nearly every file requires a library or one of the two modules that are files of the suite,
+	// which require finds in the suite's directory.
+	modules := Package(func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(directory, name)) })
+	libraries := append([]Library{Base, Coroutine, Debug, modules}, StandardLibraries...)
+	environment := newTestEnvironment(test, state, libraries...)
 	// the suite's own switches: no tests that depend on the platform, and none that run long.
 	for _, flag := range []string{"_port", "_soft", "_nomsg"} {
 		key, _ := state.String(flag)
 		if err := state.Set(environment, key, Boolean(true)); err != nil {
 			test.Fatal(err)
 		}
-	}
-	require, err := state.NewHostFunction(officialRequire(test, state, environment, directory))
-	if err != nil {
-		test.Fatal(err)
-	}
-	key, _ := state.String("require")
-	if err := state.Set(environment, key, require); err != nil {
-		test.Fatal(err)
 	}
 	function, err := officialModule(test, state, environment, filepath.Join(directory, name))
 	if err == nil {

@@ -15,10 +15,12 @@ func newTestEnvironment(test testing.TB, state *State, libraries ...Library) Val
 	return environment
 }
 
-// fullEnvironment has every library, the way a host that withholds nothing makes one.
+// fullEnvironment has every library, the way a host that withholds nothing makes one, short of
+// giving require a way to read files.
 func fullEnvironment(test testing.TB, state *State) Value {
 	test.Helper()
-	return newTestEnvironment(test, state, append([]Library{Base, Coroutine, Debug}, StandardLibraries...)...)
+	libraries := append([]Library{Base, Coroutine, Debug, Package(nil)}, StandardLibraries...)
+	return newTestEnvironment(test, state, libraries...)
 }
 
 // a host that makes environments and lets them go is not left holding the names of their functions.

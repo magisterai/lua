@@ -15,23 +15,20 @@ file that gets further passes and says so; `LUA_UPDATE_BASELINE=1` rewrites the 
 kept.
 
 The runner sets the suite's own switches `_port`, `_soft`, and `_nomsg`, which turn off tests that depend on the
-platform or run long. It also supplies a stand-in for `require`, which this runtime does not have and which
-nearly every file calls in its first lines. The stand-in returns an open library by name, runs the two modules
-that are files of the suite, and returns an empty table for `debug`, so that a file runs until it first uses a
-debug function. Without it, 15 files would stop at line 6 and say nothing more.
+platform or run long. Nearly every file calls `require` in its first lines, for a library or for one of the two
+modules that are files of the suite, and the runner lets the package library read the suite's directory.
 
 Eight files are not run: the driver, the tests of the standalone interpreter, of the C API and of the C
 allocator, two that need gigabytes, and two that are modules.
 
 ## Record
 
-Eleven files of 26 finish: `big.lua`, `calls.lua`, `code.lua`, `constructs.lua`, `gc.lua`, `gengc.lua`,
-`goto.lua`, `math.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops the rest, by cause:
+Twelve files of 26 finish: `big.lua`, `bitwise.lua`, `calls.lua`, `code.lua`, `constructs.lua`, `gc.lua`,
+`gengc.lua`, `goto.lua`, `math.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops the rest, by cause:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| `io`, `os` | attrib, cstack, errors, events, files, locals, sort, strings | missing libraries |
-| `package` | bitwise, nextvar | missing library |
+| `io`, `os` | attrib, cstack, errors, events, files, locals, nextvar, sort, strings | missing libraries |
 | Debug hooks | db | missing functions |
 | A coroutine closing itself from a host callback | coroutine | missing |
 | The iterator of `gmatch` has no upvalue | closure | difference |

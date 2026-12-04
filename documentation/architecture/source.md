@@ -72,6 +72,24 @@ kept from, so a host that does not trust a script leaves it out. The list is rea
 
 The environment is an ordinary table, which the host can go on to edit with `State.Get` and `State.Set`.
 
+### Modules
+
+`lua.Package(read)` is the package library: `require` and the table `package`. A state reads no files, so
+`read` is how the host lets a module be found. `require` makes file names of a module's name with
+`package.path`, as C Lua does, and asks `read` for each until one exists:
+
+```go
+modules := lua.Package(os.ReadFile)                                    // files beside the program
+embedded := lua.Package(func(name string) ([]byte, error) {            // or files built into it
+    return fs.ReadFile(scripts, strings.TrimPrefix(name, "./"))
+})
+```
+
+The path is `./?.lua;./?/init.lua` until a host or a script sets another. With a nil `read`, `require` finds
+only what `package.preload` and `package.loaded` hold, which is where a host puts modules of its own. The
+libraries an environment is made with are in `package.loaded`, so `require("string")` returns the table.
+Compiling a module is charged to the instruction budget as `load` charges it. There are no C modules.
+
 Two things are per state and not per environment. A string has the methods and arithmetic of the string library
 opened last, in every environment of the state: a script that must have none needs a state in which the library
 was never opened, and a host that runs scripts apart in one state closes the metatable strings share by setting

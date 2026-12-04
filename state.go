@@ -3,8 +3,8 @@
 // A host compiles source to a Program, which belongs to no state and can be shared. A State is
 // one Lua world: its heap, its threads, and its limits on instructions, call depth and memory. A
 // state starts with no library. NewEnvironment makes the table of globals a script runs with from
-// the libraries the host lists, whole or in part: Base, Coroutine and Debug here, the string,
-// table, math and utf8 libraries of package library, and the host's own. The host then loads a program with
+// the libraries the host lists, whole or in part: Base, Coroutine, Debug and Package here, the
+// string, table, math and utf8 libraries of package library, and the host's own. The host then loads a program with
 // that environment and calls the function it gets.
 //
 // A Value is a number, a boolean or nil held inline, or a handle to an object of one state. A

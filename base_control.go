@@ -105,23 +105,43 @@ func baseLoad(call CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	environment := call.Captured(0)
+	if call.argumentCount >= 4 {
+		environment = call.Argument(3)
+	}
+	function, failure, err := call.loadChunk(source.String(), name, mode, environment)
+	if err != nil {
+		return 0, err
+	}
+	if failure != "" {
+		return fail(failure)
+	}
+	return call.setResults(function)
+}
+
+// loadChunk makes a function of source text or of a binary chunk, with environment as its first
+// upvalue. failure is the message for a chunk that cannot be loaded, which load returns and
+// require raises; err is what stops the call.
+func (call CallContext) loadChunk(source, name, mode string, environment Value) (function Value, failure string,
+	err error) {
+	thread := call.thread
 	// a binary chunk begins with a byte no source text begins with, as in the reference.
-	binary, kind := strings.HasPrefix(source.String(), bytecode.Signature[:1]), "text"
+	binary, kind := strings.HasPrefix(source, bytecode.Signature[:1]), "text"
 	if binary {
 		kind = "binary"
 	}
 	if !strings.Contains(mode, kind[:1]) {
-		return fail("attempt to load a " + kind + " chunk (mode is '" + mode + "')")
+		return Nil(), "attempt to load a " + kind + " chunk (mode is '" + mode + "')", nil
 	}
 	// compiling is work the instruction budget would not otherwise see.
-	if cost := uint64(source.Len()); cost >= thread.remaining {
-		return 0, ErrInstructionLimit
+	if cost := uint64(len(source)); cost >= thread.remaining {
+		return Nil(), "", ErrInstructionLimit
 	} else {
 		thread.remaining -= cost
 	}
 	var program *Program
 	if binary {
-		if program, err = Undump([]byte(source.String())); err != nil {
+		if program, err = Undump([]byte(source)); err != nil {
 			// the reference names a binary chunk that has no name of its own this way.
 			described := "binary string"
 			if strings.HasPrefix(name, "@") || strings.HasPrefix(name, "=") {
@@ -129,33 +149,28 @@ func baseLoad(call CallContext) (int, error) {
 			} else if !strings.HasPrefix(name, bytecode.Signature[:1]) {
 				described = name
 			}
-			return fail(described + ": " + err.Error())
+			return Nil(), described + ": " + err.Error(), nil
 		}
-	} else if program, err = compileChunk(chunkDisplayName(name), name, source.String()); err != nil {
-		return fail(scriptMessage(err))
-	}
-	environment := call.Captured(0)
-	if call.argumentCount >= 4 {
-		environment = call.Argument(3)
+	} else if program, err = compileChunk(chunkDisplayName(name), name, source); err != nil {
+		return Nil(), scriptMessage(err), nil
 	}
 	// the code is charged when its first function is created; make room for it here, where a
 	// collection is safe.
 	if err := thread.reserveForHost(codeFootprint(program.code)); err != nil {
-		return 0, err
+		return Nil(), "", err
 	}
 	loaded, err := thread.State.load(program, environment)
 	if err != nil {
 		if errors.Is(err, ErrMemoryLimit) {
-			return 0, err
+			return Nil(), "", err
 		}
-		return fail(err.Error())
+		return Nil(), err.Error(), nil
 	}
 	defer loaded.Close()
-	function, err := loaded.Function(0)
-	if err != nil {
-		return fail(err.Error())
+	if function, err = loaded.Function(0); err != nil {
+		return Nil(), err.Error(), nil
 	}
-	return call.setResults(thread.hold(function))
+	return thread.hold(function), "", nil
 }
 
 // maximumLoadedSource matches the compiler's own limit on one source input.
