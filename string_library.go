@@ -34,7 +34,7 @@ func (state *State) OpenString(environment Value) error {
 		{"len", stringLength}, {"sub", stringSub}, {"upper", stringUpper}, {"lower", stringLower},
 		{"rep", stringRepeat}, {"reverse", stringReverse}, {"byte", stringByte}, {"char", stringChar},
 		{"format", stringFormat}, {"find", stringFind}, {"match", stringMatch}, {"gmatch", stringGlobalMatch},
-		{"gsub", stringSubstitute},
+		{"gsub", stringSubstitute}, {"pack", stringPack}, {"unpack", stringUnpack}, {"packsize", stringPackSize},
 	}); err != nil {
 		return err
 	}

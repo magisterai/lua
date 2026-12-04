@@ -2,9 +2,9 @@
 
 `State.OpenString(environment)` installs the table `string` and makes it the `__index` of a metatable that every
 string shares, so `s:upper()` and `("x"):rep(3)` work. It provides `byte`, `char`, `find`, `format`, `gmatch`,
-`gsub`, `len`, `lower`, `match`, `rep`, `reverse`, `sub`, and `upper`. Results and error messages were compared
-with C Lua 5.5.1 case by case; see [conformance](core-language.md#conformance). What is missing is listed in
-[TODO.md](../../TODO.md).
+`gsub`, `len`, `lower`, `match`, `pack`, `packsize`, `rep`, `reverse`, `sub`, `unpack`, and `upper`. Results
+and error messages were compared with C Lua 5.5.1 case by case; see
+[conformance](core-language.md#conformance). What is missing is listed in [TODO.md](../../TODO.md).
 
 ## Strings and their metatable
 
@@ -47,6 +47,17 @@ same messages: character classes, sets, the four repetition suffixes, anchors, c
 back references, `%b`, and `%f`. Like the original it recurses for alternatives, to a depth of 200, and holds at
 most 32 captures. `gmatch` returns a new function for each call, whose state is the subject, the pattern, and
 two positions held in a Go closure; nothing in it needs tracing.
+
+## Packing
+
+`pack`, `unpack`, and `packsize` follow the reference implementation option by option, including alignment with
+`!` and `X`, integers of up to 16 bytes, and its error messages. One thing is fixed where C leaves it to the
+machine: the "native" sizes are those of a 64-bit C compiler (`int` 4, `long` 8, `size_t` 8) and the native byte
+order is little endian, everywhere. A string packed on one machine reads the same on another.
+
+Each option is charged to the instruction budget, and so are the bytes of every string read or written. The
+buffer a result is built in is reserved against the state's memory limit as it grows, so a format such as
+`c999999999` cannot make Go allocate what the state may not hold.
 
 ## Limits
 

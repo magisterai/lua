@@ -23,24 +23,23 @@ debug function. Without it, 15 files would stop at line 6 and say nothing more.
 Eight files are not run: the driver, the tests of the standalone interpreter, of the C API and of the C
 allocator, two that need gigabytes, and two that are modules.
 
-## First record
+## Record
 
-Two files of 26 finish: `big.lua` and `code.lua`. What stops the others, by cause:
+Five files of 26 finish: `big.lua`, `code.lua`, `math.lua`, `tpack.lua`, and `vararg.lua`. The first record had
+two; named vararg tables and `string.pack` brought the other three. What stops the rest, by cause:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| `string.packsize`, `pack`, `unpack` | bitwise, math, sort, tpack | missing library functions |
-| Named vararg table, `function f(...t)` | db, locals, strings, vararg | missing Lua 5.5 syntax |
-| `debug` functions (`upvalueid`, `getinfo`) | closure, goto, literals | missing library |
-| `io`, `os` | attrib, cstack, events, files | missing libraries |
-| `coroutine` | coroutine, gengc | missing language feature |
+| `debug` functions | closure, db, goto, literals, sort | missing library |
+| `io`, `os` | attrib, cstack, events, files, locals | missing libraries |
+| `coroutine` | coroutine, gengc, strings | missing language feature |
+| `package` | bitwise, nextvar | missing library |
 | `utf8` | pm, utf8 | missing library |
 | Syntax error messages differ from C Lua's | constructs, errors | difference |
 | `collectgarbage` modes | gc | missing options |
 | Stack overflow cannot be caught | calls | difference |
-| `package` | nextvar | missing library |
 
-`math.lua` runs to line 1,127 of 1,145, and `nextvar.lua` to line 422 of 957.
+Each file stops at its first obstacle, so more lie behind these.
 
 ## Bugs it found
 
@@ -50,3 +49,6 @@ Two were fixed in the change that added the runner:
   scanner rejected anything above `10FFFF`, and surrogates.
 - **Length of a sparse table.** For a table whose keys are the powers of two, `#t` was a border near 2^62, and a
   loop up to it never finished. The probe now doubles with a random low bit, as the reference's does.
+
+A third came with `string.pack`: `table.create(0, n)` for an `n` above 2^30 now fails with `table overflow`, the
+reference's message.

@@ -11,9 +11,9 @@
 	},
 	"bitwise.lua": {
 		"passed": false,
-		"printed": 1,
-		"position": "bitwise.lua:8",
-		"reason": "attempt to call a nil value (field 'packsize')"
+		"printed": 2,
+		"position": "bitwise.lua:102",
+		"reason": "attempt to index a nil value (global 'package')"
 	},
 	"calls.lua": {
 		"passed": false,
@@ -104,10 +104,8 @@
 		"reason": "attempt to index a nil value (global 'io')"
 	},
 	"math.lua": {
-		"passed": false,
-		"printed": 12,
-		"position": "math.lua:1127",
-		"reason": "attempt to call a nil value (field 'packsize')"
+		"passed": true,
+		"printed": 13
 	},
 	"nextvar.lua": {
 		"passed": false,
@@ -123,9 +121,9 @@
 	},
 	"sort.lua": {
 		"passed": false,
-		"printed": 2,
-		"position": "sort.lua:38",
-		"reason": "attempt to call a nil value (field 'packsize')"
+		"printed": 3,
+		"position": "sort.lua:78",
+		"reason": "attempt to call a nil value (field 'getmetatable')"
 	},
 	"strings.lua": {
 		"passed": false,
@@ -134,10 +132,8 @@
 		"reason": "attempt to index a nil value (global 'coroutine')"
 	},
 	"tpack.lua": {
-		"passed": false,
-		"printed": 1,
-		"position": "tpack.lua:13",
-		"reason": "attempt to call a nil value (local 'packsize')"
+		"passed": true,
+		"printed": 11
 	},
 	"utf8.lua": {
 		"passed": false,

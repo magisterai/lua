@@ -91,6 +91,18 @@ list beside locals and own no register. A name with no declaration of its own is
 makes assignment a compile error. An initialization (`global x = 1`, `global function f`) checks at run time that
 the global is not already defined.
 
+## Vararg tables
+
+Lua 5.5 lets a function name the table of its extra arguments: `function f(...t)`. The name is a read-only
+local, `t.n` is the count, and once the table exists the expression `...` reads from it, so a function that
+changes `t` changes what `...` yields.
+
+Most such functions only index the table. For those no table is created: `t[i]` and `t.n` read the arguments
+where they lie on the stack, and a call allocates nothing. The compiler finds out which kind a function is by
+trying: it compiles the function as if the table were never needed, and a use of the name other than indexing
+it abandons that attempt and compiles the function again with a real table, created on entry. Capturing the
+name in a nested function, assigning it to a variable, passing it, and using it as `_ENV` all need the table.
+
 ## To-be-closed variables
 
 `MarkClose` records the stack index of a variable whose value is not nil or false, after checking that it has a
@@ -126,7 +138,7 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`conformance_test.go` runs 1,096 chunks and compares each result, or the fact of an error, with what C Lua
+`conformance_test.go` runs 1,215 chunks and compares each result, or the fact of an error, with what C Lua
 5.5.1 returned. The reference results are recorded in `testdata/conformance.json`, so the ordinary suite needs no
 interpreter. With `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with
 `LUA_UPDATE_GOLDEN=1` rewrites it. The reference loads each chunk under the name this runtime compiles it with,
