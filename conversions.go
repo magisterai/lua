@@ -140,8 +140,16 @@ func (state *State) ToNumber(value Value) (Value, bool) {
 // ToText is the text of a value Lua accepts wherever it wants a string: a string, or a number
 // as tostring writes it.
 func (state *State) ToText(value Value) (string, bool) {
-	if state.validate(value) != nil {
+	if value.Kind() == StringKind {
+		// one look at the string finds whether it is alive and what it says.
+		slot := resolveSlot(state, &state.strings, value, StringKind)
+		if slot == nil {
+			return "", false
+		}
+		return slot.value.text, true
+	}
+	if state.closed {
 		return "", false
 	}
-	return state.stringOrNumber(value)
+	return numberText(value)
 }

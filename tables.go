@@ -119,12 +119,19 @@ func (state *State) Get(tableValue, key Value) (Value, error) {
 	if err := state.validate(key); err != nil {
 		return Nil(), err
 	}
-	key, err := canonicalKey(key)
-	if err != nil {
-		// Reading with nil or NaN is a miss; assigning such keys is an error.
-		return Nil(), nil
+	if !plainKey(key) {
+		canonical, err := canonicalKey(key)
+		if err != nil {
+			// reading with nil or NaN is a miss; assigning such keys is an error.
+			return Nil(), nil
+		}
+		key = canonical
 	}
-	return table.get(key), nil
+	// get's two steps are written out, so that an element of the array part costs no second call.
+	if slot := table.arraySlot(key); slot != nil {
+		return *slot, nil
+	}
+	return table.entries.get(key), nil
 }
 
 // arraySlot is the only rule deciding whether a canonical key addresses the array part.
@@ -169,9 +176,20 @@ func (state *State) Set(tableValue, key, value Value) error {
 	if err := state.validate(value); err != nil {
 		return err
 	}
-	key, err := canonicalKey(key)
-	if err != nil {
-		return err
+	if !plainKey(key) {
+		canonical, err := canonicalKey(key)
+		if err != nil {
+			return err
+		}
+		key = canonical
+	}
+	// store's first case is written out, so that an element of the array part costs no second call.
+	if slot := table.arraySlot(key); slot != nil {
+		if state.thread.marking {
+			state.barrier(value)
+		}
+		*slot = value
+		return nil
 	}
 	return state.store(table, key, value)
 }

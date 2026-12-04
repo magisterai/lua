@@ -108,7 +108,16 @@ func (state *State) markOf(value Value) *bool {
 	return nil
 }
 
+// validate is short enough to inline, so that checking a number or a boolean, which most values
+// passed in are, costs a comparison and no call.
 func (state *State) validate(value Value) error {
+	if value.isObject() || state.closed {
+		return state.validateObject(value)
+	}
+	return nil
+}
+
+func (state *State) validateObject(value Value) error {
 	if state.closed {
 		return ErrClosedState
 	}

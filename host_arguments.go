@@ -69,9 +69,12 @@ func (call CallContext) OptionalString(index int, fallback string) (string, erro
 
 // IntegerArgument accepts an integer, a float with an integer value, or a string spelling one.
 func (call CallContext) IntegerArgument(index int) (int64, error) {
-	number, err := call.NumberArgument(index)
-	if err != nil {
-		return 0, err
+	if !call.active() {
+		return 0, ErrInactiveCallContext
+	}
+	number, valid := call.thread.coerced(call.argument(index))
+	if !valid {
+		return 0, call.ArgumentTypeError(index, "number")
 	}
 	if number.Kind() == IntegerKind {
 		return int64(number.payload), nil

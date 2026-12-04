@@ -11,10 +11,8 @@ func (call CallContext) checked(values ...Value) error {
 		return ErrInactiveCallContext
 	}
 	for _, value := range values {
-		if value.isObject() {
-			if err := call.thread.validate(value); err != nil {
-				return err
-			}
+		if err := call.thread.validate(value); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -63,10 +61,16 @@ func (call CallContext) Assign(container, key, value Value) error {
 
 // LessThan is the < operator: numbers and strings compare directly, and anything else goes to __lt.
 func (call CallContext) LessThan(left, right Value) (bool, error) {
-	if err := call.checked(left, right); err != nil {
-		return false, err
+	if !call.active() {
+		return false, ErrInactiveCallContext
 	}
 	thread := call.thread
+	if err := thread.validate(left); err != nil {
+		return false, err
+	}
+	if err := thread.validate(right); err != nil {
+		return false, err
+	}
 	less, err := thread.lessThan(left, right)
 	if err == nil {
 		return less, nil
@@ -118,10 +122,26 @@ func (call CallContext) Length(value Value) (int64, error) {
 // Return makes values the function's results, the first at index zero, and returns their count,
 // so that a host function can end with "return call.Return(...)".
 func (call CallContext) Return(values ...Value) (int, error) {
-	if err := call.checked(values...); err != nil {
-		return 0, err
+	if !call.active() {
+		return 0, ErrInactiveCallContext
 	}
-	return call.setResults(values...)
+	// the check and the store are written out here, not left to checked and setResults: a library
+	// function returns through this on every call, and most of what is returned is a number.
+	thread := call.thread
+	for _, value := range values {
+		if err := thread.validate(value); err != nil {
+			return 0, err
+		}
+	}
+	extent := call.base + len(values)
+	if extent > thread.stackTop {
+		previous := thread.stackTop
+		thread.resizeStack(extent)
+		clear(thread.stack[previous:extent])
+	}
+	copy(thread.stack[call.base:], values)
+	thread.hostExtent = max(thread.hostExtent, extent)
+	return len(values), nil
 }
 
 // ReturnString makes text the function's one result. Its length is charged to the instruction
