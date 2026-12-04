@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"magisterai/lua"
+	"magisterai/lua/library"
 )
 
 // a host compiles a chunk once, gives a state the libraries it should have and a function of
@@ -12,7 +13,7 @@ func Example() {
 	program, err := lua.Compile("total.lua", `
 		local total = 0
 		for _, number in ipairs({...}) do total = total + double(number) end
-		return "total", total
+		return ("total"):upper(), total
 	`)
 	if err != nil {
 		panic(err)
@@ -21,6 +22,9 @@ func Example() {
 	defer state.Close()
 	environment, _ := state.NewTable(0)
 	if err := state.OpenBase(environment); err != nil {
+		panic(err)
+	}
+	if err := library.OpenString(state, environment); err != nil {
 		panic(err)
 	}
 	double, _ := state.NewHostFunction(func(call lua.CallContext) (int, error) {
@@ -44,5 +48,5 @@ func Example() {
 	label, _ := state.Text(results[0])
 	total, _ := results[1].Integer()
 	fmt.Println(label, total)
-	// Output: total 12
+	// Output: TOTAL 12
 }

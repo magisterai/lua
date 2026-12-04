@@ -4,6 +4,7 @@ import (
 	reference "github.com/yuin/gopher-lua"
 	implementation "magisterai/lua"
 	"magisterai/lua/internal/benchmarks"
+	"magisterai/lua/library"
 )
 
 func prepareCurrent(name string) (func(), func()) {
@@ -17,7 +18,7 @@ func prepareCurrent(name string) (func(), func()) {
 		check(state.OpenBase(environment))
 	}
 	if specification.Strings {
-		check(state.OpenString(environment))
+		check(library.OpenString(state, environment))
 	}
 	loaded, err := state.LoadWithEnvironment(program, environment)
 	check(err)

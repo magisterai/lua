@@ -2,6 +2,8 @@ package lua
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"strconv"
 )
 
@@ -25,13 +27,13 @@ func (state *State) OpenBase(environment Value) error {
 			return err
 		}
 	}
-	if err := state.install(table, "", []LibraryFunction{
-		{"error", baseError}, {"pcall", baseProtectedCall}, {"pairs", basePairs}, {"ipairs", baseArrayPairs},
-		{"setmetatable", baseSetMetatable}, {"getmetatable", baseGetMetatable}, {"rawget", baseRawGet},
-		{"rawset", baseRawSet}, {"rawequal", baseRawEqual}, {"rawlen", baseRawLength}, {"type", baseType},
-		{"tostring", baseToString}, {"tonumber", baseToNumber}, {"select", baseSelect}, {"assert", baseAssert},
-		{"print", basePrint}, {"xpcall", baseHandledCall}, {"collectgarbage", baseCollectGarbage},
-		{"load", baseLoad}, {"warn", baseWarn},
+	if err := state.install(table, "", map[string]HostFunction{
+		"error": baseError, "pcall": baseProtectedCall, "pairs": basePairs, "ipairs": baseArrayPairs,
+		"setmetatable": baseSetMetatable, "getmetatable": baseGetMetatable, "rawget": baseRawGet,
+		"rawset": baseRawSet, "rawequal": baseRawEqual, "rawlen": baseRawLength, "type": baseType,
+		"tostring": baseToString, "tonumber": baseToNumber, "select": baseSelect, "assert": baseAssert,
+		"print": basePrint, "xpcall": baseHandledCall, "collectgarbage": baseCollectGarbage,
+		"load": baseLoad, "warn": baseWarn,
 	}); err != nil {
 		return err
 	}
@@ -45,16 +47,10 @@ func (state *State) OpenBase(environment Value) error {
 	return state.store(table, state.intern("next"), state.libraries.iterators.next)
 }
 
-// LibraryFunction is a host function and the name a library gives it.
-type LibraryFunction struct {
-	Name     string
-	Function HostFunction
-}
-
 // OpenLibrary creates a table of functions and stores it in environment under name, as each
 // standard library is installed. A function's error messages then name it as "name.function".
 // It returns the library's table, for the constants a library adds.
-func (state *State) OpenLibrary(environment Value, name string, functions []LibraryFunction) (Value, error) {
+func (state *State) OpenLibrary(environment Value, name string, functions map[string]HostFunction) (Value, error) {
 	table, err := state.table(environment)
 	if err != nil {
 		return Nil(), err
@@ -69,20 +65,21 @@ func (state *State) OpenLibrary(environment Value, name string, functions []Libr
 	return library, state.install(&state.tables.at(library.index()).value, name+".", functions)
 }
 
-// install creates a library's functions in a table and records the name each is known by.
-func (state *State) install(table *tableObject, prefix string, functions []LibraryFunction) error {
+// install creates a library's functions in a table and records the name each is known by. it
+// goes by name order, so that a state is built the same way every time.
+func (state *State) install(table *tableObject, prefix string, functions map[string]HostFunction) error {
 	if state.libraries.functionNames == nil {
 		state.libraries.functionNames = make(map[Value]string)
 	}
-	for _, entry := range functions {
-		function, err := state.NewHostFunction(entry.Function)
+	for _, name := range slices.Sorted(maps.Keys(functions)) {
+		function, err := state.NewHostFunction(functions[name])
 		if err != nil {
 			return err
 		}
-		if err := state.store(table, state.intern(entry.Name), function); err != nil {
+		if err := state.store(table, state.intern(name), function); err != nil {
 			return err
 		}
-		state.libraries.functionNames[function] = prefix + entry.Name
+		state.libraries.functionNames[function] = prefix + name
 	}
 	return nil
 }

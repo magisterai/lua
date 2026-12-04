@@ -90,16 +90,21 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 
 ## Code structure
 
-- **The libraries share the runtime's package** and are written against its internals, not against the
-  interface an embedder's host functions get. Moving them out needs that interface to grow first: argument
-  checks, metamethod-aware access, a way to charge the instruction budget, and scoped roots.
+- **The base and coroutine libraries are part of the runtime's package**, because they are written with its
+  internals: a protected call is a continuation of a frame, and a coroutine is a thread.
+- **The libraries of package `library` go through checked calls**: a table read or write, a comparison and each
+  result checks that its values belong to the state and are alive. Nothing of this has been measured yet. If it
+  costs too much, the candidates are a table read and write for a table already checked, and results in bulk.
+  `CallContext.Spend` is eight units of the compiler's cost over what inlines into a library function.
+- **Package `library` has no tests in its own directory.** The root package's tests reach it through a hook
+  and cover it there, with the comparison against C Lua.
 - `execution.go` is one function and stands at 514 lines against the 500-line target. Shortening it changes the
   hottest code in the runtime, so it waits for a measured change.
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.
 - The compiler emits a jump to the next instruction after the body of an `if` without `else`, and a final
   return that nothing reaches. `Program.Listing` shows both.
-- The revision that typed the syntax tree, introduced the operation table and regrouped `State` was checked by
-  tests and by the compiler's inlining report, not by benchmarks.
+- The revisions that typed the syntax tree, introduced the operation table, regrouped `State` and moved four
+  libraries to their own package were checked by tests and by the compiler's inlining report, not by benchmarks.
 
 ## Limits that are deliberate
 

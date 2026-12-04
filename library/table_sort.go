@@ -1,8 +1,10 @@
-package lua
+package library
 
 import (
 	"math"
 	"math/rand/v2"
+
+	"magisterai/lua"
 )
 
 // the sort is the reference implementation's quicksort, step for step, so that elements that
@@ -11,7 +13,7 @@ import (
 // metamethods, exactly as the reference does.
 type sorter struct {
 	items      sequence
-	comparator Value
+	comparator lua.Value
 	// scratch is the result index of three slots that keep the values in hand reachable while
 	// a comparison function or a metamethod runs.
 	scratch int
@@ -19,7 +21,7 @@ type sorter struct {
 
 const sortRandomizeAbove = 100
 
-func tableSort(call CallContext) (int, error) {
+func tableSort(call lua.CallContext) (int, error) {
 	items, err := newSequence(call, 0, sequenceRead|sequenceWrite|sequenceLength)
 	if err != nil {
 		return 0, err
@@ -35,7 +37,7 @@ func tableSort(call CallContext) (int, error) {
 		return 0, call.ArgumentError(0, "array too big")
 	}
 	comparator := call.Argument(1)
-	if comparator.Kind() != NilKind && comparator.Kind() != FunctionKind {
+	if comparator.Kind() != lua.NilKind && comparator.Kind() != lua.FunctionKind {
 		return 0, call.ArgumentTypeError(1, "function")
 	}
 	// the three values being compared live in result slots past the arguments, where the
@@ -45,7 +47,7 @@ func tableSort(call CallContext) (int, error) {
 }
 
 // get reads an element into a scratch slot.
-func (sorting *sorter) get(index int64, slot int) (Value, error) {
+func (sorting *sorter) get(index int64, slot int) (lua.Value, error) {
 	value, err := sorting.items.get(index)
 	if err != nil {
 		return value, err
@@ -54,19 +56,19 @@ func (sorting *sorter) get(index int64, slot int) (Value, error) {
 }
 
 // set2 writes two elements, as the reference's helper of that name does.
-func (sorting *sorter) set2(first int64, firstValue Value, second int64, secondValue Value) error {
+func (sorting *sorter) set2(first int64, firstValue lua.Value, second int64, secondValue lua.Value) error {
 	if err := sorting.items.set(first, firstValue); err != nil {
 		return err
 	}
 	return sorting.items.set(second, secondValue)
 }
 
-func (sorting *sorter) less(left, right Value) (bool, error) {
+func (sorting *sorter) less(left, right lua.Value) (bool, error) {
 	call := sorting.items.call
-	if sorting.comparator.Kind() == NilKind {
+	if sorting.comparator.Kind() == lua.NilKind {
 		return call.LessThan(left, right)
 	}
-	arguments, destination := [2]Value{left, right}, [1]Value{}
+	arguments, destination := [2]lua.Value{left, right}, [1]lua.Value{}
 	results, err := call.Call(sorting.comparator, arguments[:], destination[:0])
 	if err != nil {
 		return false, err
@@ -81,10 +83,10 @@ func (sorting *sorter) invalidOrder() error {
 
 // partition arranges the elements between lower and upper around the pivot, which the caller
 // has put at upper-1, and returns where the pivot ends up.
-func (sorting *sorter) partition(lower, upper int64, pivot Value) (int64, error) {
+func (sorting *sorter) partition(lower, upper int64, pivot lua.Value) (int64, error) {
 	left, right := lower, upper-1
 	for {
-		var leftValue, rightValue Value
+		var leftValue, rightValue lua.Value
 		for {
 			left++
 			var err error

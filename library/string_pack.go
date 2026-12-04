@@ -1,9 +1,11 @@
-package lua
+package library
 
 import (
 	"fmt"
 	"math"
 	"strings"
+
+	"magisterai/lua"
 )
 
 // string.pack, string.unpack, and string.packsize, after the reference implementation. the
@@ -31,7 +33,7 @@ const (
 )
 
 type packFormat struct {
-	call         CallContext
+	call         lua.CallContext
 	text         string
 	position     int
 	littleEndian bool
@@ -198,7 +200,7 @@ func (format *packFormat) unpackInteger(data string, size int, signed bool) (int
 	return int64(value), nil
 }
 
-func floatArgument(call CallContext, index int) (float64, error) {
+func floatArgument(call lua.CallContext, index int) (float64, error) {
 	number, err := call.NumberArgument(index)
 	if err != nil {
 		return 0, err
@@ -207,7 +209,7 @@ func floatArgument(call CallContext, index int) (float64, error) {
 	return float, nil
 }
 
-func stringPack(call CallContext) (int, error) {
+func stringPack(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -223,10 +225,10 @@ func stringPack(call CallContext) (int, error) {
 		if size+padding > packMaximumSize-total {
 			return 0, call.ArgumentError(argument, "result too long")
 		}
-		if total += padding + size; total > MaximumStringBytes {
-			return 0, ErrTooLarge
+		if total += padding + size; total > lua.MaximumStringBytes {
+			return 0, lua.ErrTooLarge
 		}
-		if err := spend(call, int(padding+size)+BytesPerInstruction); err != nil {
+		if err := spend(call, int(padding+size)+lua.BytesPerInstruction); err != nil {
 			return 0, err
 		}
 		// the buffer is go's memory until the result exists; it may not outgrow the state's limit.
@@ -305,14 +307,14 @@ func stringPack(call CallContext) (int, error) {
 		default:
 			argument--
 		}
-		if total > MaximumStringBytes {
-			return 0, ErrTooLarge
+		if total > lua.MaximumStringBytes {
+			return 0, lua.ErrTooLarge
 		}
 	}
 	return call.ReturnBytes(buffer)
 }
 
-func stringPackSize(call CallContext) (int, error) {
+func stringPackSize(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -335,10 +337,10 @@ func stringPackSize(call CallContext) (int, error) {
 	if err := spend(call, len(text)); err != nil {
 		return 0, err
 	}
-	return call.Return(Integer(total))
+	return call.Return(lua.Integer(total))
 }
 
-func stringUnpack(call CallContext) (int, error) {
+func stringUnpack(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -366,26 +368,26 @@ func stringUnpack(call CallContext) (int, error) {
 			return 0, call.ArgumentError(1, "data string too short")
 		}
 		position += padding
-		if results >= MaximumCallValues-1 {
+		if results >= lua.MaximumCallValues-1 {
 			return 0, call.RaiseString("stack overflow (too many results)")
 		}
-		if err := spend(call, int(size)+BytesPerInstruction); err != nil {
+		if err := spend(call, int(size)+lua.BytesPerInstruction); err != nil {
 			return 0, err
 		}
-		result, produced := Nil(), true
+		result, produced := lua.Nil(), true
 		switch kind {
 		case packSigned, packUnsigned:
 			value, err := format.unpackInteger(data[position:position+size], int(size), kind == packSigned)
 			if err != nil {
 				return 0, err
 			}
-			result = Integer(value)
+			result = lua.Integer(value)
 		case packFloat:
 			bits, _ := format.unpackInteger(data[position:position+4], 4, false)
-			result = CanonicalFloat(float64(math.Float32frombits(uint32(bits))))
+			result = lua.CanonicalFloat(float64(math.Float32frombits(uint32(bits))))
 		case packDouble:
 			bits, _ := format.unpackInteger(data[position:position+8], 8, false)
-			result = CanonicalFloat(math.Float64frombits(uint64(bits)))
+			result = lua.CanonicalFloat(math.Float64frombits(uint64(bits)))
 		case packFixedString:
 			if result, err = state.String(data[position : position+size]); err != nil {
 				return 0, err
@@ -428,7 +430,7 @@ func stringUnpack(call CallContext) (int, error) {
 		}
 		position += size
 	}
-	if err := call.SetResult(results, Integer(position+1)); err != nil {
+	if err := call.SetResult(results, lua.Integer(position+1)); err != nil {
 		return 0, err
 	}
 	return results + 1, nil

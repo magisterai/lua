@@ -1,10 +1,12 @@
-package lua
+package library
 
 import (
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
+
+	"magisterai/lua"
 )
 
 // a conversion specification as C's printf reads it. Lua allows at most two digits each of
@@ -103,7 +105,7 @@ func (specification *formatSpecification) goFormat(verb byte) string {
 	return format + string(verb)
 }
 
-func stringFormat(call CallContext) (int, error) {
+func stringFormat(call lua.CallContext) (int, error) {
 	format, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -133,8 +135,8 @@ func stringFormat(call CallContext) (int, error) {
 		if result, err = formatItem(call, result, &specification, argument); err != nil {
 			return 0, err
 		}
-		if len(result) > MaximumStringBytes {
-			return 0, ErrTooLarge
+		if len(result) > lua.MaximumStringBytes {
+			return 0, lua.ErrTooLarge
 		}
 	}
 	return call.ReturnBytes(result)
@@ -142,7 +144,7 @@ func stringFormat(call CallContext) (int, error) {
 
 // formatItem appends one converted argument. the two commonest conversions, a plain %d and a
 // plain %s, are written without go's fmt.
-func formatItem(call CallContext, result []byte, specification *formatSpecification, argument int) ([]byte, error) {
+func formatItem(call lua.CallContext, result []byte, specification *formatSpecification, argument int) ([]byte, error) {
 	plain := len(specification.body) == 1
 	if plain && (specification.verb == 'd' || specification.verb == 'i') {
 		integer, err := call.IntegerArgument(argument)
@@ -157,7 +159,7 @@ func formatItem(call CallContext, result []byte, specification *formatSpecificat
 	return append(result, text...), err
 }
 
-func formatted(call CallContext, specification *formatSpecification, argument int) (string, error) {
+func formatted(call lua.CallContext, specification *formatSpecification, argument int) (string, error) {
 	fail := func(err error) (string, error) { return "", call.RaiseString(err.Error()) }
 	switch verb := specification.verb; verb {
 	case 'c':
@@ -209,7 +211,7 @@ func formatted(call CallContext, specification *formatSpecification, argument in
 		if err := specification.check(minimalFlags, false); err != nil {
 			return fail(err)
 		}
-		if value := call.Argument(argument); value.Kind() >= TableKind {
+		if value := call.Argument(argument); value.Kind() >= lua.TableKind {
 			return specification.pad(fmt.Sprintf("0x%014x", value.Identity())), nil
 		}
 		return specification.pad("(null)"), nil
@@ -305,10 +307,10 @@ func (specification *formatSpecification) hexadecimalFloat(value float64, upper 
 }
 
 // literal writes a value so that the lua lexer reads it back: %q.
-func literal(call CallContext, argument int) (string, error) {
+func literal(call lua.CallContext, argument int) (string, error) {
 	value := call.Argument(argument)
 	switch value.Kind() {
-	case StringKind:
+	case lua.StringKind:
 		text, _ := call.State().Text(value)
 		var quoted strings.Builder
 		quoted.WriteByte('"')
@@ -331,13 +333,13 @@ func literal(call CallContext, argument int) (string, error) {
 		}
 		quoted.WriteByte('"')
 		return quoted.String(), nil
-	case IntegerKind:
+	case lua.IntegerKind:
 		integer, _ := value.Integer()
 		if integer == math.MinInt64 {
 			return "0x8000000000000000", nil
 		}
 		return strconv.FormatInt(integer, 10), nil
-	case FloatKind:
+	case lua.FloatKind:
 		number, _ := value.Float()
 		switch {
 		case math.IsInf(number, 1):
@@ -349,9 +351,9 @@ func literal(call CallContext, argument int) (string, error) {
 		}
 		specification := formatSpecification{precision: -1}
 		return specification.hexadecimalFloat(number, false), nil
-	case NilKind:
+	case lua.NilKind:
 		return "nil", nil
-	case BooleanKind:
+	case lua.BooleanKind:
 		return fmt.Sprint(value.Truth()), nil
 	}
 	return "", call.ArgumentError(argument, "value has no literal form")

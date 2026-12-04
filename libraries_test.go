@@ -2,8 +2,9 @@ package lua
 
 import "testing"
 
-// standardLibraries opens the string, math, table and utf8 libraries.
-var standardLibraries = []func(*State, Value) error{OpenString, OpenMath, OpenTable, OpenUTF8}
+// StandardLibraries is how the tests of this package reach the libraries that are written on
+// top of it, which it cannot import. The external test file of this directory sets it.
+var StandardLibraries []func(*State, Value) error
 
 // openLibraries gives an environment every library, the way a host that withholds nothing does.
 func openLibraries(test testing.TB, state *State, environment Value) {
@@ -13,7 +14,7 @@ func openLibraries(test testing.TB, state *State, environment Value) {
 			test.Fatal(err)
 		}
 	}
-	for _, open := range standardLibraries {
+	for _, open := range StandardLibraries {
 		if err := open(state, environment); err != nil {
 			test.Fatal(err)
 		}

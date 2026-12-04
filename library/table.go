@@ -1,16 +1,18 @@
-package lua
+package library
 
 import (
 	"errors"
 	"math"
 	"strconv"
+
+	"magisterai/lua"
 )
 
 // OpenTable installs the table library in environment as the table "table".
-func OpenTable(state *State, environment Value) error {
-	_, err := state.OpenLibrary(environment, "table", []LibraryFunction{
-		{"concat", tableConcat}, {"create", tableCreate}, {"insert", tableInsert}, {"move", tableMove},
-		{"pack", tablePack}, {"remove", tableRemove}, {"sort", tableSort}, {"unpack", tableUnpack},
+func OpenTable(state *lua.State, environment lua.Value) error {
+	_, err := state.OpenLibrary(environment, "table", map[string]lua.HostFunction{
+		"concat": tableConcat, "create": tableCreate, "insert": tableInsert, "move": tableMove,
+		"pack": tablePack, "remove": tableRemove, "sort": tableSort, "unpack": tableUnpack,
 	})
 	return err
 }
@@ -25,9 +27,9 @@ const (
 // with metamethods. the library accepts any value whose metatable supplies the operations it
 // needs. a table without a metatable, the usual case, is accessed directly.
 type sequence struct {
-	call  CallContext
-	state *State
-	value Value
+	call  lua.CallContext
+	state *lua.State
+	value lua.Value
 	plain bool
 	// mark is where the values this function holds stood when the sequence was taken. what a
 	// metamethod returns is held only until the library has stored it.
@@ -35,19 +37,19 @@ type sequence struct {
 	operations int
 }
 
-func newSequence(call CallContext, index, needs int) (sequence, error) {
+func newSequence(call lua.CallContext, index, needs int) (sequence, error) {
 	value, state := call.Argument(index), call.State()
 	result := sequence{call: call, state: state, value: value, mark: call.Mark()}
 	metatable, _ := state.Metatable(value)
-	if value.Kind() == TableKind {
-		result.plain = metatable.Kind() == NilKind
+	if value.Kind() == lua.TableKind {
+		result.plain = metatable.Kind() == lua.NilKind
 		return result, nil
 	}
-	provides := func(metamethod string) bool { return state.Metamethod(value, metamethod).Kind() != NilKind }
-	suitable := metatable.Kind() != NilKind &&
+	provides := func(metamethod string) bool { return state.Metamethod(value, metamethod).Kind() != lua.NilKind }
+	suitable := metatable.Kind() != lua.NilKind &&
 		(needs&sequenceRead == 0 || provides("__index")) &&
 		(needs&sequenceWrite == 0 || provides("__newindex")) &&
-		(needs&sequenceLength == 0 || value.Kind() == StringKind || provides("__len"))
+		(needs&sequenceLength == 0 || value.Kind() == lua.StringKind || provides("__len"))
 	if !suitable {
 		return result, call.ArgumentTypeError(index, "table")
 	}
@@ -70,24 +72,24 @@ func (items *sequence) length() (int64, error) {
 	return items.call.Length(items.value)
 }
 
-func (items *sequence) get(index int64) (Value, error) {
+func (items *sequence) get(index int64) (lua.Value, error) {
 	if err := items.step(); err != nil {
-		return Nil(), err
+		return lua.Nil(), err
 	}
 	if items.plain {
-		return items.state.Get(items.value, Integer(index))
+		return items.state.Get(items.value, lua.Integer(index))
 	}
-	return items.call.Index(items.value, Integer(index))
+	return items.call.Index(items.value, lua.Integer(index))
 }
 
-func (items *sequence) set(index int64, value Value) error {
+func (items *sequence) set(index int64, value lua.Value) error {
 	if items.plain {
-		return items.state.Set(items.value, Integer(index), value)
+		return items.state.Set(items.value, lua.Integer(index), value)
 	}
-	return items.call.Assign(items.value, Integer(index), value)
+	return items.call.Assign(items.value, lua.Integer(index), value)
 }
 
-func tableConcat(call CallContext) (int, error) {
+func tableConcat(call lua.CallContext) (int, error) {
 	items, err := newSequence(call, 0, sequenceRead|sequenceLength)
 	if err != nil {
 		return 0, err
@@ -124,8 +126,8 @@ func tableConcat(call CallContext) (int, error) {
 		if index != last {
 			result = append(result, separator...)
 		}
-		if len(result) > MaximumStringBytes {
-			return 0, ErrTooLarge
+		if len(result) > lua.MaximumStringBytes {
+			return 0, lua.ErrTooLarge
 		}
 		if index == math.MaxInt64 {
 			break
@@ -134,7 +136,7 @@ func tableConcat(call CallContext) (int, error) {
 	return call.ReturnBytes(result)
 }
 
-func tableCreate(call CallContext) (int, error) {
+func tableCreate(call lua.CallContext) (int, error) {
 	array, err := call.IntegerArgument(0)
 	if err != nil {
 		return 0, err
@@ -156,7 +158,7 @@ func tableCreate(call CallContext) (int, error) {
 	return call.Return(table)
 }
 
-func tableInsert(call CallContext) (int, error) {
+func tableInsert(call lua.CallContext) (int, error) {
 	items, err := newSequence(call, 0, sequenceRead|sequenceWrite|sequenceLength)
 	if err != nil {
 		return 0, err
@@ -191,7 +193,7 @@ func tableInsert(call CallContext) (int, error) {
 	return 0, items.set(position, call.Argument(call.ArgumentCount()-1))
 }
 
-func tableRemove(call CallContext) (int, error) {
+func tableRemove(call lua.CallContext) (int, error) {
 	items, err := newSequence(call, 0, sequenceRead|sequenceWrite|sequenceLength)
 	if err != nil {
 		return 0, err
@@ -225,13 +227,13 @@ func tableRemove(call CallContext) (int, error) {
 			return 0, err
 		}
 	}
-	if err := items.set(position, Nil()); err != nil {
+	if err := items.set(position, lua.Nil()); err != nil {
 		return 0, err
 	}
 	return call.Return(removed)
 }
 
-func tableMove(call CallContext) (int, error) {
+func tableMove(call lua.CallContext) (int, error) {
 	first, err := call.IntegerArgument(1)
 	if err != nil {
 		return 0, err
@@ -245,7 +247,7 @@ func tableMove(call CallContext) (int, error) {
 		return 0, err
 	}
 	destinationIndex := 0
-	if call.Argument(4).Kind() != NilKind {
+	if call.Argument(4).Kind() != lua.NilKind {
 		destinationIndex = 4
 	}
 	source, err := newSequence(call, 0, sequenceRead)
@@ -282,14 +284,14 @@ func tableMove(call CallContext) (int, error) {
 	return call.Return(destination.value)
 }
 
-func tablePack(call CallContext) (int, error) {
+func tablePack(call lua.CallContext) (int, error) {
 	state, count := call.State(), call.ArgumentCount()
 	table, err := state.NewTable(count)
 	if err != nil {
 		return 0, err
 	}
 	for index := range count {
-		if err := state.Set(table, Integer(int64(index+1)), call.Argument(index)); err != nil {
+		if err := state.Set(table, lua.Integer(int64(index+1)), call.Argument(index)); err != nil {
 			return 0, err
 		}
 	}
@@ -297,7 +299,7 @@ func tablePack(call CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := state.Set(table, key, Integer(int64(count))); err != nil {
+	if err := state.Set(table, key, lua.Integer(int64(count))); err != nil {
 		return 0, err
 	}
 	return call.Return(table)
@@ -305,7 +307,7 @@ func tablePack(call CallContext) (int, error) {
 
 var errTooManyResults = errors.New("too many results to unpack")
 
-func tableUnpack(call CallContext) (int, error) {
+func tableUnpack(call lua.CallContext) (int, error) {
 	items, err := newSequence(call, 0, sequenceRead|sequenceLength)
 	if err != nil {
 		return 0, err
@@ -315,7 +317,7 @@ func tableUnpack(call CallContext) (int, error) {
 		return 0, err
 	}
 	last := int64(0)
-	if call.Argument(2).Kind() != NilKind {
+	if call.Argument(2).Kind() != lua.NilKind {
 		last, err = call.IntegerArgument(2)
 	} else {
 		last, err = items.length()
@@ -327,7 +329,7 @@ func tableUnpack(call CallContext) (int, error) {
 		return 0, nil
 	}
 	count := uint64(last) - uint64(first)
-	if count >= MaximumCallValues {
+	if count >= lua.MaximumCallValues {
 		return 0, call.RaiseString(errTooManyResults.Error())
 	}
 	// the results overwrite the arguments, the table among them. it needs no root: a collection

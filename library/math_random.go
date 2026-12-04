@@ -1,8 +1,10 @@
-package lua
+package library
 
 import (
 	"math/bits"
 	"math/rand/v2"
+
+	"magisterai/lua"
 )
 
 // randomState is xoshiro256**, the generator of the reference implementation, so that a seeded
@@ -40,19 +42,19 @@ func (state *randomState) project(value, limit uint64) uint64 {
 
 // random and reseed are math.random and math.randomseed. each opened math library has a
 // generator of its own, as in C Lua, where it is an upvalue of the two functions.
-func (state *randomState) random(call CallContext) (int, error) {
+func (state *randomState) random(call lua.CallContext) (int, error) {
 	value := state.next()
 	low, high := int64(1), int64(0)
 	switch call.ArgumentCount() {
 	case 0:
-		return call.Return(Float(float64(value>>11) * 0x1p-53))
+		return call.Return(lua.Float(float64(value>>11) * 0x1p-53))
 	case 1:
 		var err error
 		if high, err = call.IntegerArgument(0); err != nil {
 			return 0, err
 		}
 		if high == 0 {
-			return call.Return(Integer(int64(value)))
+			return call.Return(lua.Integer(int64(value)))
 		}
 	case 2:
 		var err error
@@ -68,10 +70,10 @@ func (state *randomState) random(call CallContext) (int, error) {
 	if low > high {
 		return 0, call.ArgumentError(0, "interval is empty")
 	}
-	return call.Return(Integer(int64(state.project(value, uint64(high)-uint64(low)) + uint64(low))))
+	return call.Return(lua.Integer(int64(state.project(value, uint64(high)-uint64(low)) + uint64(low))))
 }
 
-func (state *randomState) reseed(call CallContext) (int, error) {
+func (state *randomState) reseed(call lua.CallContext) (int, error) {
 	var first, second uint64
 	if call.ArgumentCount() == 0 {
 		first, second = rand.Uint64(), state.next()
@@ -87,5 +89,5 @@ func (state *randomState) reseed(call CallContext) (int, error) {
 		first, second = uint64(low), uint64(high)
 	}
 	state.seed(first, second)
-	return call.Return(Integer(int64(first)), Integer(int64(second)))
+	return call.Return(lua.Integer(int64(first)), lua.Integer(int64(second)))
 }

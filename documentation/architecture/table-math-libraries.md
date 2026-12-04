@@ -1,7 +1,8 @@
 # Table and math libraries
 
-`State.OpenTable(environment)` installs `table` with `concat`, `create`, `insert`, `move`, `pack`, `remove`,
-`sort`, and `unpack`. `State.OpenMath(environment)` installs `math` with every function and constant of Lua 5.5.
+`library.OpenTable(state, environment)` installs `table` with `concat`, `create`, `insert`, `move`, `pack`,
+`remove`, `sort`, and `unpack`. `library.OpenMath(state, environment)` installs `math` with every function and
+constant of Lua 5.5.
 Results and error messages were compared with C Lua 5.5.1 case by case; see
 [conformance](core-language.md#conformance). What differs is listed at the end.
 
@@ -15,8 +16,8 @@ writes, and measures through metamethods. A table without a metatable, the usual
 correctly, but elements that compare equal would end up in a different order, and an inconsistent comparison
 function would be detected at a different point or not at all. It reads and writes the table as it goes, as the
 reference does, so a comparison function sees the same intermediate states. Pivots are the middle element until
-a partition comes out badly unbalanced; from then on they are chosen with the state's random generator, which a
-script cannot predict.
+a partition comes out badly unbalanced; from then on they are chosen at random, in a way a script cannot predict
+or seed.
 
 While a comparison function or a `__newindex` handler runs, the sort holds values that are in no table: the
 pivot, and one half of a swap. They are kept in three slots of the function's own frame, above its arguments,
@@ -37,7 +38,7 @@ itself, so its subtype is kept, comparing with `<` and therefore honoring `__lt`
 
 **Random numbers** use xoshiro256\*\*, the reference's generator, with its seeding, its conversion to a float in
 [0, 1), and its unbiased projection onto an integer range. A program that calls `math.randomseed(n)` gets the
-same sequence here and in C Lua. Each state seeds itself differently when the library is opened.
+same sequence here and in C Lua. Each opened math library has a generator of its own, seeded differently every time.
 
 **Transcendental functions** (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `exp`, `log`) are Go's. They may
 differ from a C library's in the last bit of a result. The conformance chunks for them compare twelve digits.
@@ -74,7 +75,7 @@ results.
 
 ## UTF-8 library
 
-`State.OpenUTF8(environment)` installs `utf8` with `char`, `charpattern`, `codepoint`, `codes`, `len`, and
+`library.OpenUTF8(state, environment)` installs `utf8` with `char`, `charpattern`, `codepoint`, `codes`, `len`, and
 `offset`, after the reference implementation. Like it, the library accepts the original UTF-8 scheme of up to
 six bytes, for values below 2^31, and refuses values above `10FFFF` and surrogates unless a function is asked
 to be lax. The two iterator functions `utf8.codes` returns belong to the state, so a program that clears the

@@ -9,20 +9,26 @@ program can expect and does not get is listed in [what is missing](../../TODO.md
 
 | Subject | Files |
 | --- | --- |
-| The embedding interface | `state.go`, `programs.go`, `calls.go`, `host_calls.go`, `errors.go`, `example_test.go` |
+| The embedding interface | `state.go`, `programs.go`, `calls.go`, `host_*.go`, `errors.go`, `example_test.go` |
 | Values and objects | `values.go`, `arena.go`, `objects.go`, `tables.go`, `table_*.go`, `closures.go` |
 | The interpreter | `execution.go` (the loop), `calls.go`, `calls_fixed.go`, `continuations.go`, `threads.go` |
 | What the loop leaves to slower code | `fallbacks.go`, `metamethods.go`, `operand_errors.go`, `variables.go` |
 | Numbers and operators | `numbers.go`, `arithmetic.go`, `operations.go`, `conversions.go`, `loops.go` |
 | Coroutines, scopes, overflow | `coroutines.go`, `closing.go`, `stack_overflow.go`, `vararg_tables.go` |
 | Memory and collection | `memory.go`, `collection.go`, `incremental.go`, `collection_*.go`, `finalizers.go` |
-| The libraries | `base*.go`, `libraries.go`, and the files named for the other five libraries |
+| The libraries | `base*.go`, `coroutine_library.go`, `libraries.go`; the package `library` for the other four |
 | Source to instructions | `internal/syntax`, `internal/compiler`, `internal/bytecode` |
 
 Three ideas recur. A rule is written once: the interpreter applies a small inlined form of it and the complete
 operation begins with the same call. A fast path remembers where it found something and checks before believing
 it, so it is never wrong, only unhelpful. And anything that may call Lua or fail leaves the loop, which keeps
 nothing alive across a call: [`fallbacks.go`](../../fallbacks.go) reads the instruction again from the frame.
+
+The string, table, math and utf8 libraries are a package of their own, `library`. They use the exported
+interface of `lua` alone: the argument checks of `host_arguments.go` and the access, results, budget and held
+values of `host_access.go`. What a library keeps between calls belongs to the library that was opened, not to
+the state: the math library's generator, the string library's matchers. The base and coroutine libraries stay
+in the runtime, because protected calls, errors, collection and coroutines are the interpreter's own machinery.
 
 `internal/bytecode/operations.go` holds one table that says, for every operation, what each operand addresses,
 which registers it writes and whether it calls. The verifier, the listing and the runtime's reading of an

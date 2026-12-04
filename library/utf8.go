@@ -1,7 +1,9 @@
-package lua
+package library
+
+import "magisterai/lua"
 
 // utf8Iterators are the functions utf8.codes hands to generic loops, strict and lax.
-type utf8Iterators struct{ strict, lax Value }
+type utf8Iterators struct{ strict, lax lua.Value }
 
 const (
 	maximumUnicode      = 0x10FFFF
@@ -13,7 +15,7 @@ const (
 
 // OpenUTF8 installs the utf8 library in environment as the table "utf8". like C Lua it accepts
 // the original utf-8 scheme of up to six bytes, for values below 2^31, unless asked to be strict.
-func OpenUTF8(state *State, environment Value) error {
+func OpenUTF8(state *lua.State, environment lua.Value) error {
 	// the iterators are made once and kept for as long as the state lives: utf8.codes hands
 	// one out on every call.
 	strict, err := retainedFunction(state, utf8Next(true))
@@ -25,9 +27,9 @@ func OpenUTF8(state *State, environment Value) error {
 		return err
 	}
 	iterators := &utf8Iterators{strict: strict, lax: lax}
-	library, err := state.OpenLibrary(environment, "utf8", []LibraryFunction{
-		{"char", utf8Char}, {"codepoint", utf8Codepoint}, {"len", utf8Length}, {"offset", utf8Offset},
-		{"codes", iterators.codes},
+	library, err := state.OpenLibrary(environment, "utf8", map[string]lua.HostFunction{
+		"char": utf8Char, "codepoint": utf8Codepoint, "len": utf8Length, "offset": utf8Offset,
+		"codes": iterators.codes,
 	})
 	if err != nil {
 		return err
@@ -36,17 +38,7 @@ func OpenUTF8(state *State, environment Value) error {
 	if err != nil {
 		return err
 	}
-	return setFields(state, library, map[string]Value{"charpattern": pattern})
-}
-
-// retainedFunction is a host function the state keeps alive until it is closed.
-func retainedFunction(state *State, function HostFunction) (Value, error) {
-	value, err := state.NewHostFunction(function)
-	if err != nil {
-		return Nil(), err
-	}
-	_, err = state.Retain(value)
-	return value, err
+	return setFields(state, library, map[string]lua.Value{"charpattern": pattern})
 }
 
 // byteAt reads past the end as C reads a string's terminating zero.
@@ -122,7 +114,7 @@ func relativePosition(position int64, length int) int64 {
 	return int64(length) + position + 1
 }
 
-func utf8Length(call CallContext) (int, error) {
+func utf8Length(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -149,14 +141,14 @@ func utf8Length(call CallContext) (int, error) {
 	for position := first - 1; position <= last-1; count++ {
 		_, next, valid := decodeUTF8(text, position, strict)
 		if !valid {
-			return call.Return(Nil(), Integer(position+1))
+			return call.Return(lua.Nil(), lua.Integer(position+1))
 		}
 		position = next
 	}
-	return call.Return(Integer(count))
+	return call.Return(lua.Integer(count))
 }
 
-func utf8Codepoint(call CallContext) (int, error) {
+func utf8Codepoint(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -180,7 +172,7 @@ func utf8Codepoint(call CallContext) (int, error) {
 	if first > last {
 		return 0, nil
 	}
-	if last-first >= MaximumCallValues {
+	if last-first >= lua.MaximumCallValues {
 		return 0, call.RaiseString("string slice too long")
 	}
 	if err := spend(call, int(last-first+1)*8); err != nil {
@@ -192,7 +184,7 @@ func utf8Codepoint(call CallContext) (int, error) {
 		if !valid {
 			return 0, call.RaiseString(invalidUTF8)
 		}
-		if err := call.SetResult(results, Integer(int64(code))); err != nil {
+		if err := call.SetResult(results, lua.Integer(int64(code))); err != nil {
 			return 0, err
 		}
 		position = next
@@ -200,7 +192,7 @@ func utf8Codepoint(call CallContext) (int, error) {
 	return results, nil
 }
 
-func utf8Char(call CallContext) (int, error) {
+func utf8Char(call lua.CallContext) (int, error) {
 	var storage [64]byte
 	buffer := storage[:0]
 	for index := range call.ArgumentCount() {
@@ -219,7 +211,7 @@ func utf8Char(call CallContext) (int, error) {
 	return call.ReturnBytes(buffer)
 }
 
-func utf8Offset(call CallContext) (int, error) {
+func utf8Offset(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -265,7 +257,7 @@ func utf8Offset(call CallContext) (int, error) {
 		}
 	}
 	if count != 0 {
-		return call.Return(Nil())
+		return call.Return(lua.Nil())
 	}
 	start := position
 	if byteAt(text, position)&0x80 != 0 {
@@ -276,11 +268,11 @@ func utf8Offset(call CallContext) (int, error) {
 			position++
 		}
 	}
-	return call.Return(Integer(start+1), Integer(position+1))
+	return call.Return(lua.Integer(start+1), lua.Integer(position+1))
 }
 
-func utf8Next(strict bool) HostFunction {
-	return func(call CallContext) (int, error) {
+func utf8Next(strict bool) lua.HostFunction {
+	return func(call lua.CallContext) (int, error) {
 		text, err := call.StringArgument(0)
 		if err != nil {
 			return 0, err
@@ -299,11 +291,11 @@ func utf8Next(strict bool) HostFunction {
 		if !valid || continuation(byteAt(text, next)) {
 			return 0, call.RaiseString(invalidUTF8)
 		}
-		return call.Return(Integer(int64(position)+1), Integer(int64(code)))
+		return call.Return(lua.Integer(int64(position)+1), lua.Integer(int64(code)))
 	}
 }
 
-func (iterators *utf8Iterators) codes(call CallContext) (int, error) {
+func (iterators *utf8Iterators) codes(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -315,5 +307,5 @@ func (iterators *utf8Iterators) codes(call CallContext) (int, error) {
 	if call.Argument(1).Truth() {
 		iterator = iterators.lax
 	}
-	return call.Return(iterator, call.Argument(0), Integer(0))
+	return call.Return(iterator, call.Argument(0), lua.Integer(0))
 }

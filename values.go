@@ -68,8 +68,8 @@ func (value Value) Boolean() (bool, bool) {
 	return value.payload != 0, value.Kind() == BooleanKind
 }
 
-// Identity is a number that tells an object from every other object alive in its state, as the
-// address does that tostring and %p print. A scalar has none and reports zero.
+// Identity is a number that tells an object from every other object of its kind alive in its
+// state, as the address does that tostring and %p print. A scalar has none and reports zero.
 func (value Value) Identity() uint64 {
 	if !value.isObject() {
 		return 0

@@ -7,10 +7,12 @@ integer and float arithmetic, to-be-closed variables, and an incremental collect
 The base, string, table, math, utf8 and coroutine libraries are provided, each opened separately. A state reads no
 files and no clock, and every call is bounded by instruction, call-depth and memory limits.
 
-The code is in four packages. The root package `lua` is the runtime and the embedding interface: values, the
-heap and its collector, the interpreter, and the libraries. `internal/syntax` parses source into a tree,
-`internal/compiler` turns the tree into instructions, and `internal/bytecode` defines the instructions, checks
-a compiled program, and can print a listing of one. None of the three imports the runtime.
+The code is in five packages. The root package `lua` is the runtime and the embedding interface: values, the
+heap and its collector, the interpreter, and the base and coroutine libraries, which are its own machinery.
+`library` holds the string, table, math and utf8 libraries, written with the interface a host's own functions
+get and nothing else. `internal/syntax` parses source into a tree, `internal/compiler` turns the tree into
+instructions, and `internal/bytecode` defines the instructions, checks a compiled program, and can print a
+listing of one. None of those three imports the runtime.
 [Where to start reading](documentation/architecture/README.md#where-to-start-reading) lists the files by subject.
 
 - [Project rules](AGENTS.md)
@@ -49,9 +51,9 @@ examples and `kernel_test.go` for internal bytecode fixtures. Opcode constructor
 Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
 
-`State.OpenBase(environment)` explicitly installs the base library, and `OpenString`, `OpenTable`,
-`OpenMath`, `OpenUTF8`, and `OpenCoroutine` install those libraries. Each is separate, so an environment has only
-what its host opens.
+`State.OpenBase(environment)` installs the base library and `State.OpenCoroutine` the coroutine library.
+`library.OpenString(state, environment)`, `OpenTable`, `OpenMath` and `OpenUTF8` of the package `library` install
+the others. Each is separate, so an environment has only what its host opens.
 `print` writes to the process's standard
 output unless `State.SetOutput` names another writer. `State.SetMemoryLimit` bounds the memory a state's Lua
 values may hold.

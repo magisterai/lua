@@ -1,16 +1,20 @@
-package lua
+package library
 
-import "strings"
+import (
+	"strings"
+
+	"magisterai/lua"
+)
 
 // OpenString installs the string library in environment as the table "string" and makes that
 // table the __index of every string, so that s:upper() works.
-func OpenString(state *State, environment Value) error {
+func OpenString(state *lua.State, environment lua.Value) error {
 	pool := new(matchers)
-	library, err := state.OpenLibrary(environment, "string", []LibraryFunction{
-		{"len", stringLength}, {"sub", stringSub}, {"upper", stringUpper}, {"lower", stringLower},
-		{"rep", stringRepeat}, {"reverse", stringReverse}, {"byte", stringByte}, {"char", stringChar},
-		{"format", stringFormat}, {"find", pool.find}, {"match", pool.match}, {"gmatch", pool.globalMatch},
-		{"gsub", pool.substitute}, {"pack", stringPack}, {"unpack", stringUnpack}, {"packsize", stringPackSize},
+	library, err := state.OpenLibrary(environment, "string", map[string]lua.HostFunction{
+		"len": stringLength, "sub": stringSub, "upper": stringUpper, "lower": stringLower,
+		"rep": stringRepeat, "reverse": stringReverse, "byte": stringByte, "char": stringChar,
+		"format": stringFormat, "find": pool.find, "match": pool.match, "gmatch": pool.globalMatch,
+		"gsub": pool.substitute, "pack": stringPack, "unpack": stringUnpack, "packsize": stringPackSize,
 	})
 	if err != nil {
 		return err
@@ -42,15 +46,15 @@ func endPosition(position int64, length int) int64 {
 	return int64(length) + position + 1
 }
 
-func stringLength(call CallContext) (int, error) {
+func stringLength(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	return call.Return(Integer(int64(len(text))))
+	return call.Return(lua.Integer(int64(len(text))))
 }
 
-func stringSub(call CallContext) (int, error) {
+func stringSub(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -70,7 +74,7 @@ func stringSub(call CallContext) (int, error) {
 	return call.ReturnString(text[first-1 : last])
 }
 
-func mapBytes(call CallContext, convert func(byte) byte) (int, error) {
+func mapBytes(call lua.CallContext, convert func(byte) byte) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -83,7 +87,7 @@ func mapBytes(call CallContext, convert func(byte) byte) (int, error) {
 	return call.ReturnBytes(converted)
 }
 
-func stringUpper(call CallContext) (int, error) {
+func stringUpper(call lua.CallContext) (int, error) {
 	return mapBytes(call, func(character byte) byte {
 		if character >= 'a' && character <= 'z' {
 			return character - 'a' + 'A'
@@ -92,7 +96,7 @@ func stringUpper(call CallContext) (int, error) {
 	})
 }
 
-func stringLower(call CallContext) (int, error) {
+func stringLower(call lua.CallContext) (int, error) {
 	return mapBytes(call, func(character byte) byte {
 		if character >= 'A' && character <= 'Z' {
 			return character - 'A' + 'a'
@@ -101,7 +105,7 @@ func stringLower(call CallContext) (int, error) {
 	})
 }
 
-func stringReverse(call CallContext) (int, error) {
+func stringReverse(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -114,7 +118,7 @@ func stringReverse(call CallContext) (int, error) {
 	return call.ReturnBytes(reversed)
 }
 
-func stringRepeat(call CallContext) (int, error) {
+func stringRepeat(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -139,8 +143,8 @@ func stringRepeat(call CallContext) (int, error) {
 		// repeating nothing must not take time in proportion to the count.
 		return call.ReturnString("")
 	}
-	if total > MaximumStringBytes {
-		return 0, ErrTooLarge
+	if total > lua.MaximumStringBytes {
+		return 0, lua.ErrTooLarge
 	}
 	if err := call.Reserve(int(total)); err != nil {
 		return 0, err
@@ -156,7 +160,7 @@ func stringRepeat(call CallContext) (int, error) {
 	return call.ReturnString(result.String())
 }
 
-func stringByte(call CallContext) (int, error) {
+func stringByte(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -174,20 +178,20 @@ func stringByte(call CallContext) (int, error) {
 		return 0, nil
 	}
 	if first == last {
-		return call.Return(Integer(int64(text[first-1])))
+		return call.Return(lua.Integer(int64(text[first-1])))
 	}
-	if last-first+1 > MaximumCallValues {
+	if last-first+1 > lua.MaximumCallValues {
 		return 0, call.RaiseString("string slice too long")
 	}
 	for index := first; index <= last; index++ {
-		if err := call.SetResult(int(index-first), Integer(int64(text[index-1]))); err != nil {
+		if err := call.SetResult(int(index-first), lua.Integer(int64(text[index-1]))); err != nil {
 			return 0, err
 		}
 	}
 	return int(last - first + 1), nil
 }
 
-func stringChar(call CallContext) (int, error) {
+func stringChar(call lua.CallContext) (int, error) {
 	characters := make([]byte, call.ArgumentCount())
 	for index := range characters {
 		code, err := call.IntegerArgument(index)
@@ -200,9 +204,4 @@ func stringChar(call CallContext) (int, error) {
 		characters[index] = byte(code)
 	}
 	return call.ReturnString(string(characters))
-}
-
-// spend charges the instruction budget for work on bytes bytes of text.
-func spend(call CallContext, bytes int) error {
-	return call.Spend(uint64(bytes / BytesPerInstruction))
 }

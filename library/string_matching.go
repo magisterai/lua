@@ -1,8 +1,10 @@
-package lua
+package library
 
 import (
 	"strconv"
 	"strings"
+
+	"magisterai/lua"
 )
 
 // matchers are the pattern matchers of one opened string library. they are reused: one is taken
@@ -10,7 +12,7 @@ import (
 type matchers struct{ free []*patternMatcher }
 
 // take gives a matcher the budget the running call has left.
-func (pool *matchers) take(call CallContext, source, pattern string) *patternMatcher {
+func (pool *matchers) take(call lua.CallContext, source, pattern string) *patternMatcher {
 	var matcher *patternMatcher
 	if last := len(pool.free) - 1; last >= 0 {
 		matcher, pool.free = pool.free[last], pool.free[:last]
@@ -26,7 +28,7 @@ func (pool *matchers) take(call CallContext, source, pattern string) *patternMat
 // end is deferred by every function that runs a matcher. it charges the steps taken to the
 // instruction budget, returns the matcher for reuse, and turns what the matcher raised into the
 // function's error. it takes the results by address so that no closure is allocated.
-func (pool *matchers) end(call CallContext, matcher *patternMatcher, count *int, err *error) {
+func (pool *matchers) end(call lua.CallContext, matcher *patternMatcher, count *int, err *error) {
 	// a matcher that used the whole budget leaves none, and the instruction that follows ends
 	// the call: the charge itself reports nothing here.
 	_ = call.Spend(min(call.Budget(), matcher.steps/stepsPerUnit))
@@ -40,23 +42,23 @@ func (pool *matchers) end(call CallContext, matcher *patternMatcher, count *int,
 		*count, *err = 0, call.RaiseString(failure.message)
 		if failure.exceeded {
 			_ = call.Spend(call.Budget())
-			*err = ErrInstructionLimit
+			*err = lua.ErrInstructionLimit
 		}
 	}
 }
 
 // captureValue is one capture as a lua value: a string, or a position for "()".
-func captureValue(call CallContext, matcher *patternMatcher, index, start, end int) (Value, error) {
+func captureValue(call lua.CallContext, matcher *patternMatcher, index, start, end int) (lua.Value, error) {
 	text, position, isPosition := matcher.capture(index, start, end)
 	if isPosition {
-		return Integer(position), nil
+		return lua.Integer(position), nil
 	}
 	return call.State().String(text)
 }
 
 // returnCaptures writes a match's captures as results from first on; a pattern without captures
 // yields the whole match when whole is set.
-func returnCaptures(call CallContext, matcher *patternMatcher, first, start, end int, whole bool) (int, error) {
+func returnCaptures(call lua.CallContext, matcher *patternMatcher, first, start, end int, whole bool) (int, error) {
 	count := matcher.level
 	if count == 0 && whole {
 		count = 1
@@ -73,7 +75,7 @@ func returnCaptures(call CallContext, matcher *patternMatcher, first, start, end
 	return first + count, nil
 }
 
-func findArguments(call CallContext) (source, pattern string, start int, err error) {
+func findArguments(call lua.CallContext) (source, pattern string, start int, err error) {
 	if source, err = call.StringArgument(0); err != nil {
 		return
 	}
@@ -84,13 +86,13 @@ func findArguments(call CallContext) (source, pattern string, start int, err err
 	return source, pattern, int(startPosition(initial, len(source))) - 1, err
 }
 
-func (pool *matchers) search(call CallContext, find bool) (count int, err error) {
+func (pool *matchers) search(call lua.CallContext, find bool) (count int, err error) {
 	source, pattern, start, err := findArguments(call)
 	if err != nil {
 		return 0, err
 	}
 	if start > len(source) {
-		return call.Return(Nil())
+		return call.Return(lua.Nil())
 	}
 	if find && (call.Argument(3).Truth() || plainPattern(pattern)) {
 		if err := spend(call, len(source)-start); err != nil {
@@ -98,9 +100,9 @@ func (pool *matchers) search(call CallContext, find bool) (count int, err error)
 		}
 		found := strings.Index(source[start:], pattern)
 		if found < 0 {
-			return call.Return(Nil())
+			return call.Return(lua.Nil())
 		}
-		return call.Return(Integer(int64(start+found+1)), Integer(int64(start+found+len(pattern))))
+		return call.Return(lua.Integer(int64(start+found+1)), lua.Integer(int64(start+found+len(pattern))))
 	}
 	anchored := strings.HasPrefix(pattern, "^")
 	if anchored {
@@ -114,7 +116,7 @@ func (pool *matchers) search(call CallContext, find bool) (count int, err error)
 			if !find {
 				return returnCaptures(call, matcher, 0, start, end, true)
 			}
-			if _, err := call.Return(Integer(int64(start+1)), Integer(int64(end))); err != nil {
+			if _, err := call.Return(lua.Integer(int64(start+1)), lua.Integer(int64(end))); err != nil {
 				return 0, err
 			}
 			return returnCaptures(call, matcher, 2, start, end, false)
@@ -123,15 +125,15 @@ func (pool *matchers) search(call CallContext, find bool) (count int, err error)
 			break
 		}
 	}
-	return call.Return(Nil())
+	return call.Return(lua.Nil())
 }
 
-func (pool *matchers) find(call CallContext) (int, error)  { return pool.search(call, true) }
-func (pool *matchers) match(call CallContext) (int, error) { return pool.search(call, false) }
+func (pool *matchers) find(call lua.CallContext) (int, error)  { return pool.search(call, true) }
+func (pool *matchers) match(call lua.CallContext) (int, error) { return pool.search(call, false) }
 
 // gmatch returns a new function for every call. the iteration state lives in the go closure,
 // which holds go strings and so nothing the collector needs to trace.
-func (pool *matchers) globalMatch(call CallContext) (int, error) {
+func (pool *matchers) globalMatch(call lua.CallContext) (int, error) {
 	source, pattern, start, err := findArguments(call)
 	if err != nil {
 		return 0, err
@@ -140,7 +142,7 @@ func (pool *matchers) globalMatch(call CallContext) (int, error) {
 		start = len(source) + 1
 	}
 	lastMatch := -1
-	iterator, err := call.State().NewHostFunction(func(call CallContext) (count int, err error) {
+	iterator, err := call.State().NewHostFunction(func(call lua.CallContext) (count int, err error) {
 		matcher := pool.take(call, source, pattern)
 		defer pool.end(call, matcher, &count, &err)
 		for ; start <= len(source); start++ {
@@ -159,7 +161,7 @@ func (pool *matchers) globalMatch(call CallContext) (int, error) {
 	return call.Return(iterator)
 }
 
-func (pool *matchers) substitute(call CallContext) (count int, err error) {
+func (pool *matchers) substitute(call lua.CallContext) (count int, err error) {
 	source, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -170,7 +172,7 @@ func (pool *matchers) substitute(call CallContext) (count int, err error) {
 	}
 	replacement := call.Argument(2)
 	switch replacement.Kind() {
-	case StringKind, IntegerKind, FloatKind, TableKind, FunctionKind:
+	case lua.StringKind, lua.IntegerKind, lua.FloatKind, lua.TableKind, lua.FunctionKind:
 	default:
 		return 0, call.ArgumentTypeError(2, "string/function/table")
 	}
@@ -206,28 +208,28 @@ func (pool *matchers) substitute(call CallContext) (count int, err error) {
 		if anchored {
 			break
 		}
-		if len(result) > MaximumStringBytes {
-			return 0, ErrTooLarge
+		if len(result) > lua.MaximumStringBytes {
+			return 0, lua.ErrTooLarge
 		}
 	}
 	if !changed {
-		return call.Return(call.Argument(0), Integer(matches))
+		return call.Return(call.Argument(0), lua.Integer(matches))
 	}
 	result = append(result, source[position:]...)
 	if _, err := call.ReturnBytes(result); err != nil {
 		return 0, err
 	}
-	return 2, call.SetResult(1, Integer(matches))
+	return 2, call.SetResult(1, lua.Integer(matches))
 }
 
 // appendReplacement appends what one match is replaced by and reports whether that differs from
 // keeping the match: a false or nil result from a table or function keeps it.
-func appendReplacement(call CallContext, matcher *patternMatcher, result []byte, replacement Value,
+func appendReplacement(call lua.CallContext, matcher *patternMatcher, result []byte, replacement lua.Value,
 	start, end int) ([]byte, bool, error) {
-	var value Value
+	var value lua.Value
 	switch replacement.Kind() {
-	case FunctionKind:
-		var storage [4]Value
+	case lua.FunctionKind:
+		var storage [4]lua.Value
 		arguments := storage[:0]
 		for index := range max(matcher.level, 1) {
 			captured, err := captureValue(call, matcher, index, start, end)
@@ -236,7 +238,7 @@ func appendReplacement(call CallContext, matcher *patternMatcher, result []byte,
 			}
 			arguments = append(arguments, captured)
 		}
-		var destination [1]Value
+		var destination [1]lua.Value
 		results, err := call.Call(replacement, arguments, destination[:0])
 		if err != nil {
 			return result, false, err
@@ -244,7 +246,7 @@ func appendReplacement(call CallContext, matcher *patternMatcher, result []byte,
 		if len(results) != 0 {
 			value = results[0]
 		}
-	case TableKind:
+	case lua.TableKind:
 		key, err := captureValue(call, matcher, 0, start, end)
 		if err != nil {
 			return result, false, err
