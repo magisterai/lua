@@ -1,24 +1,10 @@
 package library
 
 import (
-	"strings"
 	"testing"
 
 	"magisterai/lua"
 )
-
-func field(test *testing.T, state *lua.State, table lua.Value, name string) lua.Value {
-	test.Helper()
-	key, err := state.String(name)
-	if err != nil {
-		test.Fatal(err)
-	}
-	value, err := state.Get(table, key)
-	if err != nil {
-		test.Fatal(err)
-	}
-	return value
-}
 
 func setField(test *testing.T, state *lua.State, table lua.Value, name string, value lua.Value) {
 	test.Helper()
@@ -28,29 +14,6 @@ func setField(test *testing.T, state *lua.State, table lua.Value, name string, v
 	}
 	if err := state.Set(table, key, value); err != nil {
 		test.Fatal(err)
-	}
-}
-
-// keepOnly removes every field of a table whose name is not listed.
-func keepOnly(test *testing.T, state *lua.State, table lua.Value, allowed string) {
-	test.Helper()
-	keep := map[string]bool{}
-	for _, name := range strings.Fields(allowed) {
-		keep[name] = true
-	}
-	var remove []lua.Value
-	for key, _, found, err := state.Next(table, lua.Nil()); found; key, _, found, err = state.Next(table, key) {
-		if err != nil {
-			test.Fatal(err)
-		}
-		if name, isName := state.Text(key); isName != nil || !keep[name] {
-			remove = append(remove, key)
-		}
-	}
-	for _, key := range remove {
-		if err := state.Set(table, key, lua.Nil()); err != nil {
-			test.Fatal(err)
-		}
 	}
 }
 
@@ -75,45 +38,47 @@ func runIn(test *testing.T, state *lua.State, environment lua.Value, source stri
 const restrictedGlobals = "_G _VERSION assert collectgarbage error getmetatable ipairs math next pairs pcall " +
 	"rawequal rawget rawset select setmetatable string table tonumber tostring type xpcall"
 
-// restrictedEnvironment is what a host that trusts a script little gives it: three libraries
-// beside the base one, only the globals it lists, a string metatable the script cannot replace,
-// and functions of the host's own in place of the ones it does not want called.
+// restricted is what a host that trusts a script little lists: the base library without what
+// loads code or writes output, three libraries beside it with one function withheld, and a
+// function of the host's own in place of one it does not want called.
+func restricted() []lua.Library {
+	return []lua.Library{
+		lua.Base.Only("_G", "_VERSION", "assert", "error", "getmetatable", "ipairs", "next", "pairs", "pcall",
+			"rawequal", "rawget", "rawset", "select", "setmetatable", "tonumber", "tostring", "type", "xpcall"),
+		Table, String.Without("rep"), Math,
+		lua.NewLibrary("", func(state *lua.State, members lua.Value) error {
+			return state.SetFunctions(members, map[string]lua.HostFunction{
+				"collectgarbage": func(call lua.CallContext) (int, error) { return call.Return(lua.Integer(0)) },
+			})
+		}),
+	}
+}
+
 func restrictedEnvironment(test *testing.T, state *lua.State) lua.Value {
 	test.Helper()
-	environment, err := state.NewTable(0)
+	environment, err := state.NewEnvironment(restricted()...)
 	if err != nil {
 		test.Fatal(err)
 	}
-	if err := state.OpenBase(environment); err != nil {
-		test.Fatal(err)
-	}
-	for _, open := range []func(*lua.State, lua.Value) error{OpenTable, OpenString, OpenMath} {
-		if err := open(state, environment); err != nil {
-			test.Fatal(err)
-		}
-	}
-	keepOnly(test, state, environment, restrictedGlobals)
-	// a function can be withheld from inside a library too.
-	setField(test, state, field(test, state, environment, "string"), "rep", lua.Nil())
+	return environment
+}
+
+// the metatable strings share belongs to the state. a host that runs scripts apart in one
+// state closes it to them, as any metatable is closed.
+func protectStrings(test *testing.T, state *lua.State) {
+	test.Helper()
 	sample, _ := state.String("")
 	metatable, err := state.Metatable(sample)
 	if err != nil || metatable.Kind() != lua.TableKind {
 		test.Fatalf("strings have no metatable to protect: %v", err)
 	}
 	setField(test, state, metatable, "__metatable", lua.Boolean(false))
-	collector, err := state.NewHostFunction(func(call lua.CallContext) (int, error) {
-		return call.Return(lua.Integer(0))
-	})
-	if err != nil {
-		test.Fatal(err)
-	}
-	setField(test, state, environment, "collectgarbage", collector)
-	return environment
 }
 
 func TestAHostChoosesWhatAScriptCanReach(test *testing.T) {
 	state := newState(test)
 	environment := restrictedEnvironment(test, state)
+	protectStrings(test, state)
 	values, err := runIn(test, state, environment, `
 		local names = {}
 		for name in pairs(_G) do names[#names + 1] = name end
@@ -145,58 +110,35 @@ func TestAHostChoosesWhatAScriptCanReach(test *testing.T) {
 	}
 }
 
-// a script's globals are a table the host makes, so each script of one state can have its own:
-// what one defines the other does not see, though both call the same functions.
+// each environment has globals, library tables and functions of its own: what a script defines
+// or changes in one, a script in another does not see.
 func TestEnvironmentsOfOneStateAreApart(test *testing.T) {
 	state := newState(test)
-	shared := restrictedEnvironment(test, state)
-	separate := func() lua.Value {
-		environment, err := state.NewTable(0)
-		if err != nil {
-			test.Fatal(err)
-		}
-		for key, value, found, err := state.Next(shared, lua.Nil()); found; key, value, found, err = state.Next(shared, key) {
-			if err != nil {
-				test.Fatal(err)
-			}
-			if err := state.Set(environment, key, value); err != nil {
-				test.Fatal(err)
-			}
-		}
-		setField(test, state, environment, "_G", environment)
-		return environment
-	}
-	first, second := separate(), separate()
-	if _, err := runIn(test, state, first, `secret = 42; string.extra = true`); err != nil {
+	first, second := restrictedEnvironment(test, state), restrictedEnvironment(test, state)
+	if _, err := runIn(test, state, first, `secret = 42; math.extra = true; math.floor = nil`); err != nil {
 		test.Fatal(err)
 	}
-	values, err := runIn(test, state, second, `return secret, _G.secret, string.extra, tostring(math.max(1, 2))`)
+	values, err := runIn(test, state, second, `return secret, _G.secret, math.extra, tostring(math.floor(2.5))`)
 	if err != nil {
 		test.Fatal(err)
 	}
-	if values[0].Kind() != lua.NilKind || values[1].Kind() != lua.NilKind {
-		test.Fatal("a global of one environment is visible in another")
-	}
-	// the copy is one level deep: the library tables themselves are shared, and so is what a
-	// script writes into them. a host that minds copies those tables as well.
-	if !values[2].Truth() {
-		test.Fatal("the two environments do not share the library table")
+	for index, what := range []string{"a global", "a global", "a change to a library"} {
+		if values[index].Kind() != lua.NilKind {
+			test.Fatalf("%s of one environment is visible in another", what)
+		}
 	}
 	if text, _ := state.Text(values[3]); text != "2" {
-		test.Fatalf("the copied environment does not work: %q", text)
+		test.Fatalf("one environment lost what another removed: %q", text)
 	}
 }
 
-// string methods belong to the state, not to an environment: once one environment has opened
-// the string library, a string has its methods in every environment of that state. only a
-// state of its own keeps them from a script altogether.
+// string methods belong to the state, not to an environment: a string has the methods of the
+// string library opened last, in every environment of that state. only a state of its own
+// keeps them from a script altogether.
 func TestStringMethodsBelongToTheState(test *testing.T) {
 	state := newState(test)
-	bare, err := state.NewTable(0)
+	bare, err := state.NewEnvironment(lua.Base)
 	if err != nil {
-		test.Fatal(err)
-	}
-	if err := state.OpenBase(bare); err != nil {
 		test.Fatal(err)
 	}
 	const source = `return string == nil, pcall(function() return ("x"):upper() end)`

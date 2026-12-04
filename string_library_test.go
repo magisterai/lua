@@ -8,8 +8,7 @@ import (
 
 func stringSource(test testing.TB, state *State, source string, bindings map[string]Value) Value {
 	test.Helper()
-	environment := newTestTable(test, state, 0)
-	openLibraries(test, state, environment)
+	environment := fullEnvironment(test, state)
 	for name, value := range bindings {
 		key, _ := state.String(name)
 		requireSet(test, state, environment, key, value)

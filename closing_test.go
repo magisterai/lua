@@ -21,10 +21,7 @@ func requireText(test *testing.T, state *State, value Value, expected string) {
 // an error that leaves the outermost call closes pending variables before the call returns.
 func TestUncaughtErrorsCloseVariables(test *testing.T) {
 	state := newTestState(test)
-	environment := newTestTable(test, state, 0)
-	if err := state.OpenBase(environment); err != nil {
-		test.Fatal(err)
-	}
+	environment := newTestEnvironment(test, state, Base)
 	program, err := Compile("close.lua", `closed = ""
 		local function mark(name)
 			return setmetatable({}, {__close = function(_, err) closed = closed .. name .. "=" .. tostring(err) .. ";" end})

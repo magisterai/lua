@@ -2,8 +2,6 @@ package lua
 
 import (
 	"errors"
-	"maps"
-	"slices"
 	"strconv"
 )
 
@@ -11,75 +9,41 @@ import (
 // per state and rooted by the collector, so a program cannot make them stale by clearing globals.
 type baseIterators struct{ next, array Value }
 
-// OpenBase installs the base library in environment, along with _G and _VERSION. it has no
-// dofile, loadfile, or require: a state reads no files. load compiles text chunks only.
-// loading a chunk does not install libraries implicitly.
-func (state *State) OpenBase(environment Value) error {
-	table, err := state.table(environment)
-	if err != nil {
-		return err
-	}
-	if state.libraries.iterators.next.Kind() == NilKind {
-		if state.libraries.iterators.next, err = state.NewHostFunction(baseNext); err != nil {
+// Base is the base library: its members are globals, _G and _VERSION among them. it has no
+// dofile, loadfile, or require: a state reads no files. load compiles text chunks only, and what
+// it loads has the globals of the environment its own library went into.
+var Base = Library{open: openBase}
+
+func openBase(state *State, members, environment Value) error {
+	iterators := &state.libraries.iterators
+	if iterators.next.Kind() == NilKind {
+		var err error
+		if iterators.next, err = state.NewHostFunction(baseNext); err != nil {
 			return err
 		}
-		if state.libraries.iterators.array, err = state.NewHostFunction(baseArrayNext); err != nil {
+		if iterators.array, err = state.NewHostFunction(baseArrayNext); err != nil {
 			return err
 		}
 	}
-	if err := state.install(table, "", map[string]HostFunction{
+	if err := state.SetFunctions(members, map[string]HostFunction{
 		"error": baseError, "pcall": baseProtectedCall, "pairs": basePairs, "ipairs": baseArrayPairs,
 		"setmetatable": baseSetMetatable, "getmetatable": baseGetMetatable, "rawget": baseRawGet,
 		"rawset": baseRawSet, "rawequal": baseRawEqual, "rawlen": baseRawLength, "type": baseType,
 		"tostring": baseToString, "tonumber": baseToNumber, "select": baseSelect, "assert": baseAssert,
-		"print": basePrint, "xpcall": baseHandledCall, "collectgarbage": baseCollectGarbage,
-		"load": baseLoad, "warn": baseWarn,
+		"print": basePrint, "xpcall": baseHandledCall, "collectgarbage": baseCollectGarbage, "warn": baseWarn,
 	}); err != nil {
 		return err
 	}
-	state.libraries.globals = environment
-	if err := state.store(table, state.intern("_G"), environment); err != nil {
+	load, err := state.NewHostFunction(baseLoad, environment)
+	if err != nil {
 		return err
 	}
-	if err := state.store(table, state.intern("_VERSION"), state.intern("Lua 5.5")); err != nil {
-		return err
-	}
-	return state.store(table, state.intern("next"), state.libraries.iterators.next)
-}
-
-// OpenLibrary creates a table of functions and stores it in environment under name, as each
-// standard library is installed. A function's error messages then name it as "name.function".
-// It returns the library's table, for the constants a library adds.
-func (state *State) OpenLibrary(environment Value, name string, functions map[string]HostFunction) (Value, error) {
-	table, err := state.table(environment)
-	if err != nil {
-		return Nil(), err
-	}
-	library, err := state.NewTable(0)
-	if err != nil {
-		return Nil(), err
-	}
-	if err := state.store(table, state.intern(name), library); err != nil {
-		return Nil(), err
-	}
-	return library, state.install(&state.tables.at(library.index()).value, name+".", functions)
-}
-
-// install creates a library's functions in a table and records the name each is known by. it
-// goes by name order, so that a state is built the same way every time.
-func (state *State) install(table *tableObject, prefix string, functions map[string]HostFunction) error {
-	if state.libraries.functionNames == nil {
-		state.libraries.functionNames = make(map[Value]string)
-	}
-	for _, name := range slices.Sorted(maps.Keys(functions)) {
-		function, err := state.NewHostFunction(functions[name])
-		if err != nil {
+	for name, value := range map[string]Value{
+		"load": load, "next": iterators.next, "_G": environment, "_VERSION": state.intern("Lua 5.5"),
+	} {
+		if err := state.Set(members, state.intern(name), value); err != nil {
 			return err
 		}
-		if err := state.store(table, state.intern(name), function); err != nil {
-			return err
-		}
-		state.libraries.functionNames[function] = prefix + name
 	}
 	return nil
 }

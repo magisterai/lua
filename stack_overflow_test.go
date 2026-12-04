@@ -9,10 +9,6 @@ import (
 // frames nor the storage of the deep stack behind.
 func TestUncaughtOverflowReachesTheHost(test *testing.T) {
 	state := newTestState(test)
-	environment := newTestTable(test, state, 0)
-	if err := state.OpenBase(environment); err != nil {
-		test.Fatal(err)
-	}
 	function := compileControlSource(test, state, `local function f() return 1 + f() end; return f()`, nil)
 	collectTestState(test, state)
 	before, _ := state.MemoryUsage()

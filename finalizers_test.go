@@ -103,11 +103,8 @@ func TestScriptedFinalizersAreBudgeted(test *testing.T) {
 
 func TestClosingAStateRunsScriptedFinalizers(test *testing.T) {
 	state := NewState()
-	environment, err := state.NewTable(0)
+	environment, err := state.NewEnvironment(Base)
 	if err != nil {
-		test.Fatal(err)
-	}
-	if err := state.OpenBase(environment); err != nil {
 		test.Fatal(err)
 	}
 	ran := 0

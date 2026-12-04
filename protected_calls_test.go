@@ -9,10 +9,7 @@ import (
 
 func compileControlSource(test testing.TB, state *State, source string, bindings map[string]Value) Value {
 	test.Helper()
-	environment := newTestTable(test, state, 0)
-	if err := state.OpenBase(environment); err != nil {
-		test.Fatal(err)
-	}
+	environment := newTestEnvironment(test, state, Base)
 	for name, value := range bindings {
 		key, err := state.String(name)
 		if err != nil {
@@ -195,10 +192,7 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 		for range len(source) % 5 {
 			state.step()
 		}
-		environment := newTestTable(test, state, 0)
-		if err := state.OpenBase(environment); err != nil {
-			test.Fatal(err)
-		}
+		environment := newTestEnvironment(test, state, Base)
 		loaded, err := state.LoadWithEnvironment(program, environment)
 		if err != nil {
 			test.Fatal(err)

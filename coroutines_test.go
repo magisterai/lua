@@ -212,11 +212,9 @@ func TestResumeDepthIsBounded(test *testing.T) {
 
 func TestClosingAStateWithSuspendedCoroutines(test *testing.T) {
 	state := NewState()
-	environment, _ := state.NewTable(0)
-	for _, open := range []func(Value) error{state.OpenBase, state.OpenCoroutine} {
-		if err := open(environment); err != nil {
-			test.Fatal(err)
-		}
+	environment, err := state.NewEnvironment(Base, Coroutine)
+	if err != nil {
+		test.Fatal(err)
 	}
 	program, err := Compile("suspended.lua", `kept = {}
 		for i = 1, 50 do kept[i] = coroutine.create(function() local t = {i}; coroutine.yield(t) end)

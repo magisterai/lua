@@ -2,15 +2,14 @@ package lua
 
 import "errors"
 
-// OpenCoroutine installs the coroutine library in environment as the table "coroutine".
-func (state *State) OpenCoroutine(environment Value) error {
-	_, err := state.OpenLibrary(environment, "coroutine", map[string]HostFunction{
+// Coroutine is the coroutine library, the table "coroutine".
+var Coroutine = Library{name: "coroutine", open: func(state *State, members, _ Value) error {
+	return state.SetFunctions(members, map[string]HostFunction{
 		"create": coroutineCreate, "resume": coroutineResume, "yield": coroutineYield,
 		"status": coroutineStatusName, "wrap": coroutineWrap, "isyieldable": coroutineYieldable,
 		"running": coroutineRunningThread, "close": coroutineClose,
 	})
-	return err
-}
+}}
 
 func (call CallContext) coroutineArgument(index int) (Value, *coroutineObject, error) {
 	value := call.argument(index)

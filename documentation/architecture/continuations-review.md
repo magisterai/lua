@@ -57,7 +57,7 @@ See [performance records](../../performance/continuations.md) for measured trade
 
 ## Remaining boundaries
 
-Only error and pcall are installed by OpenBase; library installation is explicit. Coroutine yielding, metamethods,
+Only error and pcall are in the base library; library installation is explicit. Coroutine yielding, metamethods,
 xpcall, local closing attributes, and Lua finalizer semantics remain unsupported. General numeric-string coercion
 is also outside the current source subset. The collector remains explicit and synchronous.
 

@@ -25,8 +25,7 @@ func conformanceResult(test *testing.T, source string) string {
 	if err != nil {
 		return conformance.Failure
 	}
-	environment := newTestTable(test, state, 0)
-	openLibraries(test, state, environment)
+	environment := fullEnvironment(test, state)
 	loaded, err := state.LoadWithEnvironment(program, environment)
 	if err != nil {
 		test.Fatal(err)

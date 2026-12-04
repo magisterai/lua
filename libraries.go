@@ -7,13 +7,13 @@ import "io"
 // the handler it finds with the string library's own.
 type libraryState struct {
 	iterators baseIterators
-	// globals is the environment the base library was last opened in: load's default environment.
-	globals  Value
-	output   io.Writer
-	warnings warnings
+	output    io.Writer
+	warnings  warnings
 	// functionNames names library functions by where they were installed, for error messages
 	// about a function called from host code.
 	functionNames map[Value]string
+	// collectedHostFunctions counts host functions swept since the names were last gone through.
+	collectedHostFunctions int
 	// stringArithmetic holds the string library's arithmetic metamethods as installed, by event.
 	// they are only compared with, so they are not roots: a handle to a collected function equals
 	// no live value.

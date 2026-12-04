@@ -13,22 +13,11 @@ func hostEnvironment(test *testing.T, functions map[string]lua.HostFunction) (*l
 	test.Helper()
 	state := lua.NewState()
 	test.Cleanup(func() { state.Close() })
-	environment, err := state.NewTable(0)
+	environment, err := state.NewEnvironment(lua.Base, lua.NewLibrary("", func(state *lua.State, members lua.Value) error {
+		return state.SetFunctions(members, functions)
+	}))
 	if err != nil {
 		test.Fatal(err)
-	}
-	if err := state.OpenBase(environment); err != nil {
-		test.Fatal(err)
-	}
-	for name, function := range functions {
-		value, err := state.NewHostFunction(function)
-		if err != nil {
-			test.Fatal(err)
-		}
-		key, _ := state.String(name)
-		if err := state.Set(environment, key, value); err != nil {
-			test.Fatal(err)
-		}
 	}
 	return state, environment
 }
@@ -302,42 +291,6 @@ func TestHostFunctionsRefuseAnotherStatesValues(test *testing.T) {
 	}
 	if state.Metamethod(foreign, "__index").Kind() != lua.NilKind {
 		test.Fatal("Metamethod accepted a value of another state")
-	}
-}
-
-func TestOpenLibraryNamesItsFunctions(test *testing.T) {
-	state, environment := hostEnvironment(test, nil)
-	library, err := state.OpenLibrary(environment, "shapes", map[string]lua.HostFunction{
-		"area": func(call lua.CallContext) (int, error) {
-			side, err := call.IntegerArgument(0)
-			return 1, errors.Join(err, call.SetResult(0, lua.Integer(side*side)))
-		},
-	})
-	if err != nil {
-		test.Fatal(err)
-	}
-	if err := state.SetStringMethods(library); err != nil {
-		test.Fatal(err)
-	}
-	results, err := runHostSource(test, state, environment, `
-		return shapes.area(4), select(2, pcall(shapes.area, {})), ("5"):area(), "10" + 1, -"2"`)
-	if err != nil {
-		test.Fatal(err)
-	}
-	if text := hostText(test, state, results[1]); text != "bad argument #1 to 'shapes.area' (number expected, got table)" {
-		test.Fatalf("a library function called from a host function is named %q", text)
-	}
-	for index, expected := range map[int]int64{0: 16, 2: 25, 3: 11, 4: -2} {
-		if integer, _ := results[index].Integer(); integer != expected {
-			test.Fatalf("result %d: %d, expected %d", index, integer, expected)
-		}
-	}
-	metatable, _ := state.Metatable(results[1])
-	if metatable.Kind() != lua.TableKind || state.Metamethod(results[1], "__index") != library {
-		test.Fatal("a string's metatable does not lead to the methods given")
-	}
-	if state.Metamethod(results[1], "__never") != lua.Nil() || state.Metamethod(library, "__index") != lua.Nil() {
-		test.Fatal("a metamethod was reported where there is none")
 	}
 }
 

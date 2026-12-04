@@ -135,8 +135,7 @@ func runOfficialFile(test *testing.T, directory, name string) officialOutcome {
 	if err := state.SetMemoryLimit(1 << 30); err != nil {
 		test.Fatal(err)
 	}
-	environment := newTestTable(test, state, 0)
-	openLibraries(test, state, environment)
+	environment := fullEnvironment(test, state)
 	// the suite's own switches: no tests that depend on the platform, and none that run long.
 	for _, flag := range []string{"_port", "_soft", "_nomsg"} {
 		key, _ := state.String(flag)

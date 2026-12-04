@@ -8,14 +8,13 @@ import (
 	"magisterai/lua"
 )
 
-// OpenTable installs the table library in environment as the table "table".
-func OpenTable(state *lua.State, environment lua.Value) error {
-	_, err := state.OpenLibrary(environment, "table", map[string]lua.HostFunction{
+// Table is the table library, the table "table".
+var Table = lua.NewLibrary("table", func(state *lua.State, members lua.Value) error {
+	return state.SetFunctions(members, map[string]lua.HostFunction{
 		"concat": tableConcat, "create": tableCreate, "insert": tableInsert, "move": tableMove,
 		"pack": tablePack, "remove": tableRemove, "sort": tableSort, "unpack": tableUnpack,
 	})
-	return err
-}
+})
 
 const (
 	sequenceRead = 1 << iota

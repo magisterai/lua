@@ -117,7 +117,6 @@ func (state *State) markRoots() {
 	}
 	tracer.mark(state.libraries.iterators.next)
 	tracer.mark(state.libraries.iterators.array)
-	tracer.mark(state.libraries.globals)
 	tracer.mark(state.stringMetatable)
 	for _, value := range state.collection.finalizeQueue {
 		tracer.mark(value)
@@ -236,6 +235,8 @@ func (state *State) sweepStep(budget int) bool {
 					if code.references--; code.references == 0 {
 						state.release(code.bytes)
 					}
+				} else {
+					state.libraries.collectedHostFunctions++
 				}
 			})
 		case ThreadKind:
@@ -256,6 +257,7 @@ func (state *State) sweepStep(budget int) bool {
 	if cycle.sweptKind <= ThreadKind {
 		return false
 	}
+	state.forgetCollectedNames()
 	cycle.phase = collectionPaused
 	cycle.threshold = state.pauseThreshold()
 	return true

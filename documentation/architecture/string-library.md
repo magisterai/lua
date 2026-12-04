@@ -1,6 +1,6 @@
 # String library
 
-`library.OpenString(state, environment)` installs the table `string` and makes it the `__index` of a metatable
+Listing `library.String` in an environment installs the table `string` and makes it the `__index` of a metatable
 that every string shares, so `s:upper()` and `("x"):rep(3)` work. It provides `byte`, `char`, `find`, `format`,
 `gmatch`, `gsub`, `len`, `lower`, `match`, `pack`, `packsize`, `rep`, `reverse`, `sub`, `unpack`, and `upper`. Results
 and error messages were compared with C Lua 5.5.1 case by case; see

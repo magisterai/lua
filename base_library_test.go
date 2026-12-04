@@ -67,10 +67,8 @@ func TestObjectsPrintTheirTypeAndIdentity(test *testing.T) {
 func TestLoadedCodeIsAccounted(test *testing.T) {
 	state := limitedState(test, 512<<10)
 	body := "local a = 1\n" + strings.Repeat("a = a + 1\n", 6000)
-	environment := newTestTable(test, state, 0)
-	if err := state.OpenBase(environment); err != nil {
-		test.Fatal(err)
-	}
+	environment := newTestEnvironment(test, state, Base)
+	retainTestValue(test, state, environment)
 	key, _ := state.String("body")
 	text, _ := state.String(body)
 	requireSet(test, state, environment, key, text)

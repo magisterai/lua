@@ -6,7 +6,5 @@ import (
 )
 
 func init() {
-	lua.StandardLibraries = []func(*lua.State, lua.Value) error{
-		library.OpenString, library.OpenMath, library.OpenTable, library.OpenUTF8,
-	}
+	lua.StandardLibraries = []lua.Library{library.String, library.Math, library.Table, library.UTF8}
 }

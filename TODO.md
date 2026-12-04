@@ -102,6 +102,8 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - **Some tests of the libraries remain in the root package**: those that look inside the runtime while a
   library function runs, at its frames, the values it holds and the collector under stress. They reach the
   libraries through a hook, as the benchmarks that use strings do.
+- **String methods are the state's, not an environment's.** A string has the methods of the string library
+  opened last, so two environments of one state that list different parts of it share one set.
 - `execution.go` is one function and stands at 514 lines against the 500-line target. Shortening it changes the
   hottest code in the runtime, so it waits for a measured change.
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.

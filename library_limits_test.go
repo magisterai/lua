@@ -7,8 +7,7 @@ import (
 
 func librarySource(test testing.TB, state *State, source string) Value {
 	test.Helper()
-	environment := newTestTable(test, state, 0)
-	openLibraries(test, state, environment)
+	environment := fullEnvironment(test, state)
 	program, err := Compile("library.lua", source)
 	if err != nil {
 		test.Fatal(err)

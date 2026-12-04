@@ -74,7 +74,7 @@ and inactive contexts are also embedding interruptions. Host callback wall-clock
 
 ## Implemented library surface and next extension
 
-`State.OpenBase(environment)` explicitly installs the [base library](core-language.md#base-library). Loading a
+Listing `lua.Base` in `State.NewEnvironment` installs the [base library](core-language.md#base-library). Loading a
 chunk never installs libraries implicitly. `xpcall` is a second pair of continuation tags on the same frame: one
 while its callee runs and one while its message handler runs. The other standard libraries and yield/resume
 remain future work. A comparison handler returns through a third continuation tag: the receiving frame converts the

@@ -72,7 +72,7 @@ When a metamethod turns out not to be callable, the message names it: `attempt t
 
 ## Base library
 
-`OpenBase` installs `assert`, `collectgarbage`, `error`, `getmetatable`, `ipairs`, `load`, `next`, `pairs`,
+`lua.Base` installs `assert`, `collectgarbage`, `error`, `getmetatable`, `ipairs`, `load`, `next`, `pairs`,
 `pcall`, `print`, `rawequal`, `rawget`, `rawlen`, `rawset`, `select`, `setmetatable`, `tonumber`, `tostring`,
 `type`, `xpcall`, `_G`, and `_VERSION`. There is no `dofile`, `loadfile`, or `require`: a state reads no files.
 

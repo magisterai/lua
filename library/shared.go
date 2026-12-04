@@ -1,5 +1,6 @@
-// Package library is Lua's string, table, math and utf8 libraries. Each is opened into an
-// environment table on its own, so a host gives a script exactly the libraries it should have.
+// Package library is Lua's string, table, math and utf8 libraries. Each is a lua.Library a host
+// lists, whole or in part, when it makes an environment, so a script has exactly the libraries
+// it should have.
 //
 // The functions here are host functions like an embedder's own: they are written with the
 // exported interface of package lua and nothing else. The base and coroutine libraries are part
@@ -25,14 +26,4 @@ func setFields(state *lua.State, library lua.Value, fields map[string]lua.Value)
 		}
 	}
 	return nil
-}
-
-// retainedFunction is a host function the state keeps alive until it is closed.
-func retainedFunction(state *lua.State, function lua.HostFunction) (lua.Value, error) {
-	value, err := state.NewHostFunction(function)
-	if err != nil {
-		return lua.Nil(), err
-	}
-	_, err = state.Retain(value)
-	return value, err
 }

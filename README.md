@@ -52,9 +52,9 @@ examples and `kernel_test.go` for internal bytecode fixtures. Opcode constructor
 Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
 
-`State.OpenBase(environment)` installs the base library and `State.OpenCoroutine` the coroutine library.
-`library.OpenString(state, environment)`, `OpenTable`, `OpenMath` and `OpenUTF8` of the package `library` install
-the others. Each is separate, so an environment has only what its host opens.
+`State.NewEnvironment` makes the table of globals a script runs with from the libraries its host lists:
+`lua.Base`, `lua.Coroutine`, the `String`, `Table`, `Math` and `UTF8` of package `library`, and the host's own.
+`Only` and `Without` narrow a library to some of its members, so an environment has exactly what was listed.
 `print` writes to the process's standard
 output unless `State.SetOutput` names another writer. `State.SetMemoryLimit` bounds the memory a state's Lua
 values may hold.

@@ -38,35 +38,45 @@ that require captures: execute their enclosing function to create those closures
 
 ## What a script can reach
 
-A script reaches exactly what its host puts in its environment, and nothing is there by default. The host makes
-a table, opens the libraries it wants into it, and loads the program with it:
+A script reaches exactly what its host lists when it makes the script's environment, and nothing is there by
+default:
 
 ```go
-environment, _ := state.NewTable(0)
-state.OpenBase(environment)               // the runtime's own: pcall, pairs, tostring, ...
-library.OpenString(state, environment)    // each of the others is a call of its own
-library.OpenMath(state, environment)
-loaded, _ := state.LoadWithEnvironment(program, environment)
+environment, err := state.NewEnvironment(
+    lua.Base.Only("assert", "error", "ipairs", "pairs", "pcall", "select", "tostring", "type"),
+    library.String.Without("rep"),
+    library.Table,
+    library.Math,
+    lua.NewLibrary("host", func(state *lua.State, members lua.Value) error {
+        return state.SetFunctions(members, map[string]lua.HostFunction{"log": log})
+    }),
+)
+loaded, err := state.LoadWithEnvironment(program, environment)
 ```
 
-From there the environment is an ordinary table that the host edits with `State.Get`, `State.Set` and
-`State.Next` before any script runs:
+A `lua.Library` is a value: `lua.Base` and `lua.Coroutine`, the four of package `library`, and whatever a host
+describes with `lua.NewLibrary`. The list is read as written:
 
-- **Withhold a function** by setting its field to nil, in the environment or inside a library's table. Removing
-  `load` leaves a script no way to compile text; removing `string.rep` removes the method `s:rep` with it,
-  because the library's table is where string methods are found.
-- **Keep an allow-list** by walking the environment with `State.Next` and removing every name not on it.
-- **Replace a function** with a host function of the same name, as a host does for `print` or `collectgarbage`.
+- **A library not listed is not there.** Neither is anything else: the environment starts empty.
+- **`Only` keeps the members named and `Without` leaves the members named out.** Leaving `load` out of the base
+  library leaves a script no way to compile text. Leaving `rep` out of the string library removes the method
+  `s:rep` with it, because the library's table is where string methods are found.
+- **A name the library does not have is an error**, so a misspelt name cannot leave a script holding what the
+  host meant to withhold.
+- **A host's own functions are a library like any other.** With an empty name its members are globals, and a
+  library listed later replaces a global of the same name, as a host does for `print` or `collectgarbage`.
   `State.SetOutput` redirects the base library's own `print`.
-- **Protect the string metatable** by setting its `__metatable` field, which `State.Metatable` of any string
-  reaches. `getmetatable("")` then returns that field and `setmetatable` refuses.
-- **Give each script its own globals** by copying the prepared environment into a new table for each, with
-  `_G` pointing at the copy. The library tables stay shared unless the host copies them too.
+- **Every environment is apart from every other.** Each has library tables and functions of its own, so a script
+  that changes `math.floor` changes it for itself. `load` compiles into the environment its library went into.
 
-Two things are per state and not per environment. String methods and string arithmetic are installed for every
-string of the state once any environment opens the string library; a script that must not have them needs a
-state in which the library was never opened. And the limits on instructions, call depth and memory are the
-state's. `library/environment_test.go` builds such an environment and checks what a script in it can reach.
+The environment is an ordinary table, which the host can go on to edit with `State.Get` and `State.Set`.
+
+Two things are per state and not per environment. A string has the methods and arithmetic of the string library
+opened last, in every environment of the state: a script that must have none needs a state in which the library
+was never opened, and a host that runs scripts apart in one state closes the metatable strings share by setting
+its `__metatable` field, which `State.Metatable` of any string reaches. And the limits on instructions, call
+depth and memory are the state's. `library/environment_test.go` builds such an environment and checks what a
+script in it can reach.
 
 ## Compiler boundaries
 
@@ -87,7 +97,7 @@ Parentheses force a single result. Only the final expression expands in calls, r
 
 Global names resolve through lexical `_ENV`, including local shadowing and captured environments. The source
 entry has one environment upvalue. No global functions, standard libraries, or metatables are installed implicitly.
-Call `State.OpenBase(environment)` before loading to install the [base library](core-language.md#base-library).
+List `lua.Base` in `State.NewEnvironment` to give a script the [base library](core-language.md#base-library).
 Host callbacks use `CallContext.Call` for controlled reentry. Escaping Lua failures own a root; see
 [error values and ownership](continuations.md#error-values-and-ownership) before handling them in Go.
 

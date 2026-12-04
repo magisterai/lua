@@ -6,21 +6,20 @@ import (
 	"magisterai/lua"
 )
 
-// OpenString installs the string library in environment as the table "string" and makes that
-// table the __index of every string, so that s:upper() works.
-func OpenString(state *lua.State, environment lua.Value) error {
+// String is the string library, the table "string". opening it makes that table the __index of
+// every string in the state, so that s:upper() works.
+var String = lua.NewLibrary("string", func(state *lua.State, members lua.Value) error {
 	pool := new(matchers)
-	library, err := state.OpenLibrary(environment, "string", map[string]lua.HostFunction{
+	if err := state.SetFunctions(members, map[string]lua.HostFunction{
 		"len": stringLength, "sub": stringSub, "upper": stringUpper, "lower": stringLower,
 		"rep": stringRepeat, "reverse": stringReverse, "byte": stringByte, "char": stringChar,
 		"format": stringFormat, "find": pool.find, "match": pool.match, "gmatch": pool.globalMatch,
 		"gsub": pool.substitute, "pack": stringPack, "unpack": stringUnpack, "packsize": stringPackSize,
-	})
-	if err != nil {
+	}); err != nil {
 		return err
 	}
-	return state.SetStringMethods(library)
-}
+	return state.SetStringMethods(members)
+})
 
 // startPosition and endPosition turn Lua's string positions, where negative counts from the
 // end, into a first and last byte position clipped to the string.

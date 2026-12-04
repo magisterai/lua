@@ -20,19 +20,17 @@ func Example() {
 	}
 	state := lua.NewState()
 	defer state.Close()
-	environment, _ := state.NewTable(0)
-	if err := state.OpenBase(environment); err != nil {
-		panic(err)
-	}
-	if err := library.OpenString(state, environment); err != nil {
-		panic(err)
-	}
-	double, _ := state.NewHostFunction(func(call lua.CallContext) (int, error) {
-		number, _ := call.Argument(0).Integer()
-		return 1, call.SetResult(0, lua.Integer(2*number))
+	// the script gets the base library, the string library, and one function of the host's.
+	host := lua.NewLibrary("", func(state *lua.State, members lua.Value) error {
+		return state.SetFunctions(members, map[string]lua.HostFunction{
+			"double": func(call lua.CallContext) (int, error) {
+				number, _ := call.Argument(0).Integer()
+				return call.Return(lua.Integer(2 * number))
+			},
+		})
 	})
-	name, _ := state.String("double")
-	if err := state.Set(environment, name, double); err != nil {
+	environment, err := state.NewEnvironment(lua.Base, library.String, host)
+	if err != nil {
 		panic(err)
 	}
 	loaded, err := state.LoadWithEnvironment(program, environment)

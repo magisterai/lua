@@ -7,12 +7,13 @@ import (
 	"magisterai/lua"
 )
 
-// OpenMath installs the math library in environment as the table "math". its functions that go
-// through go's math package may differ from a C library's in the last bit of a result.
-func OpenMath(state *lua.State, environment lua.Value) error {
+// Math is the math library, the table "math". its functions that go through go's math package
+// may differ from a C library's in the last bit of a result. each environment has a random
+// sequence of its own.
+var Math = lua.NewLibrary("math", func(state *lua.State, members lua.Value) error {
 	random := new(randomState)
 	random.seed(rand.Uint64(), 0)
-	library, err := state.OpenLibrary(environment, "math", map[string]lua.HostFunction{
+	if err := state.SetFunctions(members, map[string]lua.HostFunction{
 		"abs": mathAbs, "ceil": mathCeil, "floor": mathFloor, "fmod": mathFmod, "modf": mathModf,
 		"sqrt": mathUnary(math.Sqrt), "exp": mathUnary(math.Exp), "log": mathLog,
 		"sin": mathUnary(math.Sin), "cos": mathUnary(math.Cos), "tan": mathUnary(math.Tan),
@@ -22,15 +23,14 @@ func OpenMath(state *lua.State, environment lua.Value) error {
 		"tointeger": mathToInteger, "type": mathType, "ult": mathUnsignedLess,
 		"max": mathMaximum, "min": mathMinimum, "frexp": mathFrexp, "ldexp": mathLdexp,
 		"random": random.random, "randomseed": random.reseed,
-	})
-	if err != nil {
+	}); err != nil {
 		return err
 	}
-	return setFields(state, library, map[string]lua.Value{
+	return setFields(state, members, map[string]lua.Value{
 		"pi": lua.Float(math.Pi), "huge": lua.Float(math.Inf(1)), "maxinteger": lua.Integer(math.MaxInt64),
 		"mininteger": lua.Integer(math.MinInt64),
 	})
-}
+})
 
 // numberOrInteger returns a float as an integer when it has an integer value that fits, as the
 // reference's rounding functions do.

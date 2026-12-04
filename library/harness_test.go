@@ -38,21 +38,9 @@ func collect(test testing.TB, state *lua.State) {
 	}
 }
 
-// openEverything gives an environment the base and coroutine libraries and the four of this
-// package, the way a host that withholds nothing does.
-func openEverything(state *lua.State, environment lua.Value) error {
-	for _, open := range []func(lua.Value) error{state.OpenBase, state.OpenCoroutine} {
-		if err := open(environment); err != nil {
-			return err
-		}
-	}
-	for _, open := range []func(*lua.State, lua.Value) error{OpenString, OpenMath, OpenTable, OpenUTF8} {
-		if err := open(state, environment); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+// everything is the base and coroutine libraries and the four of this package, the way a host
+// that withholds nothing lists them.
+var everything = []lua.Library{lua.Base, lua.Coroutine, String, Math, Table, UTF8}
 
 // compiled is a chunk loaded into a fresh environment that has every library.
 func compiled(test testing.TB, state *lua.State, name, source string) (lua.Value, error) {
@@ -61,11 +49,8 @@ func compiled(test testing.TB, state *lua.State, name, source string) (lua.Value
 	if err != nil {
 		return lua.Nil(), err
 	}
-	environment, err := state.NewTable(0)
+	environment, err := state.NewEnvironment(everything...)
 	if err != nil {
-		test.Fatal(err)
-	}
-	if err := openEverything(state, environment); err != nil {
 		test.Fatal(err)
 	}
 	loaded, err := state.LoadWithEnvironment(program, environment)

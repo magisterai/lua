@@ -12,14 +12,15 @@ func prepareCurrent(name string) (func(), func()) {
 	state := implementation.NewState()
 	program, err := implementation.Compile("benchmark.lua", specification.Source)
 	check(err)
-	environment, err := state.NewTable(0)
-	check(err)
+	var libraries []implementation.Library
 	if specification.Base || specification.Strings {
-		check(state.OpenBase(environment))
+		libraries = append(libraries, implementation.Base)
 	}
 	if specification.Strings {
-		check(library.OpenString(state, environment))
+		libraries = append(libraries, library.String)
 	}
+	environment, err := state.NewEnvironment(libraries...)
+	check(err)
 	loaded, err := state.LoadWithEnvironment(program, environment)
 	check(err)
 	chunk, err := loaded.Function(0)

@@ -1,7 +1,7 @@
 # Table and math libraries
 
-`library.OpenTable(state, environment)` installs `table` with `concat`, `create`, `insert`, `move`, `pack`,
-`remove`, `sort`, and `unpack`. `library.OpenMath(state, environment)` installs `math` with every function and
+Listing `library.Table` in an environment installs `table` with `concat`, `create`, `insert`, `move`, `pack`,
+`remove`, `sort`, and `unpack`. `library.Math` installs `math` with every function and
 constant of Lua 5.5.
 Results and error messages were compared with C Lua 5.5.1 case by case; see
 [conformance](core-language.md#conformance). What differs is listed at the end.
@@ -75,7 +75,7 @@ results.
 
 ## UTF-8 library
 
-`library.OpenUTF8(state, environment)` installs `utf8` with `char`, `charpattern`, `codepoint`, `codes`, `len`, and
+`library.UTF8` installs `utf8` with `char`, `charpattern`, `codepoint`, `codes`, `len`, and
 `offset`, after the reference implementation. Like it, the library accepts the original UTF-8 scheme of up to
 six bytes, for values below 2^31, and refuses values above `10FFFF` and surrogates unless a function is asked
 to be lax. The two iterator functions `utf8.codes` returns belong to the state, so a program that clears the

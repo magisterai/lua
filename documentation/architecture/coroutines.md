@@ -1,6 +1,6 @@
 # Coroutines
 
-`State.OpenCoroutine(environment)` installs `coroutine` with `close`, `create`, `isyieldable`, `resume`,
+Listing `lua.Coroutine` in an environment installs `coroutine` with `close`, `create`, `isyieldable`, `resume`,
 `running`, `status`, `wrap`, and `yield`. A coroutine is a value of type `thread`.
 
 ## A coroutine is a second stack, not a goroutine

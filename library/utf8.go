@@ -2,9 +2,6 @@ package library
 
 import "magisterai/lua"
 
-// utf8Iterators are the functions utf8.codes hands to generic loops, strict and lax.
-type utf8Iterators struct{ strict, lax lua.Value }
-
 const (
 	maximumUnicode      = 0x10FFFF
 	maximumUTF8         = 0x7FFFFFFF
@@ -13,24 +10,24 @@ const (
 	utf8ContinuationTop = 0xC0
 )
 
-// OpenUTF8 installs the utf8 library in environment as the table "utf8". like C Lua it accepts
-// the original utf-8 scheme of up to six bytes, for values below 2^31, unless asked to be strict.
-func OpenUTF8(state *lua.State, environment lua.Value) error {
-	// the iterators are made once and kept for as long as the state lives: utf8.codes hands
-	// one out on every call.
-	strict, err := retainedFunction(state, utf8Next(true))
-	if err != nil {
-		return err
-	}
-	lax, err := retainedFunction(state, utf8Next(false))
-	if err != nil {
-		return err
-	}
-	iterators := &utf8Iterators{strict: strict, lax: lax}
-	library, err := state.OpenLibrary(environment, "utf8", map[string]lua.HostFunction{
+// UTF8 is the utf8 library, the table "utf8". like C Lua it accepts the original utf-8 scheme of
+// up to six bytes, for values below 2^31, unless asked to be strict.
+var UTF8 = lua.NewLibrary("utf8", func(state *lua.State, members lua.Value) error {
+	if err := state.SetFunctions(members, map[string]lua.HostFunction{
 		"char": utf8Char, "codepoint": utf8Codepoint, "len": utf8Length, "offset": utf8Offset,
-		"codes": iterators.codes,
-	})
+	}); err != nil {
+		return err
+	}
+	strict, err := state.NewHostFunction(utf8Next(true))
+	if err != nil {
+		return err
+	}
+	lax, err := state.NewHostFunction(utf8Next(false))
+	if err != nil {
+		return err
+	}
+	// utf8.codes hands out one of the two iterators on every call, so it keeps both.
+	codes, err := state.NewHostFunction(utf8Codes, strict, lax)
 	if err != nil {
 		return err
 	}
@@ -38,8 +35,8 @@ func OpenUTF8(state *lua.State, environment lua.Value) error {
 	if err != nil {
 		return err
 	}
-	return setFields(state, library, map[string]lua.Value{"charpattern": pattern})
-}
+	return setFields(state, members, map[string]lua.Value{"codes": codes, "charpattern": pattern})
+})
 
 // byteAt reads past the end as C reads a string's terminating zero.
 func byteAt(text string, index int64) byte {
@@ -295,7 +292,7 @@ func utf8Next(strict bool) lua.HostFunction {
 	}
 }
 
-func (iterators *utf8Iterators) codes(call lua.CallContext) (int, error) {
+func utf8Codes(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -303,9 +300,9 @@ func (iterators *utf8Iterators) codes(call lua.CallContext) (int, error) {
 	if continuation(byteAt(text, 0)) {
 		return 0, call.ArgumentError(0, invalidUTF8)
 	}
-	iterator := iterators.strict
+	iterator := call.Captured(0)
 	if call.Argument(1).Truth() {
-		iterator = iterators.lax
+		iterator = call.Captured(1)
 	}
 	return call.Return(iterator, call.Argument(0), lua.Integer(0))
 }
