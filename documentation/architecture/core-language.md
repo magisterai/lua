@@ -162,11 +162,14 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`conformance_test.go` runs 1,588 chunks and compares each result, or the fact of an error, with what C Lua
-5.5.1 returned. The reference results are recorded in `testdata/conformance.json`, so the ordinary suite needs no
-interpreter. With `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with
-`LUA_UPDATE_GOLDEN=1` rewrites it. The reference loads each chunk under the name this runtime compiles it with,
-so positions in messages are compared too. The chunks also seed the execution fuzzer.
+`TestConformance` runs 1,796 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1
+returned: 1,167 about the language and the runtime's own libraries in the root package, and 629 about the
+string, table, math and utf8 libraries in `library`. Each package records the reference's results in its
+`testdata/conformance.json`, so the ordinary suite needs no interpreter. With `LUA_REFERENCE` set,
+`TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1` rewrites it. The
+reference loads each chunk under the name this runtime compiles it with, so positions in messages are compared
+too. `internal/conformance` holds what the two packages share: the recorded results, the encoding of a result,
+and the running of the reference. The root package's chunks also seed the execution fuzzer.
 
 Go tests cover what a chunk cannot return: output, object names, the accounting of loaded code, closing and
 finalization under a collector step at every allocation, interruptions, and the host boundaries. Of 26 rules

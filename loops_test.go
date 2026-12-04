@@ -4,6 +4,8 @@ import (
 	"errors"
 	"math"
 	"testing"
+
+	"magisterai/lua/internal/conformance"
 )
 
 var loopCases = []sourceCase{
@@ -101,7 +103,7 @@ func TestLoops(test *testing.T) {
 }
 
 func TestReferenceLoops(test *testing.T) {
-	executable := referenceExecutable(test)
+	executable := conformance.ReferenceExecutable(test)
 	for _, example := range loopCases {
 		test.Run(example.name, func(test *testing.T) {
 			state := newTestState(test)
@@ -110,7 +112,7 @@ func TestReferenceLoops(test *testing.T) {
 			if err != nil {
 				test.Fatal(err)
 			}
-			requireReferenceOutput(test, executable, example.source, encodeResults(state, values))
+			conformance.RequireReferenceOutput(test, executable, example.source, encodeResults(state, values))
 		})
 	}
 }

@@ -3,6 +3,8 @@ package lua
 import (
 	"errors"
 	"testing"
+
+	"magisterai/lua/internal/conformance"
 )
 
 var metamethodCases = []sourceCase{
@@ -201,7 +203,7 @@ func TestMetamethods(test *testing.T) {
 }
 
 func TestReferenceMetamethods(test *testing.T) {
-	executable := referenceExecutable(test)
+	executable := conformance.ReferenceExecutable(test)
 	for _, example := range metamethodCases {
 		test.Run(example.name, func(test *testing.T) {
 			state := newTestState(test)
@@ -211,7 +213,7 @@ func TestReferenceMetamethods(test *testing.T) {
 				test.Fatal(err)
 			}
 			source := "local function select_count(...) return select('#',...) end\n" + example.source
-			requireReferenceOutput(test, executable, source, encodeResults(state, values))
+			conformance.RequireReferenceOutput(test, executable, source, encodeResults(state, values))
 		})
 	}
 }

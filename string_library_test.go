@@ -84,29 +84,6 @@ func TestStringWorkCostsWhatItDoes(test *testing.T) {
 	}
 }
 
-func TestStringsAreBoundedByMemory(test *testing.T) {
-	state := limitedState(test, 1<<20)
-	run := func(source string) error {
-		_, err := state.Call(stringSource(test, state, source, nil), nil, nil)
-		return err
-	}
-	if err := run(`return ("x"):rep(4 << 20)`); !errors.Is(err, ErrMemoryLimit) {
-		test.Fatalf("error %v, want the memory limit for a 4 MiB string under a 1 MiB limit", err)
-	}
-	collectTestState(test, state)
-	err := run(`local ok, message = pcall(string.rep, "x", 1 << 40)
-		assert(not ok and message == "not enough memory")`)
-	if err != nil {
-		test.Fatalf("a string beyond the size limit must be an ordinary error: %v", err)
-	}
-	if err := run(`for i = 1, 200 do local s = ("x"):rep(100000):upper():gsub("X", "y") end`); err != nil {
-		test.Fatalf("discarded strings must be collected: %v", err)
-	}
-	if err := run(`return ("x"):rep(300000):gsub("x", "yyyyyyyy")`); !errors.Is(err, ErrMemoryLimit) {
-		test.Fatalf("error %v, want the memory limit for a substitution that grows past it", err)
-	}
-}
-
 func TestStringLibraryUnderCollection(test *testing.T) {
 	sources := []string{
 		`local total = 0

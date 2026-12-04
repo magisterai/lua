@@ -3,6 +3,8 @@ package lua
 import (
 	"errors"
 	"testing"
+
+	"magisterai/lua/internal/conformance"
 )
 
 func compileControlSource(test testing.TB, state *State, source string, bindings map[string]Value) Value {
@@ -74,7 +76,7 @@ func TestProtectedCalls(test *testing.T) {
 }
 
 func TestReferenceProtectedCalls(test *testing.T) {
-	executable := referenceExecutable(test)
+	executable := conformance.ReferenceExecutable(test)
 	for _, example := range protectedCases {
 		test.Run(example.name, func(test *testing.T) {
 			state := newTestState(test)
@@ -83,7 +85,7 @@ func TestReferenceProtectedCalls(test *testing.T) {
 			if err != nil {
 				test.Fatal(err)
 			}
-			requireReferenceOutput(test, executable, example.source, encodeResults(state, values))
+			conformance.RequireReferenceOutput(test, executable, example.source, encodeResults(state, values))
 		})
 	}
 }

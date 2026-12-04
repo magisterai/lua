@@ -4,6 +4,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+
+	"magisterai/lua/internal/conformance"
 )
 
 func checkPartitionContents(test testing.TB, state *State, table Value, expected map[Value]Value) {
@@ -213,7 +215,7 @@ func TestLengthAcrossPartitionsAndIntegerLimit(test *testing.T) {
 }
 
 func TestReferencePartitionBorders(test *testing.T) {
-	executable := referenceExecutable(test)
+	executable := conformance.ReferenceExecutable(test)
 	for _, source := range []string{
 		`local items={}; local index=1; while index<=200 do items[index*2]=index; index=index+1 end
 		local border=#items; return (border==0 or items[border]~=nil) and items[border+1]==nil`,
@@ -228,7 +230,7 @@ func TestReferencePartitionBorders(test *testing.T) {
 		_, function := compileTestSource(test, state, source)
 		values, err := state.Call(function, nil, nil)
 		requireResults(test, values, []Value{Boolean(true)}, err)
-		requireReferenceOutput(test, executable, source, encodeResults(state, values))
+		conformance.RequireReferenceOutput(test, executable, source, encodeResults(state, values))
 	}
 }
 

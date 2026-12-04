@@ -96,8 +96,9 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   result checks that its values belong to the state and are alive. Nothing of this has been measured yet. If it
   costs too much, the candidates are a table read and write for a table already checked, and results in bulk.
   `CallContext.Spend` is eight units of the compiler's cost over what inlines into a library function.
-- **Package `library` has no tests in its own directory.** The root package's tests reach it through a hook
-  and cover it there, with the comparison against C Lua.
+- **Some tests of the libraries remain in the root package**: those that look inside the runtime while a
+  library function runs, at its frames, the values it holds and the collector under stress. They reach the
+  libraries through a hook, as the benchmarks that use strings do.
 - `execution.go` is one function and stands at 514 lines against the 500-line target. Shortening it changes the
   hottest code in the runtime, so it waits for a measured change.
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.

@@ -1,4 +1,4 @@
-package lua
+package library
 
 func init() {
 	message := func(body string) string {

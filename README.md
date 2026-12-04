@@ -7,12 +7,13 @@ integer and float arithmetic, to-be-closed variables, and an incremental collect
 The base, string, table, math, utf8 and coroutine libraries are provided, each opened separately. A state reads no
 files and no clock, and every call is bounded by instruction, call-depth and memory limits.
 
-The code is in five packages. The root package `lua` is the runtime and the embedding interface: values, the
-heap and its collector, the interpreter, and the base and coroutine libraries, which are its own machinery.
-`library` holds the string, table, math and utf8 libraries, written with the interface a host's own functions
-get and nothing else. `internal/syntax` parses source into a tree, `internal/compiler` turns the tree into
-instructions, and `internal/bytecode` defines the instructions, checks a compiled program, and can print a
-listing of one. None of those three imports the runtime.
+The code is in five packages and one for tests. The root package `lua` is the runtime and the embedding interface:
+values, the heap and its collector, the interpreter, and the base and coroutine libraries, which are its own
+machinery. `library` holds the string, table, math and utf8 libraries, written with the interface a host's own
+functions get and nothing else. `internal/syntax` parses source into a tree, `internal/compiler` turns the tree into
+instructions, and `internal/bytecode` defines the instructions, checks a compiled program, and can print a listing of
+one. None of those three imports the runtime. `internal/conformance` is what the tests of `lua` and `library` share to
+compare results with C Lua's.
 [Where to start reading](documentation/architecture/README.md#where-to-start-reading) lists the files by subject.
 
 - [Project rules](AGENTS.md)
@@ -64,11 +65,11 @@ when handled or discarded. See [calls and error ownership](documentation/archite
 An optional differential test runs the same source against an explicitly selected C Lua 5.5 interpreter:
 
 ```sh
-LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v .
+LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v . ./library
 ```
 
 The ordinary suite requires no downloaded reference interpreter: the results C Lua gave for its 1,796 chunks are
-kept in `testdata/conformance.json` and every run is compared with them.
+kept in the `testdata/conformance.json` of the root package and of `library`, and every run is compared with them.
 
 An optional [four-engine comparison](tools/reference/README.md) compiles the same workloads in this runtime,
 native C Lua, the original MagisterAI Go fork, and Shopify go-lua. Unsupported reference cases are recorded explicitly.
