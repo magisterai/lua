@@ -1,5 +1,7 @@
 package lua
 
+import "math"
+
 func negateValue(value Value) (Value, error) {
 	if integer, ok := value.Integer(); ok {
 		return Integer(-integer), nil
@@ -11,8 +13,21 @@ func negateValue(value Value) (Value, error) {
 }
 
 func (state *State) lessThan(left, right Value) (bool, error) {
-	if left.Kind() == StringKind && right.Kind() == StringKind {
-		return state.strings.at(left.index()).value.text < state.strings.at(right.index()).value.text, nil
+	// the interpreter decides two integers itself, so what arrives is usually two strings, two
+	// floats, or a float and a small integer. one test of the left operand's type picks the rule.
+	switch left.Kind() {
+	case StringKind:
+		if right.Kind() == StringKind {
+			return state.strings.at(left.index()).value.text < state.strings.at(right.index()).value.text, nil
+		}
+	case FloatKind:
+		if second, numeric := exactFloatOperand(right); numeric {
+			return math.Float64frombits(left.payload) < second, nil
+		}
+	case IntegerKind:
+		if first, exact := exactFloatOperand(left); exact && right.Kind() == FloatKind {
+			return first < math.Float64frombits(right.payload), nil
+		}
 	}
 	return LessThanValues(left, right)
 }
@@ -21,6 +36,16 @@ func (state *State) lessThan(left, right Value) (bool, error) {
 func (state *State) lessEqual(left, right Value) (bool, error) {
 	if lessEqual, integers := integerLessEqual(left, right); integers {
 		return lessEqual, nil
+	}
+	switch left.Kind() {
+	case FloatKind:
+		if second, numeric := exactFloatOperand(right); numeric {
+			return math.Float64frombits(left.payload) <= second, nil
+		}
+	case IntegerKind:
+		if first, exact := exactFloatOperand(left); exact && right.Kind() == FloatKind {
+			return first <= math.Float64frombits(right.payload), nil
+		}
 	}
 	less, err := state.lessThan(left, right)
 	return less || left.Equal(right), err

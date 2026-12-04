@@ -112,6 +112,12 @@ activation:
 						registers[destination] = Float(math.Float64frombits(left.payload) + math.Float64frombits(right.payload))
 						continue
 					}
+					if first, numeric := floatOperand(left); numeric {
+						if second, numeric := floatOperand(right); numeric {
+							registers[destination] = Float(first + second)
+							continue
+						}
+					}
 					result, err = AddValues(left, right)
 				}
 			case bytecode.AddConstant:
@@ -121,6 +127,12 @@ activation:
 					if left.Kind() == FloatKind && right.Kind() == FloatKind {
 						registers[destination] = Float(math.Float64frombits(left.payload) + math.Float64frombits(right.payload))
 						continue
+					}
+					if first, numeric := floatOperand(left); numeric {
+						if second, numeric := floatOperand(right); numeric {
+							registers[destination] = Float(first + second)
+							continue
+						}
 					}
 					result, err = AddValues(left, right)
 				}
@@ -132,6 +144,12 @@ activation:
 						registers[destination] = Float(math.Float64frombits(left.payload) - math.Float64frombits(right.payload))
 						continue
 					}
+					if first, numeric := floatOperand(left); numeric {
+						if second, numeric := floatOperand(right); numeric {
+							registers[destination] = Float(first - second)
+							continue
+						}
+					}
 					result, err = SubtractValues(left, right)
 				}
 			case bytecode.Multiply:
@@ -142,17 +160,73 @@ activation:
 						registers[destination] = Float(math.Float64frombits(left.payload) * math.Float64frombits(right.payload))
 						continue
 					}
+					if first, numeric := floatOperand(left); numeric {
+						if second, numeric := floatOperand(right); numeric {
+							registers[destination] = Float(first * second)
+							continue
+						}
+					}
 					result, err = MultiplyValues(left, right)
 				}
 			case bytecode.Divide:
-				result, err = DivideValues(registers[instruction.Left()], registers[instruction.Right()])
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				if first, numeric := floatOperand(left); numeric {
+					if second, numeric := floatOperand(right); numeric {
+						registers[destination] = Float(first / second)
+						continue
+					}
+				}
+				result, err = DivideValues(left, right)
 			case bytecode.FloorDivide:
-				result, err = FloorDivideValues(registers[instruction.Left()], registers[instruction.Right()])
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				var decided bool
+				if result, decided = integerQuotient(left, right); !decided {
+					result, err = FloorDivideValues(left, right)
+				}
 			case bytecode.Modulo:
-				result, err = ModuloValues(registers[instruction.Left()], registers[instruction.Right()])
-			case bytecode.Power, bytecode.BitAnd, bytecode.BitOr, bytecode.BitXor, bytecode.ShiftLeft,
-				bytecode.ShiftRight:
-				result, err = binaryArithmetic(instruction.Operation(), registers[instruction.Left()],
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				var decided bool
+				if result, decided = integerRemainder(left, right); !decided {
+					result, err = ModuloValues(left, right)
+				}
+			case bytecode.BitAnd:
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				if left.Kind() == IntegerKind && right.Kind() == IntegerKind {
+					registers[destination] = Integer(int64(left.payload & right.payload))
+					continue
+				}
+				result, err = binaryArithmetic(bytecode.BitAnd, left, right)
+			case bytecode.BitOr:
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				if left.Kind() == IntegerKind && right.Kind() == IntegerKind {
+					registers[destination] = Integer(int64(left.payload | right.payload))
+					continue
+				}
+				result, err = binaryArithmetic(bytecode.BitOr, left, right)
+			case bytecode.BitXor:
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				if left.Kind() == IntegerKind && right.Kind() == IntegerKind {
+					registers[destination] = Integer(int64(left.payload ^ right.payload))
+					continue
+				}
+				result, err = binaryArithmetic(bytecode.BitXor, left, right)
+			case bytecode.ShiftLeft:
+				// a count from 0 to 63 is the usual one; any other has rules of its own.
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				if left.Kind() == IntegerKind && right.Kind() == IntegerKind && right.payload < 64 {
+					registers[destination] = Integer(int64(left.payload << right.payload))
+					continue
+				}
+				result, err = binaryArithmetic(bytecode.ShiftLeft, left, right)
+			case bytecode.ShiftRight:
+				left, right := registers[instruction.Left()], registers[instruction.Right()]
+				if left.Kind() == IntegerKind && right.Kind() == IntegerKind && right.payload < 64 {
+					registers[destination] = Integer(int64(left.payload >> right.payload))
+					continue
+				}
+				result, err = binaryArithmetic(bytecode.ShiftRight, left, right)
+			case bytecode.Power:
+				result, err = binaryArithmetic(bytecode.Power, registers[instruction.Left()],
 					registers[instruction.Right()])
 			case bytecode.BitNot:
 				result, err = bitNotValue(registers[instruction.Left()])

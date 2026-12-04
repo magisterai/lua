@@ -35,6 +35,51 @@ func integerProduct(left, right Value) (Value, bool) {
 	return Nil(), false
 }
 
+// floatOperand is an arithmetic operand as a float: a float, or an integer converted as the
+// language converts one, rounding if it must. it follows the integer rules in the interpreter,
+// so it sees a pair of integers only when their own rule does not apply.
+func floatOperand(value Value) (float64, bool) {
+	if value.Kind() == FloatKind {
+		return math.Float64frombits(value.payload), true
+	}
+	return float64(int64(value.payload)), value.Kind() == IntegerKind
+}
+
+// exactFloatOperand is a comparison operand as a float: a float, or an integer that a float
+// holds exactly. a larger integer is left to the complete rule, which compares without rounding.
+func exactFloatOperand(value Value) (float64, bool) {
+	if value.Kind() == FloatKind {
+		return math.Float64frombits(value.payload), true
+	}
+	integer := int64(value.payload)
+	return float64(integer), value.Kind() == IntegerKind && uint64(integer+1<<53) <= 1<<54
+}
+
+// integerQuotient and integerRemainder are floor division for a positive divisor, the usual
+// one: it cannot be zero and cannot overflow.
+func integerQuotient(left, right Value) (Value, bool) {
+	if left.Kind() == IntegerKind && right.Kind() == IntegerKind && int64(right.payload) > 0 {
+		dividend, divisor := int64(left.payload), int64(right.payload)
+		quotient := dividend / divisor
+		if dividend-quotient*divisor < 0 {
+			quotient--
+		}
+		return Integer(quotient), true
+	}
+	return Nil(), false
+}
+
+func integerRemainder(left, right Value) (Value, bool) {
+	if left.Kind() == IntegerKind && right.Kind() == IntegerKind && int64(right.payload) > 0 {
+		remainder := int64(left.payload) % int64(right.payload)
+		if remainder < 0 {
+			remainder += int64(right.payload)
+		}
+		return Integer(remainder), true
+	}
+	return Nil(), false
+}
+
 // The float rules mirror the integer rules for two float operands.
 func floatSum(left, right Value) (Value, bool) {
 	if left.Kind() == FloatKind && right.Kind() == FloatKind {
