@@ -31,7 +31,7 @@ func (state *State) OpenBase(environment Value) error {
 		{"rawset", baseRawSet}, {"rawequal", baseRawEqual}, {"rawlen", baseRawLength}, {"type", baseType},
 		{"tostring", baseToString}, {"tonumber", baseToNumber}, {"select", baseSelect}, {"assert", baseAssert},
 		{"print", basePrint}, {"xpcall", baseHandledCall}, {"collectgarbage", baseCollectGarbage},
-		{"load", baseLoad},
+		{"load", baseLoad}, {"warn", baseWarn},
 	}); err != nil {
 		return err
 	}

@@ -86,6 +86,10 @@ When a metamethod turns out not to be callable, the message names it: `attempt t
 - **`xpcall`** runs its message handler after the stack is unwound, with the error value as argument; C Lua runs
   it before unwinding, which only a traceback could observe. An error inside the handler goes to the handler
   again, as in C Lua; see [stack overflow](stack-overflow.md).
+- **`warn`** hands each complete message to the handler the host set with `SetWarningHandler`, and writes
+  nothing itself. Setting a handler turns warnings on; `warn("@off")` and `warn("@on")` work as in C Lua. The
+  message is built in host memory, so its length is charged to the instruction budget and must fit under the
+  memory limit.
 - **`collectgarbage`** supports `collect`, `count`, `step`, `isrunning`, `stop`, `restart`, `incremental`,
   `generational`, and `param`. There is one collector mode, and parameters can be read but not changed. `stop`
   outlasts the call that made it; `SetAutomaticCollection(true)` undoes it.
@@ -172,5 +176,4 @@ the frame above is the callee of the call being waited for; no compiled program 
 - Constant folding and compile-time constants, which change two error messages; see `TODO.md`.
 - The os and io libraries, and `string.dump`.
 - Userdata.
-- `warn`.
 - `collectgarbage` cannot change collector parameters.

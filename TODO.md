@@ -31,7 +31,8 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 ## Base library
 
 - `dofile`, `loadfile`, `require`: deliberately absent; a state reads no files.
-- `warn`: not implemented. Finalizer errors are reported to the host through `CollectionStats.Warnings`.
+- `warn` delivers to a handler the host sets and writes nothing itself. Errors in finalizers are not warnings
+  here: they are reported to the host through `CollectionStats.Warnings`.
 - `load` rejects binary chunks; there is no `string.dump`.
 - `collectgarbage` reports collector parameters but cannot change them, and has one collector mode: the
   options `"incremental"` and `"generational"` are not accepted.

@@ -36,8 +36,9 @@ type State struct {
 	iterators       baseIterators
 	utf8            utf8Iterators
 	// globals is the environment the base library was last opened in: load's default environment.
-	globals Value
-	output  io.Writer
+	globals  Value
+	output   io.Writer
+	warnings warnings
 	// functionNames names library functions by where they were installed, for error messages
 	// about a function called from host code.
 	functionNames map[Value]string
