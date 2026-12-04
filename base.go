@@ -10,8 +10,9 @@ import (
 type baseIterators struct{ next, array Value }
 
 // Base is the base library: its members are globals, _G and _VERSION among them. it has no
-// dofile, loadfile, or require: a state reads no files. load compiles text chunks only, and what
-// it loads has the globals of the environment its own library went into.
+// dofile, loadfile, or require: a state reads no files. load compiles text and reads the chunks
+// string.dump writes, and what it loads has the globals of the environment its own library went
+// into.
 var Base = Library{open: openBase}
 
 func openBase(state *State, members, environment Value) error {

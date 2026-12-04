@@ -17,8 +17,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Standard libraries
 
-- **string**: `dump` is missing. `pack` and `unpack` use the sizes of a 64-bit C compiler and little-endian
-  byte order as "native" on every machine.
+- **string**: complete. `pack` and `unpack` use the sizes of a 64-bit C compiler and little-endian byte order
+  as "native" on every machine. A chunk that `dump` writes loads only in the process that wrote it, and is not
+  C Lua's format; see [the string library](documentation/architecture/string-library.md#dumped-functions).
 - **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
   in the last bit.
 - **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be
@@ -33,7 +34,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - `dofile`, `loadfile`, `require`: deliberately absent; a state reads no files.
 - `warn` delivers to a handler the host sets and writes nothing itself. Errors in finalizers are not warnings
   here: they are reported to the host through `CollectionStats.Warnings`.
-- `load` rejects binary chunks; there is no `string.dump`.
 - `collectgarbage` has one collector. `"generational"` is accepted as a mode name over the incremental
   collector, and its three parameters are stored without effect.
 

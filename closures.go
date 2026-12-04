@@ -133,7 +133,7 @@ func (state *State) Load(program *Program) (*LoadedProgram, error) {
 	return state.LoadWithEnvironment(program, Nil())
 }
 
-// LoadWithEnvironment binds the entry routine's sole upvalue to environment.
+// LoadWithEnvironment binds the entry routine's first upvalue to environment.
 // Nil requests a fresh table. Nested captured functions are created only by executing their parent.
 func (state *State) LoadWithEnvironment(program *Program, environment Value) (*LoadedProgram, error) {
 	if environment.Kind() == NilKind && program != nil && program.code != nil &&
@@ -155,9 +155,6 @@ func (state *State) load(program *Program, environment Value) (*LoadedProgram, e
 	}
 	if program == nil || program.code == nil || len(program.code.Routines) == 0 {
 		return nil, fmt.Errorf("program is empty")
-	}
-	if len(program.code.Routines[0].Captures) > 1 {
-		return nil, fmt.Errorf("entry routine may capture only its environment")
 	}
 	code := &loadedCode{
 		program: program.code, routines: make([]loadedRoutine, len(program.code.Routines)),
@@ -191,9 +188,15 @@ func (state *State) load(program *Program, environment Value) (*LoadedProgram, e
 		if len(routine.Captures) == 0 {
 			function = state.plainFunction(code, index)
 		} else if index == 0 {
-			function = state.newFunction(functionObject{
-				code: code, routine: &code.routines[index], upvalues: []*upvalue{{value: environment}},
-			})
+			// a chunk has one upvalue, its environment. a function that was dumped may have had
+			// more: the first is the environment whatever it was, and the rest begin as nil.
+			cells := make([]upvalue, len(routine.Captures))
+			upvalues := make([]*upvalue, len(routine.Captures))
+			for position := range cells {
+				upvalues[position] = &cells[position]
+			}
+			cells[0].value = environment
+			function = state.newFunction(functionObject{code: code, routine: &code.routines[index], upvalues: upvalues})
 		} else {
 			continue
 		}

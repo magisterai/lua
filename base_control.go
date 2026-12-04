@@ -3,6 +3,8 @@ package lua
 import (
 	"errors"
 	"strings"
+
+	"magisterai/lua/internal/bytecode"
 )
 
 func baseHandledCall(call CallContext) (int, error) {
@@ -103,8 +105,13 @@ func baseLoad(call CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if !strings.Contains(mode, "t") {
-		return fail("attempt to load a text chunk (mode is '" + mode + "')")
+	// a binary chunk begins with a byte no source text begins with, as in the reference.
+	binary, kind := strings.HasPrefix(source.String(), bytecode.Signature[:1]), "text"
+	if binary {
+		kind = "binary"
+	}
+	if !strings.Contains(mode, kind[:1]) {
+		return fail("attempt to load a " + kind + " chunk (mode is '" + mode + "')")
 	}
 	// compiling is work the instruction budget would not otherwise see.
 	if cost := uint64(source.Len()); cost >= thread.remaining {
@@ -112,8 +119,19 @@ func baseLoad(call CallContext) (int, error) {
 	} else {
 		thread.remaining -= cost
 	}
-	program, err := compileChunk(chunkDisplayName(name), name, source.String())
-	if err != nil {
+	var program *Program
+	if binary {
+		if program, err = Undump([]byte(source.String())); err != nil {
+			// the reference names a binary chunk that has no name of its own this way.
+			described := "binary string"
+			if strings.HasPrefix(name, "@") || strings.HasPrefix(name, "=") {
+				described = name[1:]
+			} else if !strings.HasPrefix(name, bytecode.Signature[:1]) {
+				described = name
+			}
+			return fail(described + ": " + err.Error())
+		}
+	} else if program, err = compileChunk(chunkDisplayName(name), name, source.String()); err != nil {
 		return fail(scriptMessage(err))
 	}
 	environment := call.Captured(0)

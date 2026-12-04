@@ -15,6 +15,7 @@ var String = lua.NewLibrary("string", func(state *lua.State, members lua.Value) 
 		"rep": stringRepeat, "reverse": stringReverse, "byte": stringByte, "char": stringChar,
 		"format": stringFormat, "find": pool.find, "match": pool.match, "gmatch": pool.globalMatch,
 		"gsub": pool.substitute, "pack": stringPack, "unpack": stringUnpack, "packsize": stringPackSize,
+		"dump": stringDump,
 	}); err != nil {
 		return err
 	}
@@ -203,4 +204,15 @@ func stringChar(call lua.CallContext) (int, error) {
 		characters[index] = byte(code)
 	}
 	return call.ReturnString(string(characters))
+}
+
+// stringDump writes a function as a binary chunk for load to read back. the chunk is the
+// runtime's own and is good only in the process that made it.
+func stringDump(call lua.CallContext) (int, error) {
+	chunk, err := call.State().Dump(call.Argument(0), call.Argument(1).Truth())
+	if err != nil {
+		// a host function has no instructions to write, and nothing else is a function at all.
+		return 0, call.ArgumentError(0, "Lua function expected")
+	}
+	return call.ReturnBytes(chunk)
 }

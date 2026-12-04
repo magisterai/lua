@@ -14,7 +14,11 @@ type SourceError struct {
 	Cause    error
 }
 
+// a location without a line is that of a function loaded without its positions.
 func (failure *SourceError) Error() string {
+	if failure.Location.Line == 0 {
+		return fmt.Sprintf("%s:?: %v", failure.Location.Source, failure.Cause)
+	}
 	return fmt.Sprintf("%s:%d:%d: %v",
 		failure.Location.Source, failure.Location.Line, failure.Location.Column, failure.Cause)
 }

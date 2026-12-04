@@ -47,6 +47,11 @@ func (thread *executionThread) executionError(err error) error {
 			thread.nameCalledValue(frame, err)
 			return &SourceError{Location: frame.routine.Location(frame.instruction - 1), Cause: err}
 		}
+		if frame.routine != nil && frame.instruction > 0 {
+			// a function dumped without its positions: the reference says "?:?:" for it.
+			thread.nameCalledValue(frame, err)
+			return &SourceError{Location: SourceLocation{Source: frame.routine.Source}, Cause: err}
+		}
 	}
 	return err
 }

@@ -2,8 +2,8 @@
 
 Listing `library.String` in an environment installs the table `string` and makes it the `__index` of a metatable
 that every string shares, so `s:upper()` and `("x"):rep(3)` work. It provides `byte`, `char`, `find`, `format`,
-`gmatch`, `gsub`, `len`, `lower`, `match`, `pack`, `packsize`, `rep`, `reverse`, `sub`, `unpack`, and `upper`. Results
-and error messages were compared with C Lua 5.5.1 case by case; see
+`dump`, `gmatch`, `gsub`, `len`, `lower`, `match`, `pack`, `packsize`, `rep`, `reverse`, `sub`, `unpack`, and
+`upper`. Results and error messages were compared with C Lua 5.5.1 case by case; see
 [conformance](core-language.md#conformance). What is missing is listed in [TODO.md](../../TODO.md).
 
 ## Strings and their metatable
@@ -63,6 +63,24 @@ order is little endian, everywhere. A string packed on one machine reads the sam
 Each option is charged to the instruction budget, and so are the bytes of every string read or written. The
 buffer a result is built in is reserved against the state's memory limit as it grows, so a format such as
 `c999999999` cannot make Go allocate what the state may not hold.
+
+## Dumped functions
+
+`string.dump` writes a Lua function as a binary chunk, and `load` reads one back. The function is written as a
+program of its own: its instructions, and those of every function it can create, renumbered from it. Its
+upvalues are not written. Loaded, the function has new ones: the first is the environment given to `load`,
+whatever the variable was, and the rest are nil, as in C Lua. Stripped, a chunk leaves out names, positions and
+the source, and an error in such a function is reported at `?:?:`.
+
+**A chunk is good only in the process that wrote it.** C Lua warns that a crafted binary chunk can crash it,
+and tells a host that loads untrusted code to refuse them. Here every chunk ends in a seal made with a key the
+process draws at random, and `load` refuses a chunk whose seal does not match before it reads anything else. So
+a script can dump its functions and load them again, in any state of the process, and cannot hand the
+interpreter instructions the compiler did not write. What is read is then checked as compiled code is.
+
+The chunk begins with C Lua's own header for a 64-bit machine, which programs that inspect chunks look at, and
+what follows is this runtime's own form. Neither runtime reads the other's chunks. `State.Dump` and
+`lua.Undump` are the same two operations for a host.
 
 ## Limits
 

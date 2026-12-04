@@ -65,6 +65,9 @@ func (state *State) namedType(value Value) string {
 // the column that Go callers get.
 func scriptMessage(cause error) string {
 	if located, ok := cause.(*SourceError); ok {
+		if located.Location.Line == 0 {
+			return located.Location.Source + ":?: " + located.Cause.Error()
+		}
 		return located.Location.Source + ":" + strconv.Itoa(located.Location.Line) + ": " + located.Cause.Error()
 	}
 	return cause.Error()

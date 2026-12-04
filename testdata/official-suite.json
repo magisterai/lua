@@ -16,10 +16,8 @@
 		"reason": "attempt to index a nil value (global 'package')"
 	},
 	"calls.lua": {
-		"passed": false,
-		"printed": 7,
-		"position": "calls.lua:361",
-		"reason": "attempt to call a nil value (field 'dump')"
+		"passed": true,
+		"printed": 9
 	},
 	"closure.lua": {
 		"passed": false,
