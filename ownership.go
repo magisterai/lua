@@ -40,6 +40,7 @@ type State struct {
 	// stringMetatable is the metatable every string shares once the string library is open.
 	stringMetatable Value
 	matchers        []*patternMatcher
+	random          randomState
 	// the slot of the string metatable that held __index when it was last looked up.
 	stringIndexSlot, stringIndexStorage *tableEntry
 	events                              *[eventCount]Value

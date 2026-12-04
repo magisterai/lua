@@ -28,6 +28,9 @@ func conformanceResult(test *testing.T, source string) string {
 	if err := state.OpenString(environment); err != nil {
 		test.Fatal(err)
 	}
+	if err := state.OpenMath(environment); err != nil {
+		test.Fatal(err)
+	}
 	loaded, err := state.LoadWithEnvironment(program, environment)
 	if err != nil {
 		test.Fatal(err)

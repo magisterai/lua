@@ -18,7 +18,8 @@ an item leaves this file in the commit that implements it. Design notes for what
 - **string**: `pack`, `unpack`, `packsize`, and `dump` are missing. The string metatable has no arithmetic
   metamethods (`getmetatable("").__add` is nil); numeric strings are converted by the interpreter instead.
 - **table**: not implemented, including `table.unpack` and `table.concat`.
-- **math**: not implemented, including `math.type`, `math.floor`, and `math.random`.
+- **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
+  in the last bit.
 - **utf8**: not implemented.
 - **coroutine**: not implemented; see above.
 - **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be

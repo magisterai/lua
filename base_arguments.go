@@ -63,6 +63,31 @@ func (call CallContext) numberArgument(index int) (Value, error) {
 	return number, nil
 }
 
+// lessThan is the < operator for a library function: numbers and strings compare directly, and
+// anything else goes to __lt.
+func (call CallContext) lessThan(left, right Value) (bool, error) {
+	thread := call.thread
+	less, err := thread.lessThan(left, right)
+	if err == nil {
+		return less, nil
+	}
+	handler := thread.eitherHandler(left, right, eventLessThan)
+	if handler.Kind() == NilKind {
+		first, second := thread.objectTypeName(left), thread.objectTypeName(right)
+		message := "attempt to compare " + first + " with " + second
+		if first == second {
+			message = "attempt to compare two " + first + " values"
+		}
+		return false, &runtimeError{message: message, cause: err}
+	}
+	arguments, destination := [2]Value{left, right}, [1]Value{}
+	results, err := call.Call(handler, arguments[:], destination[:0])
+	if err != nil {
+		return false, err
+	}
+	return len(results) != 0 && results[0].Truth(), nil
+}
+
 // bytesPerUnit is how many bytes of string a library function may produce or scan for one unit
 // of the instruction budget. without it one call could do work bounded only by the memory limit.
 const bytesPerUnit = 64
