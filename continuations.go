@@ -59,7 +59,8 @@ func (thread *executionThread) finish(start, count, boundary int) (bool, int, in
 		end = max(caller.base+caller.routine.Registers, end)
 	}
 	thread.stackTop = end
-	thread.frames[len(thread.frames)-1] = callFrame{}
+	// the routine is the one pointer a frame holds. the rest of a discarded frame is never read.
+	frame.routine = nil
 	thread.frames = thread.frames[:len(thread.frames)-1]
 	return false, 0, 0
 }
@@ -70,7 +71,9 @@ func (thread *executionThread) unwind(depth, top int) {
 	if len(thread.frames) > depth {
 		first := thread.frames[depth].base - int(thread.frames[depth].variableCount)
 		thread.closeUpvalues(first)
-		clear(thread.frames[depth:])
+		for index := depth; index < len(thread.frames); index++ {
+			thread.frames[index].routine = nil
+		}
 		thread.frames = thread.frames[:depth]
 	}
 	// handlers that could run have run; an interruption leaves the rest uncalled.

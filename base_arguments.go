@@ -94,6 +94,17 @@ const bytesPerUnit = 64
 
 func (thread *executionThread) spend(bytes int) error {
 	cost := uint64(bytes / bytesPerUnit)
+	// a budget set aside by stack growth reads as spent, so this one test covers that too.
+	if cost >= thread.remaining {
+		return thread.spendSlowly(cost)
+	}
+	thread.remaining -= cost
+	return nil
+}
+
+// spendSlowly is the rest of spend, kept apart so that the usual case inlines into every
+// library function.
+func (thread *executionThread) spendSlowly(cost uint64) error {
 	if thread.suspended != 0 {
 		// stack growth past the memory limit set the budget aside. a library function is where
 		// that is noticed when the growth was its own, for the results it is producing.

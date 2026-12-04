@@ -161,7 +161,14 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 	}()
 	thread.resizeStack(top + len(arguments))
 	copy(thread.stack[top:], arguments)
-	if err := thread.enter(function, object, top, len(arguments), top, -1, depth == 0); err != nil {
+	var err error
+	if depth != 0 && object != nil && object.routine != nil {
+		// a callback calling a lua function: the entry a lua caller would use.
+		err = thread.enterFixed(function, top, len(arguments), top, -1)
+	} else {
+		err = thread.enter(function, object, top, len(arguments), top, -1, depth == 0)
+	}
+	if err != nil {
 		if executionInterrupted(err) {
 			thread.interrupted = err
 			return destination, err
