@@ -4,9 +4,17 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Fast paths
+
+The current [results](fast-paths.md) remove work from paths found by comparing 57 small programs with C Lua.
+Compiling is 42% faster, a failed protected call 39%, a method call through `__index` 20%, and a callback into
+Lua 10%; bitwise operators, floor division, appends, and loop conditions that the shared workloads do not
+exercise are 24 to 64% faster. Against C Lua 5.5.1 the median over the 30 shared workloads goes from 2.04 times
+C to 1.88.
+
 ## Slot hints and float results
 
-The current [results](slot-hints.md) remember where an instruction last found its constant key and store float
+The earlier [results](slot-hints.md) remember where an instruction last found its constant key and store float
 results directly. Field reads are 33% faster, method calls 12%, protected calls 9%, and the float loop 6%; a
 read of a missing key is 8% slower. Against C Lua 5.5.1 field reads go from 2.96 times slower to 1.90 and
 method calls from 3.00 to 2.38; the median over 30 shared workloads is 2.07 times C.

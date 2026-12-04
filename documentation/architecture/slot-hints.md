@@ -26,8 +26,7 @@ What a hint does not help:
 - **A missing key.** Absence can only be shown by probing, so a miss costs the failed check on top of the
   lookup it always needed. The hash-miss workload is about 8% slower.
 - **Showing a receiver lacks a method.** A method found through `__index` still costs one probe of the receiver.
-  The two lookups after it are hinted too: the instruction remembers where the class keeps the method, and the
-  metatable where it keeps `__index`.
+  The two lookups after it are hinted since [the fast-path revision](fast-paths.md).
 - **Integer and computed keys.** Only instructions with a constant key have a hint.
 
 Global variables are constant keys of the environment table, so every global read and every call of a global

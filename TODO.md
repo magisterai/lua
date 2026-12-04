@@ -60,17 +60,24 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 30 shared workloads is 2.07 times C. The largest gaps: the float loop 3.05, host reentry
-  2.73, failed protected calls 2.57, Lua and host calls 2.53, method calls through `__index` 2.38, and closure
-  calls 2.32.
+- The median over the 30 shared workloads is 1.88 times C. The largest gaps: the float loop 3.04, host reentry
+  2.53, host calls 2.45, Lua calls 2.42, closure calls 2.21, `string.sub` 2.17, varargs 2.14, and array writes 2.11.
 - **Calls are the largest remaining gap.** A Lua call and return cost about 10 ns against C's 4. The cost is
   spread evenly over entering the frame, returning, and reloading the interpreter's state, with no single hot
   spot; closing it needs a different frame design, not tuning.
+- **Metamethods that are functions** cost about three times C's: `__index`, `__add`, `__lt`, and `__call`
+  handlers at 29 to 45 ns against 9 to 15. An instruction's rule fails, and the fallback finds and enters the
+  handler; the remaining cost is in that detour.
+- **Concatenating three or more values** with `..` makes an intermediate string for each pair, where C Lua
+  joins the whole run at once. `a .. b .. c` is 2.7 times C's.
 - **The float loop** pays for moving each operand from an integer register to a floating-point one. Go does
   not load a value's payload as a float, and doing so by hand needs `unsafe`.
-- **A method found through `__index`** is still looked up by hashing in the receiver and then in the class.
-  A hint cannot help, because the receiver must first be shown not to have the key.
+- **Showing that a receiver lacks a method** still costs one hash probe on every method call.
 - **A read of a missing constant key** is 8% slower than before slot hints.
+- **Comparing two strings** with `<` is 5% slower than before the fast-path revision, which tests the left
+  operand's type once for strings and floats alike.
+- `and` and `or` used for a value, as in `x = a or b`, still compute through a temporary and a jump.
+- `tonumber` of a string and `select("#", ...)` are 2.6 to 2.8 times C's and have not been looked at.
 - The `ValueCopy` benchmark is one large `copy` whose time depends on where the allocator puts its buffers. It
   fails the timing gate at random and should be replaced or given aligned buffers.
 - Calls with a variable number of arguments or results, and tail calls, to a host function still take the

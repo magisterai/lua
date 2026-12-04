@@ -42,6 +42,7 @@ The performance tools are separate from the runtime.
 - [Table and math libraries](table-math-libraries.md)
 - [Coroutines](coroutines.md)
 - [Stack overflow](stack-overflow.md)
+- [Fast paths](fast-paths.md)
 - [C Lua's test suite](official-suite.md)
 - [Host calls in place](host-calls.md)
 - [Slot hints and float results](slot-hints.md)
