@@ -8,6 +8,11 @@ func init() {
 			for index = 1, last or #t do out = out .. tostring(t[index]) .. "," end; return out end
 		`
 	conformanceSources["tables"] = []string{
+		// string escapes beyond unicode, which lua encodes in up to six bytes
+		`return "\u{0}\u{7F}" == "\x00\x7F", "\u{80}\u{7FF}" == "\xC2\x80\xDF\xBF", ("\u{D800}"):byte(1, -1)`,
+		`return ("\u{10000}\u{1FFFFF}"):byte(1, -1)`, `return ("\u{200000}\u{3FFFFFF}"):byte(1, -1)`,
+		`return ("\u{4000000}\u{7FFFFFFF}"):byte(1, -1)`, `return (load('return "\\u{80000000}"'))`,
+		`return #"\u{7FFFFFFF}", #"\u{FFFF}", "\u{48}\u{49}"`,
 		// concat
 		`return table.concat({1, 2, 3}), table.concat({1, 2, 3}, ","), table.concat({1, 2, 3}, ",", 2)`,
 		`return table.concat({1, 2, 3}, ",", 2, 3), table.concat({}, ","), table.concat({"a", 1.5, 2}, "-")`,

@@ -3,7 +3,6 @@ package syntax
 import (
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
 
 func hexadecimal(character byte) bool {
@@ -69,12 +68,12 @@ func (scanner *lexer) quotedString(at Position) string {
 			for hexadecimal(scanner.peek(0)) {
 				scanner.advance()
 			}
-			value, err := strconv.ParseUint(scanner.source[start:scanner.offset], 16, 32)
-			if err != nil || scanner.peek(0) != '}' || !utf8.ValidRune(rune(value)) {
-				scanner.fail(at, "unicode escape outside supported Unicode scalar range")
+			value, err := strconv.ParseUint(scanner.source[start:scanner.offset], 16, 31)
+			if err != nil || scanner.peek(0) != '}' {
+				scanner.fail(at, "unicode escape requires a value up to 7FFFFFFF in braces")
 			}
 			scanner.advance()
-			result.WriteRune(rune(value))
+			writeExtendedUTF8(&result, uint32(value))
 		default:
 			if !digit(escaped) {
 				scanner.fail(at, "invalid escape sequence")
@@ -91,4 +90,27 @@ func (scanner *lexer) quotedString(at Position) string {
 	}
 	scanner.fail(at, "unfinished quoted string")
 	return ""
+}
+
+// writeExtendedUTF8 encodes as Lua does: the original utf-8 scheme of up to six bytes, for any
+// value below 2^31, surrogates included. go's encoder accepts only valid code points.
+func writeExtendedUTF8(result *strings.Builder, value uint32) {
+	if value < 0x80 {
+		result.WriteByte(byte(value))
+		return
+	}
+	var encoded [6]byte
+	position, firstLimit := len(encoded), uint32(0x3f)
+	for {
+		position--
+		encoded[position] = byte(0x80 | value&0x3f)
+		value >>= 6
+		firstLimit >>= 1
+		if value <= firstLimit {
+			break
+		}
+	}
+	position--
+	encoded[position] = byte(^firstLimit<<1) | byte(value)
+	result.Write(encoded[position:])
 }

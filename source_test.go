@@ -182,7 +182,7 @@ func TestSourceSemantics(test *testing.T) {
 func TestSourceDiagnostics(test *testing.T) {
 	for _, source := range []string{
 		"local = 1", "return 1..2", "return 12abc", "return 0x", "return 1_2", "return 'unterminated",
-		"return '\\q'", "return '\\300'", "return '\\xq0'", "return '\\u{110000}'", "return [=[unfinished",
+		"return '\\q'", "return '\\300'", "return '\\xq0'", "return '\\u{80000000}'", "return [=[unfinished",
 		"return ... + (function() return ... end)()", "break", "goto label", "::label:: ::label::",
 		"for i=1,2 end", "for i=1 do end", "for 1=1,2 do end", "for a,b=1,2 do end", "for a in do end",
 		"local x <close>, y <close> = nil, nil", "return 1 ^", "return 1; local x=2",

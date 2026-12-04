@@ -126,7 +126,7 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`conformance_test.go` runs 1,090 chunks and compares each result, or the fact of an error, with what C Lua
+`conformance_test.go` runs 1,096 chunks and compares each result, or the fact of an error, with what C Lua
 5.5.1 returned. The reference results are recorded in `testdata/conformance.json`, so the ordinary suite needs no
 interpreter. With `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with
 `LUA_UPDATE_GOLDEN=1` rewrites it. The reference loads each chunk under the name this runtime compiles it with,
