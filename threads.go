@@ -31,4 +31,15 @@ type executionThread struct {
 	reclaimed uint64
 	// suspended is the budget that growth past the memory limit set aside when it stopped execution.
 	suspended uint64
+	// self is the coroutine this thread belongs to; the main thread has one only once a program
+	// has asked for it.
+	self Value
+	// boundary is the frame depth the innermost run of the loop returns at. a coroutine can
+	// yield only from its outermost run: any other was entered by a go call that cannot be left.
+	boundary int
+	// transferBase and transferCount locate the values a yield passes out, on this stack.
+	transferBase, transferCount int
+	resumeDepth                 int
+	// resumer is the thread whose resume this coroutine is running under.
+	resumer *executionThread
 }

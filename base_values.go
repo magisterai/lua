@@ -94,6 +94,8 @@ func typeName(value Value) string {
 		return "string"
 	case TableKind:
 		return "table"
+	case ThreadKind:
+		return "thread"
 	default:
 		return "function"
 	}

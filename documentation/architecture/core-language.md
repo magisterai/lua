@@ -156,7 +156,7 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`conformance_test.go` runs 1,540 chunks and compares each result, or the fact of an error, with what C Lua
+`conformance_test.go` runs 1,588 chunks and compares each result, or the fact of an error, with what C Lua
 5.5.1 returned. The reference results are recorded in `testdata/conformance.json`, so the ordinary suite needs no
 interpreter. With `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with
 `LUA_UPDATE_GOLDEN=1` rewrites it. The reference loads each chunk under the name this runtime compiles it with,
@@ -171,6 +171,6 @@ the frame above is the callee of the call being waited for; no compiled program 
 
 - Constant folding and compile-time constants, which change two error messages; see `TODO.md`.
 - The os and io libraries, and `string.dump`.
-- Coroutines and userdata.
+- Userdata.
 - `warn`.
 - `collectgarbage` cannot change collector parameters.

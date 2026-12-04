@@ -37,6 +37,9 @@ func conformanceResult(test *testing.T, source string) string {
 	if err := state.OpenUTF8(environment); err != nil {
 		test.Fatal(err)
 	}
+	if err := state.OpenCoroutine(environment); err != nil {
+		test.Fatal(err)
+	}
 	loaded, err := state.LoadWithEnvironment(program, environment)
 	if err != nil {
 		test.Fatal(err)

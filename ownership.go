@@ -18,11 +18,14 @@ type stringObject struct{ text string }
 
 // State is an experimental execution and object-ownership domain. Its methods require one execution owner.
 type State struct {
-	owner           uint64
-	closed          bool
-	strings         arena[stringObject]
-	tables          arena[tableObject]
-	functions       arena[functionObject]
+	owner      uint64
+	closed     bool
+	strings    arena[stringObject]
+	tables     arena[tableObject]
+	functions  arena[functionObject]
+	coroutines arena[coroutineObject]
+	// current is the thread that is running: the main one, or the coroutine resumed last.
+	current         *executionThread
 	interned        map[string]Value
 	roots           map[uint64]Value
 	nextRoot        uint64
@@ -67,6 +70,7 @@ func NewState() *State {
 		output: os.Stdout,
 	}
 	state.thread = executionThread{State: state, instructionLimit: 1_000_000, frameLimit: 10_000}
+	state.current = &state.thread
 	return state
 }
 
@@ -88,6 +92,8 @@ func (state *State) validate(value Value) error {
 		valid = state.tables.find(value) != nil
 	case FunctionKind:
 		valid = state.functions.find(value) != nil
+	case ThreadKind:
+		valid = state.coroutines.find(value) != nil
 	}
 	if !valid {
 		return ErrInvalidValue

@@ -70,6 +70,11 @@ activation:
 				capture := thread.functions.at(frame.function.index()).value.upvalues[instruction.Left()]
 				if capture.thread != nil {
 					capture.thread.stack[capture.stackIndex()] = registers[destination]
+					if thread.marking && capture.thread != thread {
+						// another coroutine's stack is not traversed again unless that coroutine
+						// is still reachable; the closures sharing this variable may be.
+						thread.barrier(registers[destination])
+					}
 				} else {
 					capture.value = registers[destination]
 					if thread.marking {

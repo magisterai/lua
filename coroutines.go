@@ -1,0 +1,231 @@
+package lua
+
+import "errors"
+
+// a coroutine is a thread of its own: a stack and call frames that the interpreter loop runs
+// when the coroutine is resumed and leaves in place when it yields. resuming nests one go call,
+// as it does in the reference implementation, and nothing else: no goroutine is involved, so a
+// suspended coroutine is plain data that the collector traces and frees like a table.
+type coroutineStatus uint8
+
+const (
+	coroutineSuspended coroutineStatus = iota
+	coroutineRunning
+	// a coroutine that has resumed another is normal: active, and not the one running.
+	coroutineNormal
+	coroutineDead
+)
+
+type coroutineObject struct {
+	thread *executionThread
+	status coroutineStatus
+	// function is what the coroutine will call when first resumed, and nil after that.
+	function Value
+	// closing is set while the coroutine's __close handlers run, which may try to close it again.
+	closing bool
+}
+
+const (
+	coroutineOverheadBytes = 256
+	// maximumResumeDepth bounds how deeply resumes nest, each of which nests a go call.
+	maximumResumeDepth = 190
+)
+
+// errYield unwinds the interpreter loop to the resume that started it, leaving every frame of
+// the coroutine as it stands.
+var (
+	errYield           = errors.New("coroutine yield")
+	errYieldOutside    = &runtimeError{message: "attempt to yield from outside a coroutine"}
+	errYieldAcrossHost = &runtimeError{message: "attempt to yield across a C-call boundary"}
+	// errCloseSelf unwinds a coroutine that closed itself, past every protected call in it.
+	errCloseSelf       = errors.New("coroutine closed itself")
+	errCloseAcrossHost = &runtimeError{message: "attempt to close a coroutine across a C-call boundary"}
+)
+
+func (state *State) coroutine(value Value) *coroutineObject {
+	if value.Kind() != ThreadKind || value.owner() != state.owner {
+		return nil
+	}
+	if slot := state.coroutines.find(value); slot != nil {
+		return &slot.value
+	}
+	return nil
+}
+
+func (state *State) newCoroutine(function Value) Value {
+	thread := &executionThread{State: state, frameLimit: state.thread.frameLimit, marking: state.thread.marking}
+	state.charge(coroutineOverheadBytes)
+	value := state.coroutines.allocate(coroutineObject{thread: thread, function: function}, ThreadKind, state.owner)
+	thread.self = value
+	state.born(value)
+	return value
+}
+
+// mainCoroutine is the value coroutine.running returns outside any coroutine.
+func (state *State) mainCoroutine() Value {
+	if state.thread.self.Kind() == NilKind {
+		state.charge(coroutineOverheadBytes)
+		state.thread.self = state.coroutines.allocate(
+			coroutineObject{thread: &state.thread, status: coroutineRunning}, ThreadKind, state.owner)
+		state.born(state.thread.self)
+	}
+	return state.thread.self
+}
+
+// setMarking mirrors the collector's marking phase into every thread.
+func (state *State) setMarking(marking bool) {
+	state.thread.marking = marking
+	for index := uint32(0); index < state.coroutines.count; index++ {
+		if slot := state.coroutines.at(index); slot.occupied {
+			slot.value.thread.marking = marking
+		}
+	}
+}
+
+// retire ends a coroutine: its frames are discarded, its captured variables closed, and the
+// memory of its stack given back at once rather than when the collector finds it.
+func (thread *executionThread) retire() {
+	thread.unwind(0, 0)
+	thread.pendingFailure = nil
+	thread.dropRoots(0)
+	thread.shedStack()
+	if coroutine := thread.coroutine(thread.self); coroutine != nil {
+		coroutine.status, coroutine.function = coroutineDead, Nil()
+	}
+}
+
+// resume runs a coroutine until it yields, returns, or fails, and reports the values it passed
+// out as a range of its own stack. arguments are a range of the resuming thread's stack. an
+// error that is a plain message means the coroutine could not be resumed at all.
+func (thread *executionThread) resume(target Value, arguments, count int) (start, produced int, err error) {
+	coroutine := thread.coroutine(target)
+	child := coroutine.thread
+	switch {
+	case coroutine.status == coroutineDead:
+		return 0, 0, errors.New("cannot resume dead coroutine")
+	case coroutine.status != coroutineSuspended:
+		return 0, 0, errors.New("cannot resume non-suspended coroutine")
+	case thread.resumeDepth >= maximumResumeDepth:
+		return 0, 0, errors.New("C stack overflow")
+	}
+	if function := coroutine.function; function.Kind() != NilKind {
+		coroutine.function = Nil()
+		child.resizeStack(count)
+		copy(child.stack[:count], thread.stack[arguments:arguments+count])
+		child.remaining = thread.remaining
+		if err := child.enter(function, nil, 0, count, 0, -1, true); err != nil {
+			thread.remaining = child.remaining
+			return 0, 0, thread.finishResume(coroutine, child, err)
+		}
+	} else {
+		// the coroutine is waiting inside yield, whose frame receives these as its results.
+		frame := &child.frames[len(child.frames)-1]
+		child.resizeStack(max(child.stackTop, frame.base+count))
+		copy(child.stack[frame.base:frame.base+count], thread.stack[arguments:arguments+count])
+		frame.top, frame.continuation = int32(count), continuationProtectedReady
+		child.remaining = thread.remaining
+	}
+	previous := thread.State.current
+	if own := thread.coroutine(thread.self); own != nil {
+		own.status = coroutineNormal
+	}
+	coroutine.status = coroutineRunning
+	child.interrupted, child.suspended, child.resumeDepth = nil, 0, thread.resumeDepth+1
+	child.resumer, thread.State.current = thread, child
+	start, produced, err = child.run(0)
+	child.resumer, thread.State.current = nil, previous
+	if own := thread.coroutine(thread.self); own != nil {
+		own.status = coroutineRunning
+	}
+	thread.remaining = child.remaining
+	if err == errYield {
+		coroutine.status = coroutineSuspended
+		return child.transferBase, child.transferCount, nil
+	}
+	if err == errCloseSelf {
+		coroutine.status = coroutineDead
+		failure, err := thread.closeCoroutine(coroutine, nil)
+		if err == nil && failure != nil {
+			err = failure
+		}
+		return 0, 0, err
+	}
+	if err != nil {
+		return 0, 0, thread.finishResume(coroutine, child, err)
+	}
+	coroutine.status = coroutineDead
+	return start, produced, nil
+}
+
+// finishResume handles a coroutine that failed. an interruption stops the resuming thread too;
+// anything else is the coroutine's error value, which the caller reads from the failure.
+func (thread *executionThread) finishResume(coroutine *coroutineObject, child *executionThread, err error) error {
+	coroutine.status = coroutineDead
+	if child.interrupted != nil || executionInterrupted(err) {
+		thread.interrupted = err
+		child.retire()
+		return err
+	}
+	if _, failed := err.(*executionFailure); !failed {
+		failure := child.describeFailure(err)
+		child.pendingFailure = failure
+		return failure
+	}
+	return err
+}
+
+// yield suspends the running coroutine from inside the host function at the top of its stack.
+// the values in that function's frame go to the resume, and what the next resume passes comes
+// back as the function's results.
+func (call CallContext) yield() (int, error) {
+	thread := call.thread
+	switch {
+	case thread.self.Kind() == NilKind || thread == &thread.State.thread:
+		return 0, errYieldOutside
+	case thread.boundary != 0 || thread.hostDepth != 0:
+		return 0, errYieldAcrossHost
+	}
+	thread.transferBase, thread.transferCount = call.base, call.argumentCount
+	return 0, errYield
+}
+
+// closeCoroutine runs the __close handlers of the variables a coroutine still holds, innermost
+// first, and ends it. failure is the error that stopped the coroutine, if one did; each handler
+// receives the error in force, and one that raises replaces it. the error left at the end is
+// returned, rooted in the calling thread, or nil.
+func (thread *executionThread) closeCoroutine(coroutine *coroutineObject,
+	failure *executionFailure) (*executionFailure, error) {
+	child := coroutine.thread
+	none := &executionFailure{}
+	if failure == nil {
+		failure = none
+	}
+	if coroutine.closing {
+		return nil, nil
+	}
+	coroutine.status = coroutineDead
+	if len(child.closing) != 0 {
+		coroutine.closing = true
+		defer func() { coroutine.closing = false }()
+		previous := thread.State.current
+		child.remaining, child.interrupted, child.boundary = thread.remaining, nil, len(child.frames)
+		child.resumer, thread.State.current = thread, child
+		closed, err := child.closeOnError(0, failure)
+		child.resumer, thread.State.current, child.boundary = nil, previous, 0
+		thread.remaining = child.remaining
+		if err != nil {
+			thread.interrupted = err
+			child.retire()
+			return nil, err
+		}
+		failure = closed
+	}
+	if failure == none {
+		child.retire()
+		return nil, nil
+	}
+	// the value outlives the coroutine's stack, which is given back here.
+	thread.root(failure.value)
+	child.retire()
+	return failure, nil
+}

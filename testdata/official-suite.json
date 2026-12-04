@@ -40,8 +40,8 @@
 	"coroutine.lua": {
 		"passed": false,
 		"printed": 1,
-		"position": "coroutine.lua:10",
-		"reason": "attempt to index a nil value (global 'coroutine')"
+		"position": "coroutine.lua:136",
+		"reason": "coroutine.lua:131:29: call frame limit exceeded"
 	},
 	"cstack.lua": {
 		"passed": false,
@@ -82,8 +82,8 @@
 	"gengc.lua": {
 		"passed": false,
 		"printed": 2,
-		"position": "gengc.lua:86",
-		"reason": "attempt to index a nil value (global 'coroutine')"
+		"position": "gengc.lua:122",
+		"reason": "assertion failed!"
 	},
 	"goto.lua": {
 		"passed": false,
@@ -128,8 +128,8 @@
 	"strings.lua": {
 		"passed": false,
 		"printed": 1,
-		"position": "strings.lua:176",
-		"reason": "attempt to index a nil value (global 'coroutine')"
+		"position": "strings.lua:177",
+		"reason": "attempt to index a nil value (global 'io')"
 	},
 	"tpack.lua": {
 		"passed": true,

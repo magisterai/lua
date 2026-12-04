@@ -53,7 +53,10 @@ func (state *State) Collect() (CollectionStats, error) {
 	_ = state.thread.runQueuedFinalizers()
 	state.collecting = true
 	defer func() { state.collecting = false }()
-	before := state.strings.live + state.tables.live + state.functions.live
+	live := func() int {
+		return state.strings.live + state.tables.live + state.functions.live + state.coroutines.live
+	}
+	before := live()
 	state.abandonCycle()
 	state.beginMarking()
 	pending := state.finishMarking(true)
@@ -61,7 +64,7 @@ func (state *State) Collect() (CollectionStats, error) {
 	}
 	stats := state.deferred
 	state.deferred = CollectionStats{}
-	stats.Released = before - (state.strings.live + state.tables.live + state.functions.live)
+	stats.Released = before - live()
 	state.runFinalizers(pending, &stats)
 	return stats, nil
 }
@@ -111,6 +114,7 @@ func (state *State) Close() (CollectionStats, error) {
 	state.strings = arena[stringObject]{}
 	state.tables = arena[tableObject]{}
 	state.functions = arena[functionObject]{}
+	state.coroutines, state.current = arena[coroutineObject]{}, &state.thread
 	state.interned, state.roots, state.thread.stack, state.thread.frames = nil, nil, nil, nil
 	state.thread.openUpvalues, state.thread.argumentScratch, state.thread.closing = nil, nil, nil
 	state.weakTables, state.finalizerTables, state.finalizeQueue = nil, nil, nil
@@ -166,6 +170,10 @@ func (tracer *collector) mark(value Value) bool {
 		if slot := tracer.state.functions.find(value); slot != nil {
 			marked = &slot.marked
 		}
+	case ThreadKind:
+		if slot := tracer.state.coroutines.find(value); slot != nil {
+			marked = &slot.marked
+		}
 	}
 	if marked == nil || *marked {
 		return false
@@ -189,6 +197,9 @@ func (tracer *collector) marked(value Value) bool {
 	case FunctionKind:
 		slot := tracer.state.functions.find(value)
 		return slot != nil && slot.marked
+	case ThreadKind:
+		slot := tracer.state.coroutines.find(value)
+		return slot != nil && slot.marked
 	default:
 		return false
 	}
@@ -196,7 +207,7 @@ func (tracer *collector) marked(value Value) bool {
 
 func weakCollectible(value Value) bool {
 	// Lua strings have value identity and do not disappear solely because an edge is weak.
-	return value.Kind() == TableKind || value.Kind() == FunctionKind
+	return value.Kind() == TableKind || value.Kind() == FunctionKind || value.Kind() == ThreadKind
 }
 
 // drain traverses gray objects until the work list is empty or about budget slots were visited.
@@ -213,6 +224,8 @@ func (tracer *collector) drain(budget int) {
 		tracer.work = tracer.work[:len(tracer.work)-1]
 		budget--
 		switch value.Kind() {
+		case ThreadKind:
+			tracer.state.markThread(&tracer.state.coroutines.find(value).value)
 		case FunctionKind:
 			function := &tracer.state.functions.find(value).value
 			if function.code != nil && !tracer.codes[function.code] {

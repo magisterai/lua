@@ -9,7 +9,7 @@ func librarySource(test testing.TB, state *State, source string) Value {
 	test.Helper()
 	environment := newTestTable(test, state, 0)
 	for _, open := range []func(Value) error{
-		state.OpenBase, state.OpenString, state.OpenMath, state.OpenTable, state.OpenUTF8,
+		state.OpenBase, state.OpenString, state.OpenMath, state.OpenTable, state.OpenUTF8, state.OpenCoroutine,
 	} {
 		if err := open(environment); err != nil {
 			test.Fatal(err)

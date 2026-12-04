@@ -85,6 +85,9 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 		if err == errResume {
 			continue
 		}
+		if err == errYield || err == errCloseSelf {
+			return 0, 0, err
+		}
 		if executionInterrupted(err) {
 			thread.interrupted = err
 			return 0, 0, thread.executionError(err)
@@ -134,7 +137,8 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 			break
 		}
 		if !caught {
-			if len(thread.closing) != 0 && boundary < len(thread.frames) {
+			// a coroutine that fails keeps its variables until it is closed.
+			if len(thread.closing) != 0 && boundary < len(thread.frames) && (boundary != 0 || thread.resumer == nil) {
 				first := &thread.frames[boundary]
 				if failure, err = thread.closeOnError(first.base-int(first.variableCount), failure); err != nil {
 					thread.interrupted = err

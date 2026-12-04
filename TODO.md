@@ -7,8 +7,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Language
 
-- **Coroutines.** No `coroutine` library, no yield across calls. Each coroutine needs its own stack, which the
-  collector must trace, and host functions need a way to yield.
+- **Coroutines from the host.** A Go program cannot create or resume a coroutine; only Lua code can. Inside
+  Lua they are complete, with two differences: stack overflow in a coroutine stops the whole call, and a
+  coroutine cannot close itself from inside a host callback.
 - **Userdata.** No full or light userdata, so a host cannot hand Lua an opaque object with a metatable.
 - **Metatables for other types.** Tables have their own and strings share one. Numbers, booleans, functions, and
   nil have no way to receive one (`debug.setmetatable`).
@@ -23,7 +24,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   metamethods (`getmetatable("").__add` is nil); numeric strings are converted by the interpreter instead.
 - **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
   in the last bit.
-- **coroutine**: not implemented; see above.
 - **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be
   opt-in for the embedder.
 - **debug**: not implemented. No hooks, no `debug.traceback`.

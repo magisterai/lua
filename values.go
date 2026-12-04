@@ -13,6 +13,8 @@ const (
 	StringKind
 	TableKind
 	FunctionKind
+	// ThreadKind is a coroutine.
+	ThreadKind
 )
 
 // Value contains an inline scalar or a state-owned, generation-checked object handle.

@@ -142,10 +142,11 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 		thread.interrupted = nil
 	}
 	activation, roots := thread.activeHost, len(thread.hostRoots)
-	pending := thread.pendingFailure
+	pending, boundary := thread.pendingFailure, thread.boundary
+	thread.boundary = depth
 	defer func() {
 		thread.unwind(depth, top)
-		thread.activeHost = activation
+		thread.activeHost, thread.boundary = activation, boundary
 		thread.dropRoots(roots)
 		thread.pendingFailure = pending
 		if depth == 0 {

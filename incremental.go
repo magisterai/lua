@@ -50,7 +50,7 @@ func (state *State) SetAutomaticCollection(enabled bool) error {
 // outside execution nothing collects, so nothing is held.
 func (state *State) hold(value Value) Value {
 	if state.thread.executing {
-		state.thread.root(value)
+		state.current.root(value)
 	}
 	return value
 }
@@ -78,8 +78,8 @@ func (thread *executionThread) dropRoots(count int) {
 // the top of the registers in use, and the callee works on its own copy of the arguments. those
 // dead registers are cleared, so that a value last held by one is collected, as C Lua does.
 // every other frame is marked whole.
-func (state *State) markStack() {
-	thread, tracer := &state.thread, &state.cycle.tracer
+func (state *State) markStack(thread *executionThread) {
+	tracer := &state.cycle.tracer
 	limit := thread.stackTop
 	for position := len(thread.frames) - 1; position >= 0; position-- {
 		frame := &thread.frames[position]
@@ -122,12 +122,18 @@ func (state *State) markRoots() {
 	for _, value := range state.roots {
 		tracer.mark(value)
 	}
-	state.markStack()
-	for _, frame := range state.thread.frames {
-		tracer.mark(frame.function)
+	state.markExecution(&state.thread)
+	// every thread in the chain of resumes is running, whether or not anything refers to it.
+	for thread := state.current; thread != &state.thread && thread != nil; thread = thread.resumer {
+		tracer.mark(thread.self)
 	}
-	for _, value := range state.thread.hostRoots {
-		tracer.mark(value)
+	tracer.mark(state.thread.self)
+	// a coroutine traversed earlier in the cycle may have run since, and its stack is written
+	// without a barrier, so every reachable one is traversed again.
+	for index := uint32(0); index < state.coroutines.count; index++ {
+		if slot := state.coroutines.at(index); slot.occupied && slot.marked {
+			state.markThread(&slot.value)
+		}
 	}
 	tracer.mark(state.iterators.next)
 	tracer.mark(state.iterators.array)
@@ -143,8 +149,28 @@ func (state *State) markRoots() {
 			tracer.mark(name)
 		}
 	}
-	if failure := state.thread.pendingFailure; failure != nil {
+}
+
+// markExecution marks what a thread holds: its stack, the functions it is running, the values
+// its host functions hold, and an error on its way to a handler.
+func (state *State) markExecution(thread *executionThread) {
+	tracer := &state.cycle.tracer
+	state.markStack(thread)
+	for _, frame := range thread.frames {
+		tracer.mark(frame.function)
+	}
+	for _, value := range thread.hostRoots {
+		tracer.mark(value)
+	}
+	if failure := thread.pendingFailure; failure != nil {
 		tracer.mark(failure.value)
+	}
+}
+
+func (state *State) markThread(coroutine *coroutineObject) {
+	state.cycle.tracer.mark(coroutine.function)
+	if coroutine.thread != &state.thread {
+		state.markExecution(coroutine.thread)
 	}
 }
 
@@ -158,7 +184,8 @@ func (state *State) beginCycle() {
 func (state *State) beginMarking() {
 	state.compactTrackedTables()
 	state.cycle.tracer = collector{state: state, work: state.cycle.tracer.work[:0]}
-	state.cycle.phase, state.thread.marking = collectionMarking, true
+	state.cycle.phase = collectionMarking
+	state.setMarking(true)
 }
 
 // abandonCycle returns to the unmarked state from any phase.
@@ -169,8 +196,10 @@ func (state *State) abandonCycle() {
 	state.strings.clearMarks()
 	state.tables.clearMarks()
 	state.functions.clearMarks()
+	state.coroutines.clearMarks()
 	state.cycle.tracer.work = state.cycle.tracer.work[:0]
-	state.cycle.phase, state.thread.marking = collectionPaused, false
+	state.cycle.phase = collectionPaused
+	state.setMarking(false)
 }
 
 // finishMarking is the one atomic part of a cycle. the stack and the other roots carry no write
@@ -198,7 +227,8 @@ func (state *State) finishMarking(finalize bool) []finalization {
 	// values too, before those values' handles are swept.
 	tracer.clearWeakValues()
 	tracer.clearWeakKeys()
-	state.cycle.phase, state.thread.marking = collectionSweeping, false
+	state.cycle.phase = collectionSweeping
+	state.setMarking(false)
 	state.cycle.sweptKind, state.cycle.position = StringKind, 0
 	return pending
 }
@@ -206,7 +236,7 @@ func (state *State) finishMarking(finalize bool) []finalization {
 // sweepStep sweeps about budget slots and reports whether the cycle has ended.
 func (state *State) sweepStep(budget int) bool {
 	cycle := &state.cycle
-	for budget > 0 && cycle.sweptKind <= FunctionKind {
+	for budget > 0 && cycle.sweptKind <= ThreadKind {
 		count, limit := uint32(min(budget, 1<<30)), uint32(0)
 		switch cycle.sweptKind {
 		case StringKind:
@@ -230,13 +260,22 @@ func (state *State) sweepStep(budget int) bool {
 					}
 				}
 			})
+		case ThreadKind:
+			limit = state.coroutines.count
+			cycle.position, _ = state.coroutines.sweepRange(cycle.position, count, func(object *coroutineObject) {
+				// a closure may outlive the coroutine whose local it captured.
+				thread := object.thread
+				thread.closeUpvalues(0)
+				state.release(coroutineOverheadBytes + cap(thread.stack)*valueBytes + cap(thread.frames)*frameBytes +
+					len(thread.hostRoots)*valueBytes)
+			})
 		}
 		budget -= int(count)
 		if cycle.position >= limit {
 			cycle.sweptKind, cycle.position = cycle.sweptKind+1, 0
 		}
 	}
-	if cycle.sweptKind <= FunctionKind {
+	if cycle.sweptKind <= ThreadKind {
 		return false
 	}
 	cycle.phase = collectionPaused
@@ -280,6 +319,8 @@ func (state *State) setMark(value Value) {
 		state.tables.at(value.index()).marked = true
 	case FunctionKind:
 		state.functions.at(value.index()).marked = true
+	case ThreadKind:
+		state.coroutines.at(value.index()).marked = true
 	}
 }
 
@@ -354,11 +395,12 @@ func (state *State) finalizeAutomatically(pending []finalization) {
 	if len(pending) == 0 {
 		return
 	}
-	roots := len(state.thread.hostRoots)
+	thread := state.current
+	roots := len(thread.hostRoots)
 	state.collecting = true
 	defer func() {
 		state.collecting = false
-		state.thread.dropRoots(roots)
+		thread.dropRoots(roots)
 	}()
 	// a __gc handler has to call lua, which cannot happen inside a collector step: it is queued,
 	// unregistered so that the next cycle does not find it again.

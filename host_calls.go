@@ -95,7 +95,7 @@ func (thread *executionThread) invokeHost(position int) (int, error) {
 	thread.hostExtent = extent
 	thread.activeHost = previous
 	thread.dropRoots(rootBase)
-	if err == nil || err == errContinueCall {
+	if err == nil || err == errContinueCall || err == errYield || err == errCloseSelf {
 		return count, err
 	}
 	return count, thread.receiveHostError(err)
@@ -146,6 +146,9 @@ func (thread *executionThread) callHost(function Value, object *functionObject, 
 	if err != nil {
 		if err == errContinueCall {
 			return nil
+		}
+		if err == errYield || err == errCloseSelf {
+			return err
 		}
 		return thread.receiveHostError(err)
 	}
