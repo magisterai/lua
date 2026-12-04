@@ -117,6 +117,7 @@ func (state *State) markRoots() {
 	}
 	tracer.mark(state.libraries.iterators.next)
 	tracer.mark(state.libraries.iterators.array)
+	tracer.mark(state.libraries.registry)
 	for _, metatable := range state.sharedMetatables {
 		tracer.mark(metatable)
 	}

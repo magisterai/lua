@@ -54,8 +54,9 @@ environment, err := state.NewEnvironment(
 loaded, err := state.LoadWithEnvironment(program, environment)
 ```
 
-A `lua.Library` is a value: `lua.Base` and `lua.Coroutine`, the four of package `library`, and whatever a host
-describes with `lua.NewLibrary`. The list is read as written:
+A `lua.Library` is a value: `lua.Base`, `lua.Coroutine` and `lua.Debug`, the four of package `library`, and
+whatever a host describes with `lua.NewLibrary`. `lua.Debug` lets a script read and change what it is otherwise
+kept from, so a host that does not trust a script leaves it out. The list is read as written:
 
 - **A library not listed is not there.** Neither is anything else: the environment starts empty.
 - **`Only` keeps the members named and `Without` leaves the members named out.** Leaving `load` out of the base

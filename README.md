@@ -4,8 +4,8 @@ A Go implementation of Lua 5.5 for embedding, with performance and conformance d
 It compiles Lua source to validated register bytecode and runs it on explicit call frames, never on the Go stack.
 The language is complete apart from the points in [what is missing](TODO.md): coroutines, metamethods, `goto`,
 integer and float arithmetic, to-be-closed variables, and an incremental collector with weak tables and finalizers.
-The base, string, table, math, utf8 and coroutine libraries are provided, each opened separately. A state reads no
-files and no clock, and every call is bounded by instruction, call-depth and memory limits.
+The base, string, table, math, utf8, coroutine and debug libraries are provided, each opened separately. A state
+reads no files and no clock, and every call is bounded by instruction, call-depth and memory limits.
 
 The code is in five packages and one for tests. The root package `lua` is the runtime and the embedding interface:
 values, the heap and its collector, the interpreter, and the base and coroutine libraries, which are its own
@@ -54,7 +54,8 @@ Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
 
 `State.NewEnvironment` makes the table of globals a script runs with from the libraries its host lists:
-`lua.Base`, `lua.Coroutine`, the `String`, `Table`, `Math` and `UTF8` of package `library`, and the host's own.
+`lua.Base`, `lua.Coroutine`, `lua.Debug`, the `String`, `Table`, `Math` and `UTF8` of package `library`, and the
+host's own.
 `Only` and `Without` narrow a library to some of its members, so an environment has exactly what was listed.
 `print` writes to the process's standard
 output unless `State.SetOutput` names another writer. `State.SetMemoryLimit` bounds the memory a state's Lua

@@ -23,7 +23,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   in the last bit.
 - **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be
   opt-in for the embedder.
-- **debug**: not implemented. No hooks, no `debug.traceback`.
+- **debug**: no hooks (`sethook`, `gethook`) and no interactive `debug.debug`. `upvalueid` returns an integer,
+  there being no light userdata. The few places where a listing of locals or of lines differs from C Lua's are
+  in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no `require`, `package.path`, or loaders.
 
 ## Base library
@@ -45,7 +47,8 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   constant, a `goto` without a label) is found only after the whole chunk has parsed, so a chunk with such an
   error followed by a syntax error reports the syntax error; C Lua reports whichever comes first.
 - **Limits on a function** (registers, captured variables, nesting) are reported in this runtime's own words.
-- **Tracebacks.** An error carries one position, not a stack.
+- **Tracebacks for a host.** A script takes a traceback with `xpcall` and `debug.traceback`. An error that
+  reaches the host carries one position, not a stack, and the host has no message handler of its own to set.
 
 ## Embedding
 
@@ -103,6 +106,9 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   libraries through a hook, as the benchmarks that use strings do.
 - **String methods are the state's, not an environment's.** A string has the methods of the string library
   opened last, so two environments of one state that list different parts of it share one set.
+- The debug library is checked by tests and against C Lua, not by benchmarks: the frames it reads gained three
+  bytes that were spare, a tail call and a `__call` chain each store one of them, and `xpcall` no longer keeps
+  a second continuation.
 - `execution.go` is one function and stands at 514 lines against the 500-line target. Shortening it changes the
   hottest code in the runtime, so it waits for a measured change.
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.

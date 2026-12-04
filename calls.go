@@ -25,6 +25,13 @@ type callFrame struct {
 	top             int32
 	expectedResults int32
 	continuation    continuationKind
+	// tail says the frame took the place of its caller's, so nothing says how it was called.
+	tail bool
+	// extraArguments is how many values __call handlers put before the arguments.
+	extraArguments uint8
+	// closer says the frame is a __close handler run at the end of a scope. the instruction that
+	// ends the scope is stepped back to run again, so it is not where a caller's usually is.
+	closer bool
 }
 
 // HostFunction writes results through CallContext and returns their count.
@@ -324,6 +331,7 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 		function: function, routine: routine, base: base, returnBase: returnBase,
 		expectedResults: int32(expected),
 		variableCount:   int32(variableCount),
+		tail:            reuse && len(thread.frames) != 0,
 	}
 	if routine == nil {
 		frame.top = int32(count)

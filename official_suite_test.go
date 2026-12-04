@@ -78,9 +78,8 @@ func officialModule(test *testing.T, state *State, environment Value, path strin
 }
 
 // officialRequire stands in for require, which this runtime does not have: the files could not
-// start without it. it returns an open library by name, runs the two modules that are files of
-// the suite, and for the debug library returns an empty table, so that a file runs until it
-// first uses a debug function.
+// start without it. it returns an open library by name and runs the two modules that are files
+// of the suite.
 func officialRequire(test *testing.T, state *State, environment Value, directory string) HostFunction {
 	modules := map[string]Value{}
 	return func(call CallContext) (int, error) {
@@ -95,10 +94,6 @@ func officialRequire(test *testing.T, state *State, environment Value, directory
 		module, _ := state.Get(environment, key)
 		switch {
 		case module.Kind() != NilKind:
-		case name == "debug":
-			if module, err = state.NewTable(0); err != nil {
-				return 0, err
-			}
 		case name != "bwcoercion" && name != "tracegc":
 			return 0, fmt.Errorf("module '%s' not found", name)
 		default:

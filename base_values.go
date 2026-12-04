@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-
-	"magisterai/lua/internal/bytecode"
 )
 
 // SetOutput chooses where print writes. A new state writes to the process's standard output;
@@ -28,25 +26,18 @@ func (failure *argumentFailure) Unwrap() error { return failure.cause }
 // installed it.
 func (thread *executionThread) calledName() (name string, method bool) {
 	top := len(thread.frames) - 1
-	if top > 0 {
-		caller := &thread.frames[top-1]
-		if caller.routine != nil && caller.instruction > 0 {
-			position := caller.instruction - 1
-			instruction := caller.routine.Instructions[position]
-			if instruction.Operation() == bytecode.GenericForCall {
-				return "for iterator", false
-			}
-			if instruction.Operation().Calls() {
-				if kind, found := caller.routine.objectName(position, instruction.Destination(), 0); kind != "" {
-					return found, kind == "method"
-				}
-			}
-		}
+	if top < 0 {
+		return "?", false
 	}
-	if top >= 0 {
-		if installed, known := thread.libraries.functionNames[thread.frames[top].function]; known {
-			return installed, false
-		}
+	switch kind, found := thread.calledAs(top); kind {
+	case "for iterator":
+		return found, false
+	case "", "metamethod":
+	default:
+		return found, kind == "method"
+	}
+	if installed, known := thread.libraries.functionNames[thread.frames[top].function]; known {
+		return installed, false
 	}
 	return "?", false
 }

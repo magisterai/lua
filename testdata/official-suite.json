@@ -17,30 +17,28 @@
 	},
 	"calls.lua": {
 		"passed": false,
-		"printed": 6,
-		"position": "calls.lua:211",
-		"reason": "attempt to call a nil value (field 'getinfo')"
+		"printed": 7,
+		"position": "calls.lua:361",
+		"reason": "attempt to call a nil value (field 'dump')"
 	},
 	"closure.lua": {
 		"passed": false,
 		"printed": 2,
-		"position": "closure.lua:252",
-		"reason": "attempt to call a nil value (field 'upvalueid')"
+		"position": "closure.lua:261",
+		"reason": "assertion failed!"
 	},
 	"code.lua": {
 		"passed": true,
 		"printed": 3
 	},
 	"constructs.lua": {
-		"passed": false,
-		"printed": 2,
-		"position": "constructs.lua:306",
-		"reason": "attempt to call a nil value (field 'getinfo')"
+		"passed": true,
+		"printed": 5
 	},
 	"coroutine.lua": {
 		"passed": false,
-		"printed": 3,
-		"position": "coroutine.lua:248",
+		"printed": 4,
+		"position": "coroutine.lua:336",
 		"reason": "assertion failed!"
 	},
 	"cstack.lua": {
@@ -82,16 +80,14 @@
 		"printed": 6
 	},
 	"goto.lua": {
-		"passed": false,
-		"printed": 1,
-		"position": "goto.lua:197",
-		"reason": "attempt to call a nil value (field 'upvalueid')"
+		"passed": true,
+		"printed": 4
 	},
 	"literals.lua": {
 		"passed": false,
-		"printed": 1,
-		"position": "[string \"\"]:2",
-		"reason": "attempt to call a nil value (field 'getinfo')"
+		"printed": 6,
+		"position": "literals.lua:233",
+		"reason": "assertion failed!"
 	},
 	"locals.lua": {
 		"passed": false,
@@ -117,9 +113,9 @@
 	},
 	"sort.lua": {
 		"passed": false,
-		"printed": 3,
-		"position": "sort.lua:78",
-		"reason": "attempt to call a nil value (field 'getmetatable')"
+		"printed": 5,
+		"position": "sort.lua:295",
+		"reason": "attempt to index a nil value (global 'os')"
 	},
 	"strings.lua": {
 		"passed": false,

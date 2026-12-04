@@ -25,22 +25,27 @@ allocator, two that need gigabytes, and two that are modules.
 
 ## Record
 
-Eight files of 26 finish: `big.lua`, `code.lua`, `gc.lua`, `gengc.lua`, `math.lua`, `tpack.lua`, `utf8.lua`,
-and `vararg.lua`. What stops the rest, by cause:
+Ten files of 26 finish: `big.lua`, `code.lua`, `constructs.lua`, `gc.lua`, `gengc.lua`, `goto.lua`, `math.lua`,
+`tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops the rest, by cause:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| `debug` functions | calls, closure, constructs, coroutine, db, goto, literals, sort | missing library |
-| `io`, `os` | attrib, cstack, errors, events, files, locals, strings | missing libraries |
+| `io`, `os` | attrib, cstack, errors, events, files, locals, sort, strings | missing libraries |
 | `package` | bitwise, nextvar | missing library |
-| Equal strings are one object | pm | difference, deliberate |
+| `string.dump` | calls | missing function |
+| Debug hooks | db | missing functions |
+| A coroutine closing itself from a host callback | coroutine | missing |
+| The iterator of `gmatch` has no upvalue | closure | difference |
+| Equal strings are one object | literals, pm | difference, deliberate |
 
-Each file stops at its first obstacle, so more lie behind these. `errors.lua` checks about 250 error messages;
-with its `io` checks set aside it runs to line 306, where it needs `string.dump`. `cstack.lua`, which tests stack
-overflow, needs `io` only for a module it loads, and passes whole with that set aside.
+Each file stops at its first obstacle, so more lie behind these. `errors.lua` checks about 250 error messages:
+apart from those about files and light userdata all agree, and it runs to line 306, where it needs
+`string.dump`. `cstack.lua`, which tests stack overflow, needs `io` only for a module it loads, and passes
+whole with that set aside. `closure.lua` stops eighteen lines from its end.
 
-`pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings.
-Every string is interned here, so equal strings are the same object. Nothing but `%p` can tell.
+`pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings,
+and `literals.lua` where it checks that two long strings built apart are two objects. Every string is interned
+here, so equal strings are the same object. Nothing but `%p` can tell.
 
 ## Bugs it found
 

@@ -16,7 +16,7 @@ program can expect and does not get is listed in [what is missing](../../TODO.md
 | Numbers and operators | `numbers.go`, `arithmetic.go`, `operations.go`, `conversions.go`, `loops.go` |
 | Coroutines, scopes, overflow | `coroutines.go`, `closing.go`, `stack_overflow.go`, `vararg_tables.go` |
 | Memory and collection | `memory.go`, `collection.go`, `incremental.go`, `collection_*.go`, `finalizers.go` |
-| The libraries | `base*.go`, `coroutine_library.go`, `libraries.go`; the package `library` for the other four |
+| The libraries | `base*.go`, `coroutine_library.go`, `debug_*.go`, `libraries.go`; package `library` for the rest |
 | Source to instructions | `internal/syntax`, `internal/compiler`, `internal/bytecode` |
 
 Three ideas recur. A rule is written once: the interpreter applies a small inlined form of it and the complete
@@ -27,8 +27,9 @@ nothing alive across a call: [`fallbacks.go`](../../fallbacks.go) reads the inst
 The string, table, math and utf8 libraries are a package of their own, `library`. They use the exported
 interface of `lua` alone: the argument checks of `host_arguments.go` and the access, results, budget and held
 values of `host_access.go`. What a library keeps between calls belongs to the library that was opened, not to
-the state: the math library's generator, the string library's matchers. The base and coroutine libraries stay
-in the runtime, because protected calls, errors, collection and coroutines are the interpreter's own machinery.
+the state: the math library's generator, the string library's matchers. The base, coroutine and debug
+libraries stay in the runtime, because protected calls, errors, collection, coroutines and the frames a
+debugger reads are the interpreter's own machinery.
 
 `internal/bytecode/operations.go` holds one table that says, for every operation, what each operand addresses,
 which registers it writes and whether it calls. The verifier, the listing and the runtime's reading of an
@@ -71,7 +72,8 @@ How each part works:
 - Speed: [fast paths](fast-paths.md), [slot hints and float results](slot-hints.md)
 - Language and libraries: [source compilation and embedding](source.md),
   [core language and base library](core-language.md), [memory limits, loops, and metamethods](language-features.md),
-  [string library](string-library.md), [table and math libraries](table-math-libraries.md)
+  [string library](string-library.md), [table and math libraries](table-math-libraries.md),
+  [debug library](debug-library.md)
 - Conformance: [C Lua's test suite](official-suite.md)
 
 Records of the reviews that shaped it, kept as they were written:

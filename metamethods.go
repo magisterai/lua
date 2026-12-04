@@ -207,7 +207,7 @@ func (thread *executionThread) enterHandler(handler Value, arguments, count, ret
 // enterCallable resolves __call: each handler receives the called value before the arguments.
 func (thread *executionThread) enterCallable(callee Value, arguments, count, returnBase, expected int,
 	reuse bool) error {
-	for range maximumHandlerChain {
+	for extra := 1; extra <= maximumCallChain; extra++ {
 		handler := thread.handler(callee, eventCall)
 		if handler.Kind() == NilKind || count >= MaximumCallValues {
 			failure := thread.typeError(ErrFunctionExpected, "call", callee, "").(*runtimeError)
@@ -220,14 +220,25 @@ func (thread *executionThread) enterCallable(callee Value, arguments, count, ret
 		thread.stack[top] = callee
 		arguments, count, callee = top, count+1, handler
 		if callee.Kind() == FunctionKind {
+			var err error
 			if !reuse {
-				return thread.enterHandler(callee, arguments, count, returnBase, expected)
+				err = thread.enterHandler(callee, arguments, count, returnBase, expected)
+			} else {
+				err = thread.enter(callee, nil, arguments, count, returnBase, expected, reuse)
 			}
-			return thread.enter(callee, nil, arguments, count, returnBase, expected, reuse)
+			if err == nil {
+				thread.frames[len(thread.frames)-1].extraArguments = uint8(extra)
+			}
+			return err
 		}
 	}
-	return ErrHandlerChain
+	return errCallChain
 }
+
+// maximumCallChain is how many __call handlers one call may go through, the reference's limit.
+const maximumCallChain = 15
+
+var errCallChain = &runtimeError{message: "'__call' chain too long", cause: ErrHandlerChain}
 
 // a chainEnd is where following a chain of __index or __newindex tables stops short of
 // completing the access.
