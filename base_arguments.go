@@ -69,6 +69,16 @@ const bytesPerUnit = 64
 
 func (thread *executionThread) spend(bytes int) error {
 	cost := uint64(bytes / bytesPerUnit)
+	if thread.suspended != 0 {
+		// stack growth past the memory limit set the budget aside. a library function is where
+		// that is noticed when the growth was its own, for the results it is producing.
+		suspended := thread.suspended
+		thread.suspended = 0
+		if thread.memoryError() != nil && !(thread.reclaim() && thread.memoryError() == nil) {
+			return ErrMemoryLimit
+		}
+		thread.remaining = suspended
+	}
 	if cost >= thread.remaining {
 		thread.remaining = 0
 		return ErrInstructionLimit

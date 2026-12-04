@@ -308,7 +308,9 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 	return nil
 }
 
-const maximumCallValues = 65536
+// maximumCallValues is the most values one call may pass or return. it is C Lua's limit on the
+// size of its stack, so that a program which unpacks a large table behaves the same in both.
+const maximumCallValues = 1_000_000
 
 func (thread *executionThread) openCount(frame *callFrame, start int) (int, error) {
 	count := int(frame.top) - (start - frame.base)

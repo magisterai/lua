@@ -58,7 +58,7 @@ A script chooses the subject and the pattern, so the library bounds what one cal
 - **Memory.** Every result is reserved against the memory limit before it is built. A single string may not
   exceed 1 GiB whatever the limit: `string.rep("x", 1 << 40)` fails with `not enough memory`, an ordinary error
   that `pcall` catches, where C Lua would ask the allocator.
-- **Results.** A host function may now return up to 65,536 values, the limit for any call, which
+- **Results.** A host function may return as many values as any call carries, 1,000,000, which
   `string.byte(s, 1, -1)` needs. The earlier limit was 256.
 
 Concatenation with `..` is not charged by length; it predates this accounting.

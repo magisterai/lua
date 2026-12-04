@@ -73,7 +73,8 @@ The continuation discriminator fits in the same 64-byte frame.
 Varargs occupy a prefix before the frame's registers, preserving them during stack growth and
 open result writes. Tail calls with varargs use a reusable argument scratch slice before relocating the window.
 The outer host call appends results to a caller-provided destination slice. Reusing that slice and the state's
-warmed stack avoids per-call allocation. Dynamic calls are limited to 65,536 values; host results remain capped at 256.
+warmed stack avoids per-call allocation. One call passes or returns at most 1,000,000 values, C Lua's limit on
+its stack, and a host function may return as many.
 
 Captured locals share cells indexed by their owning thread and stack index. Open cells are kept in ascending
 stack order; lookup uses binary search and insertion handles captures encountered out of order. Closing a suffix
