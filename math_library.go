@@ -8,19 +8,7 @@ import (
 // OpenMath installs the math library in environment as the table "math". its functions that go
 // through go's math package may differ from a C library's in the last bit of a result.
 func (state *State) OpenMath(environment Value) error {
-	table, err := state.table(environment)
-	if err != nil {
-		return err
-	}
-	library, err := state.NewTable(0)
-	if err != nil {
-		return err
-	}
-	if err := state.store(table, state.intern("math"), library); err != nil {
-		return err
-	}
-	functions := &state.tables.at(library.index()).value
-	if err := state.install(functions, "math.", []libraryFunction{
+	library, err := state.openLibrary(environment, "math", []libraryFunction{
 		{"abs", mathAbs}, {"ceil", mathCeil}, {"floor", mathFloor}, {"fmod", mathFmod}, {"modf", mathModf},
 		{"sqrt", mathUnary(math.Sqrt)}, {"exp", mathUnary(math.Exp)}, {"log", mathLog},
 		{"sin", mathUnary(math.Sin)}, {"cos", mathUnary(math.Cos)}, {"tan", mathUnary(math.Tan)},
@@ -30,9 +18,11 @@ func (state *State) OpenMath(environment Value) error {
 		{"tointeger", mathToInteger}, {"type", mathType}, {"ult", mathUnsignedLess},
 		{"max", mathMaximum}, {"min", mathMinimum}, {"frexp", mathFrexp}, {"ldexp", mathLdexp},
 		{"random", mathRandom}, {"randomseed", mathRandomSeed},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
+	functions := &state.tables.at(library.index()).value
 	for name, value := range map[string]Value{
 		"pi": Float(math.Pi), "huge": Float(math.Inf(1)), "maxinteger": Integer(math.MaxInt64),
 		"mininteger": Integer(math.MinInt64),

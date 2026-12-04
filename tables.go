@@ -40,7 +40,7 @@ func (state *State) NewTable(arrayCapacity int) (Value, error) {
 		return Nil(), ErrClosedState
 	}
 	if arrayCapacity < 0 || arrayCapacity > maximumArraySlots {
-		return Nil(), errors.New("array capacity outside experimental limit")
+		return Nil(), errors.New("array capacity outside the limit")
 	}
 	if err := state.reserveForHost(tableOverheadBytes + arrayCapacity*valueBytes); err != nil {
 		return Nil(), err
@@ -217,6 +217,33 @@ func (state *State) SetWeakness(tableValue Value, weakKeys, weakValues bool) err
 	if (weakKeys || weakValues) && !table.weakTracked {
 		state.weakTables = append(state.weakTables, tableValue)
 		table.weakTracked = true
+	}
+	return nil
+}
+
+// store is the accounted table write. growth is charged after it happens, so one write can
+// exceed the limit by the storage that write allocated.
+func (state *State) store(table *tableObject, key, value Value) error {
+	if state.thread.marking {
+		state.barrier(key)
+		state.barrier(value)
+	}
+	if slot := table.arraySlot(key); slot != nil {
+		*slot = value
+		return nil
+	}
+	if length := len(table.array); key.Kind() == IntegerKind && key.payload == uint64(length)+1 &&
+		length < cap(table.array) && table.entries.live == 0 && value.Kind() != NilKind {
+		// an append into storage already charged for: set's own rule, without the accounting.
+		table.array = table.array[:length+1]
+		table.array[length] = value
+		return nil
+	}
+	before := table.footprint()
+	table.set(key, value)
+	if after := table.footprint(); after != before {
+		state.memoryUsed += uint64(after - before)
+		return state.memoryError()
 	}
 	return nil
 }

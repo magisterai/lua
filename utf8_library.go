@@ -14,24 +14,14 @@ const (
 // OpenUTF8 installs the utf8 library in environment as the table "utf8". like C Lua it accepts
 // the original utf-8 scheme of up to six bytes, for values below 2^31, unless asked to be strict.
 func (state *State) OpenUTF8(environment Value) error {
-	table, err := state.table(environment)
+	library, err := state.openLibrary(environment, "utf8", []libraryFunction{
+		{"char", utf8Char}, {"codepoint", utf8Codepoint}, {"len", utf8Length}, {"offset", utf8Offset},
+		{"codes", utf8Codes},
+	})
 	if err != nil {
-		return err
-	}
-	library, err := state.NewTable(0)
-	if err != nil {
-		return err
-	}
-	if err := state.store(table, state.intern("utf8"), library); err != nil {
 		return err
 	}
 	functions := &state.tables.at(library.index()).value
-	if err := state.install(functions, "utf8.", []libraryFunction{
-		{"char", utf8Char}, {"codepoint", utf8Codepoint}, {"len", utf8Length}, {"offset", utf8Offset},
-		{"codes", utf8Codes},
-	}); err != nil {
-		return err
-	}
 	if state.utf8.strict.Kind() == NilKind {
 		if state.utf8.strict, err = state.NewHostFunction(utf8Next(true)); err != nil {
 			return err

@@ -73,12 +73,7 @@ func (call CallContext) lessThan(left, right Value) (bool, error) {
 	}
 	handler := thread.eitherHandler(left, right, eventLessThan)
 	if handler.Kind() == NilKind {
-		first, second := thread.objectTypeName(left), thread.objectTypeName(right)
-		message := "attempt to compare " + first + " with " + second
-		if first == second {
-			message = "attempt to compare two " + first + " values"
-		}
-		return false, &runtimeError{message: message, cause: err}
+		return false, thread.comparisonError(left, right, err)
 	}
 	arguments, destination := [2]Value{left, right}, [1]Value{}
 	results, err := call.Call(handler, arguments[:], destination[:0])

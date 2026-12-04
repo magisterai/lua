@@ -78,19 +78,6 @@ func (function *functionObject) footprint() int {
 	return functionBytes + len(function.upvalues)*captureBytes
 }
 
-func (state *State) newFunction(function functionObject) Value {
-	if code := function.code; code != nil {
-		if code.references == 0 {
-			state.charge(code.bytes)
-		}
-		code.references++
-	}
-	state.charge(function.footprint())
-	value := state.functions.allocate(function, FunctionKind, state.owner)
-	state.born(value)
-	return value
-}
-
 // exhaustion names the limit behind a spent budget. stack growth cannot return an error
 // through its inlined caller, so growStack spends the budget instead and execution stops here.
 func (thread *executionThread) exhaustion() error {
@@ -117,31 +104,4 @@ func (thread *executionThread) suspend() {
 	if thread.remaining != 0 {
 		thread.suspended, thread.remaining = thread.remaining, 0
 	}
-}
-
-// store is the accounted table write. growth is charged after it happens, so one write can
-// exceed the limit by the storage that write allocated.
-func (state *State) store(table *tableObject, key, value Value) error {
-	if state.thread.marking {
-		state.barrier(key)
-		state.barrier(value)
-	}
-	if slot := table.arraySlot(key); slot != nil {
-		*slot = value
-		return nil
-	}
-	if length := len(table.array); key.Kind() == IntegerKind && key.payload == uint64(length)+1 &&
-		length < cap(table.array) && table.entries.live == 0 && value.Kind() != NilKind {
-		// an append into storage already charged for: set's own rule, without the accounting.
-		table.array = table.array[:length+1]
-		table.array[length] = value
-		return nil
-	}
-	before := table.footprint()
-	table.set(key, value)
-	if after := table.footprint(); after != before {
-		state.memoryUsed += uint64(after - before)
-		return state.memoryError()
-	}
-	return nil
 }

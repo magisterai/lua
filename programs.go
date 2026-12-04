@@ -9,7 +9,8 @@ import (
 // Its instruction format is internal and deliberately not a public API.
 type Program struct{ code *bytecode.Program }
 
-// Compile compiles the supported source subset. Unsupported syntax reports an error.
+// Compile compiles a chunk of Lua 5.5 source. name is the chunk name its error messages carry. A syntax
+// error is a SourceError.
 func Compile(name, source string) (*Program, error) {
 	code, err := compiler.Compile(name, source)
 	if err != nil {

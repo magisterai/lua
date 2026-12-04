@@ -18,24 +18,13 @@ var (
 // OpenString installs the string library in environment as the table "string" and makes that
 // table the __index of every string, so that s:upper() works.
 func (state *State) OpenString(environment Value) error {
-	table, err := state.table(environment)
-	if err != nil {
-		return err
-	}
-	library, err := state.NewTable(0)
-	if err != nil {
-		return err
-	}
-	if err := state.store(table, state.intern("string"), library); err != nil {
-		return err
-	}
-	functions := &state.tables.at(library.index()).value
-	if err := state.install(functions, "string.", []libraryFunction{
+	library, err := state.openLibrary(environment, "string", []libraryFunction{
 		{"len", stringLength}, {"sub", stringSub}, {"upper", stringUpper}, {"lower", stringLower},
 		{"rep", stringRepeat}, {"reverse", stringReverse}, {"byte", stringByte}, {"char", stringChar},
 		{"format", stringFormat}, {"find", stringFind}, {"match", stringMatch}, {"gmatch", stringGlobalMatch},
 		{"gsub", stringSubstitute}, {"pack", stringPack}, {"unpack", stringUnpack}, {"packsize", stringPackSize},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	if state.stringMetatable.Kind() == NilKind {

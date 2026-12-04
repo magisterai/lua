@@ -16,7 +16,8 @@ var (
 
 type stringObject struct{ text string }
 
-// State is an experimental execution and object-ownership domain. Its methods require one execution owner.
+// State is one Lua world: a heap of objects, the threads that run in it, and its limits. Values of one
+// state mean nothing in another. A state is not safe for concurrent use: one goroutine at a time may call it.
 type State struct {
 	owner      uint64
 	closed     bool
@@ -50,10 +51,8 @@ type State struct {
 	stringArithmetic [eventCount]Value
 	matchers         []*patternMatcher
 	random           randomState
-	// the slot of the string metatable that held __index when it was last looked up.
-	stringIndexSlot, stringIndexStorage *tableEntry
-	events                              *[eventCount]Value
-	cycle                               collectionCycle
+	events           *[eventCount]Value
+	cycle            collectionCycle
 	// finalizeQueue holds tables whose __gc an automatic cycle found pending. they run at the
 	// next point where the interpreter can call lua, and are roots until then.
 	finalizeQueue []Value

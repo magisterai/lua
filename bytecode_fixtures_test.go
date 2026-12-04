@@ -72,10 +72,8 @@ const (
 )
 
 var (
-	Encode                = bytecode.Encode
-	EncodeConstant        = bytecode.EncodeConstant
-	EncodeFunction        = bytecode.EncodeFunction
-	EncodeClosure         = bytecode.EncodeClosure
-	EncodeJump            = bytecode.EncodeJump
-	EncodeConditionalJump = bytecode.EncodeConditionalJump
+	Encode        = bytecode.Encode
+	EncodeIndexed = bytecode.EncodeIndexed
+	EncodeJump    = bytecode.EncodeJump
+	EncodeBranch  = bytecode.EncodeBranch
 )

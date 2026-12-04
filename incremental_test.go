@@ -441,7 +441,7 @@ func TestSweepDoesNotReleaseWhatIsFoundAgain(test *testing.T) {
 		test.Fatal(err)
 	}
 	program, err := NewProgram([]Routine{
-		{Registers: 1, Instructions: []Instruction{EncodeFunction(0, 1), Encode(Return, 0, 1, 0)}},
+		{Registers: 1, Instructions: []Instruction{EncodeIndexed(LoadFunction, 0, 1), Encode(Return, 0, 1, 0)}},
 		{Registers: 1, Instructions: []Instruction{Encode(Return, 0, 0, 0)}},
 	})
 	if err != nil {

@@ -2,10 +2,7 @@ package lua
 
 import "errors"
 
-var (
-	ErrNotClosable   = errors.New("to-be-closed variable got a non-closable value")
-	ErrGlobalDefined = errors.New("global variable already defined")
-)
+var ErrNotClosable = errors.New("to-be-closed variable got a non-closable value")
 
 // markClose registers a to-be-closed variable. nil and false need no closing; any other value
 // must have a __close handler now, though the handler is looked up again when it is called.
@@ -20,12 +17,6 @@ func (thread *executionThread) markClose(index int, name Value) error {
 	}
 	thread.closing = append(thread.closing, index)
 	return nil
-}
-
-func (state *State) definedError(name Value) error {
-	return &runtimeError{
-		message: "global '" + state.strings.at(name.index()).value.text + "' already defined", cause: ErrGlobalDefined,
-	}
 }
 
 // closeScope leaves the scopes at and above a stack index: captured variables are closed, and
@@ -71,30 +62,6 @@ func (thread *executionThread) closeOnError(level int, failure *executionFailure
 			failure = replacement
 		}
 	}
-}
-
-// nestedCall runs a metamethod to completion from inside the runtime, at a point where the
-// frames below are consistent. like host reentry it nests go calls, so it shares that limit.
-// the arguments stay rooted for the duration.
-func (thread *executionThread) nestedCall(handler Value, arguments ...Value) error {
-	if thread.hostDepth >= maximumHostCalls {
-		return errCStackOverflow
-	}
-	roots, activation := len(thread.hostRoots), thread.activeHost
-	thread.root(arguments...)
-	thread.hostDepth++
-	thread.activeHost = 0
-	defer func() {
-		thread.activeHost = activation
-		thread.hostDepth--
-		thread.dropRoots(roots)
-	}()
-	var object *functionObject
-	if handler.Kind() == FunctionKind {
-		object = &thread.functions.at(handler.index()).value
-	}
-	_, err := thread.invoke(handler, object, arguments, nil)
-	return err
 }
 
 func (thread *executionThread) callClose(value Value, failure *executionFailure) (*executionFailure, error) {

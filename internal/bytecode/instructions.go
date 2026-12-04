@@ -1,6 +1,6 @@
 package bytecode
 
-// Operation identifies an experimental register instruction, not a C Lua bytecode opcode.
+// Operation identifies an instruction of this runtime's register machine. it is not a C Lua opcode.
 type Operation uint8
 
 const (
@@ -81,21 +81,9 @@ func Encode(operation Operation, destination, left, right uint8) Instruction {
 	return Instruction(operation) | Instruction(destination)<<8 | Instruction(left)<<16 | Instruction(right)<<24
 }
 
-func EncodeConstant(destination uint8, index uint16) Instruction {
-	return Instruction(LoadConstant) | Instruction(destination)<<8 | Instruction(index)<<16
-}
-
-// EncodeIndexed packs a register and a 16-bit constant index, as LoadConstant does.
+// EncodeIndexed packs a register and a 16-bit index: of a constant, or of a function.
 func EncodeIndexed(operation Operation, destination uint8, index uint16) Instruction {
 	return Instruction(operation) | Instruction(destination)<<8 | Instruction(index)<<16
-}
-
-func EncodeFunction(destination uint8, index uint16) Instruction {
-	return Instruction(LoadFunction) | Instruction(destination)<<8 | Instruction(index)<<16
-}
-
-func EncodeClosure(destination uint8, index uint16) Instruction {
-	return Instruction(LoadClosure) | Instruction(destination)<<8 | Instruction(index)<<16
 }
 
 // EncodeJump accepts a signed 24-bit displacement relative to the next instruction.
@@ -104,10 +92,6 @@ func EncodeJump(displacement int32) Instruction {
 		panic("jump displacement exceeds 24 bits")
 	}
 	return Instruction(Jump) | Instruction(uint32(displacement)<<8)
-}
-
-func EncodeConditionalJump(condition uint8, displacement int16) Instruction {
-	return EncodeBranch(JumpIfFalse, condition, displacement)
 }
 
 // EncodeBranch packs a register and a signed 16-bit displacement relative to the next instruction.

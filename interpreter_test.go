@@ -209,7 +209,7 @@ func TestCalleeRegistersStartNil(test *testing.T) {
 		}
 		thread.stackTop = 0
 		function := loadTestProgram(test, state, []Routine{
-			{Registers: 3, Instructions: []Instruction{EncodeFunction(0, 1), Encode(Call, 0, 0, 2),
+			{Registers: 3, Instructions: []Instruction{EncodeIndexed(LoadFunction, 0, 1), Encode(Call, 0, 0, 2),
 				Encode(Return, 0, 2, 0)}},
 			{Registers: registers, Parameters: 1, Instructions: []Instruction{
 				Encode(Return, uint8(registers-2), 2, 0)}},

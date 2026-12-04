@@ -60,7 +60,7 @@ func TestInactiveStackIsNotRootedOrReactivated(test *testing.T) {
 	}
 	// A verified hand-built callee can read a register before writing it.
 	function := loadTestProgram(test, state, []Routine{
-		{Registers: 2, Instructions: []Instruction{EncodeFunction(0, 1), Encode(Call, 0, 0, 1),
+		{Registers: 2, Instructions: []Instruction{EncodeIndexed(LoadFunction, 0, 1), Encode(Call, 0, 0, 1),
 			Encode(Return, 0, 1, 0)}},
 		{Registers: 16, Instructions: []Instruction{Encode(Return, 13, 1, 0)}},
 	})

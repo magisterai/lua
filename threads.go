@@ -1,7 +1,9 @@
 package lua
 
-// executionThread owns activation state. State owns the shared object heap and host roots.
-// The initial public API runs one main thread; additional threads must be registered as GC roots.
+// executionThread is one stack of activations: the main thread, or a coroutine. the embedded state
+// is the heap, the collector and the limits every thread of that state shares, so a field reached
+// through it belongs to the state, not to this thread. the instruction budget belongs to the call
+// in progress: resume hands it to the coroutine and takes it back.
 type executionThread struct {
 	*State
 	stack        []Value

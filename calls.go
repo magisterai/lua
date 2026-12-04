@@ -124,7 +124,7 @@ func (state *State) Call(function Value, arguments, destination []Value) ([]Valu
 
 func (state *State) checkArguments(arguments []Value) error {
 	if len(arguments) > maximumCallValues {
-		return fmt.Errorf("argument count exceeds experimental limit")
+		return fmt.Errorf("argument count exceeds the limit")
 	}
 	for _, argument := range arguments {
 		if err := state.validate(argument); err != nil {

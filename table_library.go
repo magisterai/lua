@@ -7,21 +7,11 @@ import (
 
 // OpenTable installs the table library in environment as the table "table".
 func (state *State) OpenTable(environment Value) error {
-	table, err := state.table(environment)
-	if err != nil {
-		return err
-	}
-	library, err := state.NewTable(0)
-	if err != nil {
-		return err
-	}
-	if err := state.store(table, state.intern("table"), library); err != nil {
-		return err
-	}
-	return state.install(&state.tables.at(library.index()).value, "table.", []libraryFunction{
+	_, err := state.openLibrary(environment, "table", []libraryFunction{
 		{"concat", tableConcat}, {"create", tableCreate}, {"insert", tableInsert}, {"move", tableMove},
 		{"pack", tablePack}, {"remove", tableRemove}, {"sort", tableSort}, {"unpack", tableUnpack},
 	})
+	return err
 }
 
 const (

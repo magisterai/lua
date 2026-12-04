@@ -53,33 +53,6 @@ func (state *State) SetAutomaticCollection(enabled bool) error {
 	return nil
 }
 
-// hold keeps a value the host just created alive until the running callback or call returns.
-// outside execution nothing collects, so nothing is held.
-func (state *State) hold(value Value) Value {
-	if state.thread.executing {
-		state.current.root(value)
-	}
-	return value
-}
-
-// root and dropRoots charge each callback root, so a callback cannot hold memory the limit
-// does not see. scalars need no root.
-func (thread *executionThread) root(values ...Value) {
-	for _, value := range values {
-		if value.isObject() {
-			thread.hostRoots = append(thread.hostRoots, value)
-			thread.charge(valueBytes)
-		}
-	}
-}
-
-func (thread *executionThread) dropRoots(count int) {
-	if len(thread.hostRoots) != count {
-		thread.release((len(thread.hostRoots) - count) * valueBytes)
-		thread.hostRoots = thread.hostRoots[:count]
-	}
-}
-
 // markStack marks the live part of the stack. a lua frame waiting for a call it made has
 // nothing live above the called function's register: the compiler places a call's operands at
 // the top of the registers in use, and the callee works on its own copy of the arguments. those
@@ -447,12 +420,19 @@ func (state *State) reclaim() bool {
 	if !state.cycle.automatic || state.collecting {
 		return false
 	}
+	state.fullCycle(false)
+	return true
+}
+
+// fullCycle runs one cycle from its start to its end, abandoning any that was under way, and
+// returns the finalizers it found pending. finalize is finishMarking's.
+func (state *State) fullCycle(finalize bool) []finalization {
 	state.abandonCycle()
 	state.beginMarking()
-	state.finishMarking(false)
-	for !state.sweepStep(int(^uint(0) >> 1)) {
+	pending := state.finishMarking(finalize)
+	for !state.sweepStep(math.MaxInt) {
 	}
-	return true
+	return pending
 }
 
 // finalizersDue reports that __gc handlers are waiting and none is running. an allocating

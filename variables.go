@@ -1,6 +1,12 @@
 package lua
 
-import "magisterai/lua/internal/bytecode"
+import (
+	"errors"
+
+	"magisterai/lua/internal/bytecode"
+)
+
+var ErrGlobalDefined = errors.New("global variable already defined")
 
 // variableInfo names where the value in a register came from, in the form C Lua appends to an
 // error message: " (local 'x')", or nothing when the origin is unknown. it runs only when an
@@ -129,4 +135,10 @@ func (routine *loadedRoutine) lastWrite(position, register int) int {
 		}
 	}
 	return setter
+}
+
+func (state *State) definedError(name Value) error {
+	return &runtimeError{
+		message: "global '" + state.strings.at(name.index()).value.text + "' already defined", cause: ErrGlobalDefined,
+	}
 }

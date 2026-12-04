@@ -50,6 +50,22 @@ type libraryFunction struct {
 	function HostFunction
 }
 
+// openLibrary creates a library's table, with its functions, as a field of environment.
+func (state *State) openLibrary(environment Value, name string, functions []libraryFunction) (Value, error) {
+	table, err := state.table(environment)
+	if err != nil {
+		return Nil(), err
+	}
+	library, err := state.NewTable(0)
+	if err != nil {
+		return Nil(), err
+	}
+	if err := state.store(table, state.intern(name), library); err != nil {
+		return Nil(), err
+	}
+	return library, state.install(&state.tables.at(library.index()).value, name+".", functions)
+}
+
 // install creates a library's functions in a table and records the name each is known by.
 func (state *State) install(table *tableObject, prefix string, functions []libraryFunction) error {
 	if state.functionNames == nil {

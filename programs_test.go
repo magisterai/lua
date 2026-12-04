@@ -11,7 +11,7 @@ func TestProgramValidation(test *testing.T) {
 	cases := []Routine{
 		{Registers: 0, Instructions: []Instruction{Encode(Return, 0, 0, 0)}},
 		{Registers: 1, Parameters: 2, Instructions: []Instruction{Encode(Return, 0, 1, 0)}},
-		{Registers: 1, Instructions: []Instruction{EncodeConstant(0, 0), Encode(Return, 0, 1, 0)}},
+		{Registers: 1, Instructions: []Instruction{EncodeIndexed(LoadConstant, 0, 0), Encode(Return, 0, 1, 0)}},
 		{Registers: 1, Instructions: []Instruction{Encode(Move, 0, 1, 0), Encode(Return, 0, 1, 0)}},
 		{Registers: 1, Instructions: []Instruction{EncodeJump(1)}},
 		{Registers: 1, Instructions: []Instruction{Encode(Move, 0, 0, 0)}},
@@ -38,7 +38,7 @@ func TestProgramRejectsMalformedLiterals(test *testing.T) {
 		{Kind: 255},
 	} {
 		_, err := NewProgram([]Routine{{Registers: 1, Constants: []Constant{constant},
-			Instructions: []Instruction{EncodeConstant(0, 0), Encode(Return, 0, 1, 0)}}})
+			Instructions: []Instruction{EncodeIndexed(LoadConstant, 0, 0), Encode(Return, 0, 1, 0)}}})
 		if err == nil {
 			test.Fatalf("malformed literal accepted: %+v", constant)
 		}
@@ -48,7 +48,7 @@ func TestProgramRejectsMalformedLiterals(test *testing.T) {
 func TestClosureProgramValidationAndMetadataOwnership(test *testing.T) {
 	specification := []Routine{
 		{Registers: 2, Constants: []Constant{ScalarConstant(Integer(7))}, Instructions: []Instruction{
-			EncodeConstant(0, 0), EncodeClosure(1, 1), Encode(Return, 1, 1, 0),
+			EncodeIndexed(LoadConstant, 0, 0), EncodeIndexed(LoadClosure, 1, 1), Encode(Return, 1, 1, 0),
 		}},
 		{Registers: 1, Captures: []Capture{{Local: true, Index: 0}},
 			Instructions: []Instruction{Encode(GetUpvalue, 0, 0, 0), Encode(Return, 0, 1, 0)},
@@ -67,7 +67,7 @@ func TestClosureProgramValidationAndMetadataOwnership(test *testing.T) {
 		test.Fatal("capture outside parent frame accepted")
 	}
 	specification[1].Captures[0].Index = 0
-	specification[0].Instructions[1] = EncodeFunction(1, 1)
+	specification[0].Instructions[1] = EncodeIndexed(LoadFunction, 1, 1)
 	if _, err := NewProgram(specification); err == nil {
 		test.Fatal("noncapturing load accepted a captured function")
 	}

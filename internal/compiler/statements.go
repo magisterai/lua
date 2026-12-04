@@ -157,7 +157,7 @@ func (compiler *functionCompiler) repeatLoop(statement *syntax.Repeat) {
 	condition := compiler.reserve(1, at)
 	compiler.expression(statement.Condition, condition, 1)
 	compiler.endScope(firstLocal, saved, at)
-	back := compiler.emit(bytecode.EncodeConditionalJump(uint8(condition), 0), at)
+	back := compiler.emit(bytecode.EncodeBranch(bytecode.JumpIfFalse, uint8(condition), 0), at)
 	compiler.patch(back, start)
 	compiler.endLoop(loop)
 }

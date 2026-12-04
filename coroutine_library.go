@@ -4,22 +4,12 @@ import "errors"
 
 // OpenCoroutine installs the coroutine library in environment as the table "coroutine".
 func (state *State) OpenCoroutine(environment Value) error {
-	table, err := state.table(environment)
-	if err != nil {
-		return err
-	}
-	library, err := state.NewTable(0)
-	if err != nil {
-		return err
-	}
-	if err := state.store(table, state.intern("coroutine"), library); err != nil {
-		return err
-	}
-	return state.install(&state.tables.at(library.index()).value, "coroutine.", []libraryFunction{
+	_, err := state.openLibrary(environment, "coroutine", []libraryFunction{
 		{"create", coroutineCreate}, {"resume", coroutineResume}, {"yield", coroutineYield},
 		{"status", coroutineStatusName}, {"wrap", coroutineWrap}, {"isyieldable", coroutineYieldable},
 		{"running", coroutineRunningThread}, {"close", coroutineClose},
 	})
+	return err
 }
 
 func (call CallContext) coroutineArgument(index int) (Value, *coroutineObject, error) {

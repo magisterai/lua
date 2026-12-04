@@ -1,4 +1,4 @@
-// Package syntax parses the supported Lua source subset without depending on the runtime.
+// Package syntax parses Lua 5.5 source into a tree, without depending on the runtime.
 package syntax
 
 import "fmt"

@@ -230,3 +230,16 @@ func (program *LoadedProgram) Close() {
 		root.Close()
 	}
 }
+
+func (state *State) newFunction(function functionObject) Value {
+	if code := function.code; code != nil {
+		if code.references == 0 {
+			state.charge(code.bytes)
+		}
+		code.references++
+	}
+	state.charge(function.footprint())
+	value := state.functions.allocate(function, FunctionKind, state.owner)
+	state.born(value)
+	return value
+}

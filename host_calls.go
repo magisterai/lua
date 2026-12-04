@@ -18,8 +18,8 @@ func (call CallContext) active() bool {
 }
 
 // Call executes Lua synchronously within this callback, sharing the outer limits.
-// Results are borrowed; retain objects needed across collection. An error's Error root
-// must be closed when handled, or transferred by returning the error from the callback.
+// Results are borrowed; retain objects needed across collection. An Error it returns must be
+// closed when handled, or handed on by returning it from the callback.
 func (call CallContext) Call(function Value, arguments, destination []Value) ([]Value, error) {
 	if !call.active() {
 		return destination, ErrInactiveCallContext
@@ -249,4 +249,55 @@ func wrappedHostFailure(err error) error {
 		return raised
 	}
 	return nil
+}
+
+// nestedCall runs a metamethod to completion from inside the runtime, at a point where the
+// frames below are consistent. like host reentry it nests go calls, so it shares that limit.
+// the arguments stay rooted for the duration.
+func (thread *executionThread) nestedCall(handler Value, arguments ...Value) error {
+	if thread.hostDepth >= maximumHostCalls {
+		return errCStackOverflow
+	}
+	roots, activation := len(thread.hostRoots), thread.activeHost
+	thread.root(arguments...)
+	thread.hostDepth++
+	thread.activeHost = 0
+	defer func() {
+		thread.activeHost = activation
+		thread.hostDepth--
+		thread.dropRoots(roots)
+	}()
+	var object *functionObject
+	if handler.Kind() == FunctionKind {
+		object = &thread.functions.at(handler.index()).value
+	}
+	_, err := thread.invoke(handler, object, arguments, nil)
+	return err
+}
+
+// hold keeps a value the host just created alive until the running callback or call returns.
+// outside execution nothing collects, so nothing is held.
+func (state *State) hold(value Value) Value {
+	if state.thread.executing {
+		state.current.root(value)
+	}
+	return value
+}
+
+// root and dropRoots charge each callback root, so a callback cannot hold memory the limit
+// does not see. scalars need no root.
+func (thread *executionThread) root(values ...Value) {
+	for _, value := range values {
+		if value.isObject() {
+			thread.hostRoots = append(thread.hostRoots, value)
+			thread.charge(valueBytes)
+		}
+	}
+}
+
+func (thread *executionThread) dropRoots(count int) {
+	if len(thread.hostRoots) != count {
+		thread.release((len(thread.hostRoots) - count) * valueBytes)
+		thread.hostRoots = thread.hostRoots[:count]
+	}
 }

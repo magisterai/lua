@@ -28,8 +28,8 @@ func numericRoutine() Routine {
 		Registers: 5, Parameters: 1,
 		Constants: []Constant{ScalarConstant(Integer(0)), ScalarConstant(Integer(1))},
 		Instructions: []Instruction{
-			EncodeConstant(1, 0), EncodeConstant(2, 0), EncodeConstant(3, 1),
-			Encode(LessThan, 4, 2, 0), EncodeConditionalJump(4, 3),
+			EncodeIndexed(LoadConstant, 1, 0), EncodeIndexed(LoadConstant, 2, 0), EncodeIndexed(LoadConstant, 3, 1),
+			Encode(LessThan, 4, 2, 0), EncodeBranch(JumpIfFalse, 4, 3),
 			Encode(Add, 1, 1, 2), Encode(Add, 2, 2, 3), EncodeJump(-5), Encode(Return, 1, 1, 0),
 		},
 	}
@@ -40,8 +40,8 @@ func arrayRoutine() Routine {
 		Registers: 7, Parameters: 2,
 		Constants: []Constant{ScalarConstant(Integer(0)), ScalarConstant(Integer(1))},
 		Instructions: []Instruction{
-			EncodeConstant(2, 0), EncodeConstant(3, 0), EncodeConstant(4, 1),
-			Encode(LessThan, 5, 3, 1), EncodeConditionalJump(5, 4),
+			EncodeIndexed(LoadConstant, 2, 0), EncodeIndexed(LoadConstant, 3, 0), EncodeIndexed(LoadConstant, 4, 1),
+			Encode(LessThan, 5, 3, 1), EncodeBranch(JumpIfFalse, 5, 4),
 			Encode(Add, 3, 3, 4), Encode(GetTable, 6, 0, 3), Encode(Add, 2, 2, 6),
 			EncodeJump(-6), Encode(Return, 2, 1, 0),
 		},
@@ -53,8 +53,9 @@ func fieldRoutine() Routine {
 		Registers: 8, Parameters: 2,
 		Constants: []Constant{ScalarConstant(Integer(0)), ScalarConstant(Integer(1)), TextConstant("field")},
 		Instructions: []Instruction{
-			EncodeConstant(2, 0), EncodeConstant(3, 0), EncodeConstant(4, 1), EncodeConstant(6, 2),
-			Encode(LessThan, 5, 3, 1), EncodeConditionalJump(5, 4),
+			EncodeIndexed(LoadConstant, 2, 0), EncodeIndexed(LoadConstant, 3, 0), EncodeIndexed(LoadConstant, 4, 1),
+			EncodeIndexed(LoadConstant, 6, 2),
+			Encode(LessThan, 5, 3, 1), EncodeBranch(JumpIfFalse, 5, 4),
 			Encode(GetTable, 7, 0, 6), Encode(Add, 2, 2, 7), Encode(Add, 3, 3, 4),
 			EncodeJump(-6), Encode(Return, 2, 1, 0),
 		},
@@ -62,7 +63,7 @@ func fieldRoutine() Routine {
 }
 
 func callRoutines(host bool) []Routine {
-	loadFunction := EncodeFunction(2, 1)
+	loadFunction := EncodeIndexed(LoadFunction, 2, 1)
 	if host {
 		loadFunction = Encode(Move, 2, 1, 0)
 	}
@@ -71,8 +72,9 @@ func callRoutines(host bool) []Routine {
 			Registers: 9, Parameters: 2,
 			Constants: []Constant{ScalarConstant(Integer(0)), ScalarConstant(Integer(1))},
 			Instructions: []Instruction{
-				loadFunction, EncodeConstant(3, 0), EncodeConstant(4, 0), EncodeConstant(5, 1),
-				Encode(LessThan, 8, 4, 0), EncodeConditionalJump(8, 6),
+				loadFunction, EncodeIndexed(LoadConstant, 3, 0), EncodeIndexed(LoadConstant, 4, 0),
+				EncodeIndexed(LoadConstant, 5, 1),
+				Encode(LessThan, 8, 4, 0), EncodeBranch(JumpIfFalse, 8, 6),
 				Encode(Move, 6, 2, 0), Encode(Move, 7, 4, 0), Encode(Call, 6, 1, 1),
 				Encode(Add, 3, 3, 6), Encode(Add, 4, 4, 5), EncodeJump(-8), Encode(Return, 3, 1, 0),
 			},
@@ -80,7 +82,7 @@ func callRoutines(host bool) []Routine {
 		{
 			Registers: 2, Parameters: 1, Constants: []Constant{ScalarConstant(Integer(1))},
 			Instructions: []Instruction{
-				EncodeConstant(1, 0), Encode(Add, 0, 0, 1), Encode(Return, 0, 1, 0),
+				EncodeIndexed(LoadConstant, 1, 0), Encode(Add, 0, 0, 1), Encode(Return, 0, 1, 0),
 			},
 		},
 	}
@@ -129,9 +131,9 @@ func TestKernelWorkloads(test *testing.T) {
 
 func recursiveRoutine(tail bool) Routine {
 	instructions := []Instruction{
-		EncodeConstant(1, 0), Encode(Equal, 2, 0, 1), EncodeConditionalJump(2, 1),
-		Encode(Return, 0, 1, 0), EncodeConstant(3, 1), Encode(Subtract, 0, 0, 3),
-		EncodeFunction(5, 0), Encode(Move, 6, 0, 0), Encode(TailCall, 5, 1, 0), Encode(ReturnAll, 5, 0, 0),
+		EncodeIndexed(LoadConstant, 1, 0), Encode(Equal, 2, 0, 1), EncodeBranch(JumpIfFalse, 2, 1),
+		Encode(Return, 0, 1, 0), EncodeIndexed(LoadConstant, 3, 1), Encode(Subtract, 0, 0, 3),
+		EncodeIndexed(LoadFunction, 5, 0), Encode(Move, 6, 0, 0), Encode(TailCall, 5, 1, 0), Encode(ReturnAll, 5, 0, 0),
 	}
 	if !tail {
 		instructions[8], instructions[9] = Encode(Call, 5, 1, 1), Encode(Return, 5, 1, 0)
@@ -163,7 +165,7 @@ func TestCallFramesAndTailCalls(test *testing.T) {
 	}
 	small := loadTestProgram(test, state, []Routine{
 		{Registers: 24, Parameters: 1, Instructions: []Instruction{
-			EncodeFunction(20, 1), Encode(Move, 21, 0, 0), Encode(TailCall, 20, 1, 0), Encode(ReturnAll, 20, 0, 0),
+			EncodeIndexed(LoadFunction, 20, 1), Encode(Move, 21, 0, 0), Encode(TailCall, 20, 1, 0), Encode(ReturnAll, 20, 0, 0),
 		}},
 		{Registers: 1, Parameters: 1, Instructions: []Instruction{Encode(Return, 0, 1, 0)}},
 	})
@@ -178,7 +180,7 @@ func TestMultipleResultsAndNilPadding(test *testing.T) {
 	function := loadTestProgram(test, state, []Routine{
 		{Registers: 4, Constants: []Constant{ScalarConstant(Integer(7)), ScalarConstant(Integer(8))},
 			Instructions: []Instruction{
-				EncodeFunction(0, 1), EncodeConstant(1, 0), EncodeConstant(2, 1),
+				EncodeIndexed(LoadFunction, 0, 1), EncodeIndexed(LoadConstant, 1, 0), EncodeIndexed(LoadConstant, 2, 1),
 				Encode(Call, 0, 2, 3), Encode(Return, 0, 3, 0),
 			}},
 		{Registers: 2, Parameters: 2, Instructions: []Instruction{Encode(Return, 0, 2, 0)}},

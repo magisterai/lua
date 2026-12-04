@@ -81,7 +81,7 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 		}
 	case *syntax.Function:
 		child := compiler.nested(expression, at)
-		compiler.emit(bytecode.EncodeClosure(uint8(destination), uint16(child.index)), at)
+		compiler.emit(bytecode.EncodeIndexed(bytecode.LoadClosure, uint8(destination), uint16(child.index)), at)
 	case *syntax.Table:
 		compiler.table(expression, destination)
 	default:
@@ -150,7 +150,7 @@ func (compiler *functionCompiler) binary(expression *syntax.Binary, destination 
 	at := expression.Position()
 	if expression.Operator == "and" || expression.Operator == "or" {
 		compiler.expression(expression.Left, destination, 1)
-		branch := compiler.emit(bytecode.EncodeConditionalJump(uint8(destination), 0), at)
+		branch := compiler.emit(bytecode.EncodeBranch(bytecode.JumpIfFalse, uint8(destination), 0), at)
 		if expression.Operator == "or" {
 			end := compiler.emit(bytecode.EncodeJump(0), at)
 			compiler.patch(branch, len(compiler.routine.Instructions))

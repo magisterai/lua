@@ -130,7 +130,7 @@ func (state *State) stringField(key Value) (Value, error) {
 	if state.stringMetatable.Kind() == NilKind {
 		return Nil(), ErrTableExpected
 	}
-	handler := state.stringIndex()
+	handler := state.indexHandler(&state.tables.at(state.stringMetatable.index()).value)
 	if handler.Kind() != TableKind || !plainKey(key) {
 		return Nil(), errMetamethod
 	}
@@ -139,24 +139,6 @@ func (state *State) stringField(key Value) (Value, error) {
 		return value, nil
 	}
 	return Nil(), errMetamethod
-}
-
-// stringIndex is the string metatable's __index. it remembers which hash slot held the entry
-// and reads that slot again while the metatable's storage is the same, so a program that
-// replaces or removes __index is still seen, and the usual case costs no hash lookup.
-func (state *State) stringIndex() Value {
-	entries := &state.tables.at(state.stringMetatable.index()).value.entries
-	if cached := state.stringIndexSlot; cached != nil && len(entries.slots) != 0 &&
-		&entries.slots[0] == state.stringIndexStorage && cached.key == state.events[eventIndex] {
-		return cached.value
-	}
-	state.stringIndexSlot, state.stringIndexStorage = nil, nil
-	position := entries.find(state.events[eventIndex])
-	if position < 0 {
-		return Nil()
-	}
-	state.stringIndexSlot, state.stringIndexStorage = &entries.slots[position], &entries.slots[0]
-	return entries.slots[position].value
 }
 
 // indexHandler is a metatable's __index, found where it was found last when it is still there.

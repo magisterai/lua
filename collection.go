@@ -8,9 +8,10 @@ import (
 
 var ErrCollectionActive = errors.New("collection cannot run recursively or during state shutdown")
 
-// Finalizer is an experimental host callback, not yet a Lua __gc metamethod. It runs when a
-// collection finds its table unreachable, which with automatic collection is during a later Call.
-// It must not call Lua or collect. Its error is reported in the next Collect's Warnings.
+// Finalizer is a host callback for a table, set with SetFinalizer; a script's __gc metamethod is
+// separate and needs none. It runs when a collection finds its table unreachable, which with
+// automatic collection is during a later Call. It must not call Lua or collect. Its error is
+// reported in the next Collect's Warnings.
 type Finalizer func(*State, Value) error
 
 type CollectionStats struct {
@@ -57,11 +58,7 @@ func (state *State) Collect() (CollectionStats, error) {
 		return state.strings.live + state.tables.live + state.functions.live + state.coroutines.live
 	}
 	before := live()
-	state.abandonCycle()
-	state.beginMarking()
-	pending := state.finishMarking(true)
-	for !state.sweepStep(math.MaxInt) {
-	}
+	pending := state.fullCycle(true)
 	stats := state.deferred
 	state.deferred = CollectionStats{}
 	stats.Released = before - live()
@@ -118,7 +115,6 @@ func (state *State) Close() (CollectionStats, error) {
 	state.interned, state.roots, state.thread.stack, state.thread.frames = nil, nil, nil, nil
 	state.thread.openUpvalues, state.thread.argumentScratch, state.thread.closing = nil, nil, nil
 	state.weakTables, state.finalizerTables, state.finalizeQueue = nil, nil, nil
-	state.stringIndexSlot, state.stringIndexStorage = nil, nil
 	state.thread.hostRoots, state.thread.pendingFailure = nil, nil
 	state.memoryUsed = 0
 	return stats, nil

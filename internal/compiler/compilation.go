@@ -61,8 +61,7 @@ type functionCompiler struct {
 
 var errRegisterLimit = errors.New("function exceeds 256 registers")
 
-// Compile builds an immutable, state-independent program from the supported Lua source subset.
-// Unsupported syntax produces an error rather than silently changing its meaning.
+// Compile builds an immutable, state-independent program from Lua source.
 func Compile(name, source string) (program *bytecode.Program, err error) {
 	body, err := syntax.Parse(source)
 	if err != nil {
@@ -231,7 +230,7 @@ func (compiler *functionCompiler) constantIndex(constant bytecode.Constant, at s
 
 func (compiler *functionCompiler) constant(destination int, constant bytecode.Constant, at syntax.Position) {
 	index := compiler.constantIndex(constant, at)
-	compiler.emit(bytecode.EncodeConstant(uint8(destination), uint16(index)), at)
+	compiler.emit(bytecode.EncodeIndexed(bytecode.LoadConstant, uint8(destination), uint16(index)), at)
 }
 
 func (compiler *functionCompiler) move(destination, source int, at syntax.Position) {
