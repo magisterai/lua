@@ -166,8 +166,12 @@ func TestStringsHaveNoMethodsUntilTheLibraryOpens(test *testing.T) {
 	if _, err := runBaseSource(test, state, `return ("x"):len()`); err == nil {
 		test.Fatal("a string method worked without the string library")
 	}
-	values, err := runBaseSource(test, state, `return getmetatable("x"), "10" + 1`)
-	requireResults(test, values, []Value{Nil(), Integer(11)}, err)
+	// arithmetic on strings is the library's too, as in C Lua.
+	values, err := runBaseSource(test, state, `return getmetatable("x"), pcall(function() return "10" + 1 end)`)
+	if err != nil || len(values) != 3 || values[0].Kind() != NilKind || values[1].Truth() {
+		test.Fatalf("got %v: %v", values, err)
+	}
+	requireText(test, state, values[2], "control.lua:1: attempt to perform arithmetic on a string value (constant '10')")
 	for range 2 {
 		function := stringSource(test, state, `return ("x"):rep(3), getmetatable("").__index == string`, nil)
 		values, err = state.Call(function, nil, nil)

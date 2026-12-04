@@ -13,9 +13,14 @@ follow the C locale, as an unconfigured C Lua does: only ASCII letters have a ca
 
 Only strings and tables have metatables. A string's is one table per state, rooted by the collector. A method
 call on a string is answered in the read path when `__index` is a table that has the method, which is the usual
-case; see [host calls](host-calls.md). Anything else falls back as a missing key does. The arithmetic
-metamethods C Lua keeps in this metatable are not there: the interpreter converts numeric
-strings itself, with the same results, whether or not the library is open.
+case; see [host calls](host-calls.md). Anything else falls back as a missing key does.
+
+Arithmetic on strings belongs to this metatable, as in C Lua. It holds `__add`, `__sub`, `__mul`, `__div`,
+`__idiv`, `__mod`, `__pow`, and `__unm`: functions that convert strings spelling numbers, and otherwise turn to
+the second operand's metamethod. `"10" + 1` is 11 because of them. A program that replaces one gets its own
+function called, one that removes one gets `attempt to perform arithmetic on a string value`, and a state
+without the library has no arithmetic on strings at all. The interpreter does not call the library's own
+function: it recognises it in the metatable and does the same work in place.
 
 ## Arguments and their errors
 

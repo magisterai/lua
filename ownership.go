@@ -43,8 +43,12 @@ type State struct {
 	functionNames map[Value]string
 	// stringMetatable is the metatable every string shares once the string library is open.
 	stringMetatable Value
-	matchers        []*patternMatcher
-	random          randomState
+	// stringArithmetic holds the library's arithmetic metamethods as installed, by event. they
+	// are only compared with, so they are not roots: a handle to a collected function equals no
+	// live value.
+	stringArithmetic [eventCount]Value
+	matchers         []*patternMatcher
+	random           randomState
 	// the slot of the string metatable that held __index when it was last looked up.
 	stringIndexSlot, stringIndexStorage *tableEntry
 	events                              *[eventCount]Value

@@ -44,7 +44,11 @@ func (state *State) OpenString(environment Value) error {
 		}
 	}
 	state.internEvents()
-	return state.store(&state.tables.at(state.stringMetatable.index()).value, state.events[eventIndex], library)
+	metatable := &state.tables.at(state.stringMetatable.index()).value
+	if err := state.installStringArithmetic(metatable); err != nil {
+		return err
+	}
+	return state.store(metatable, state.events[eventIndex], library)
 }
 
 // startPosition and endPosition turn Lua's string positions, where negative counts from the

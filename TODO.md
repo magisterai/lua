@@ -20,8 +20,7 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 ## Standard libraries
 
 - **string**: `dump` is missing. `pack` and `unpack` use the sizes of a 64-bit C compiler and little-endian
-  byte order as "native" on every machine. The string metatable has no arithmetic
-  metamethods (`getmetatable("").__add` is nil); numeric strings are converted by the interpreter instead.
+  byte order as "native" on every machine.
 - **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
   in the last bit.
 - **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be

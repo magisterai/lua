@@ -252,16 +252,17 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 			event = eventBitNot
 		}
 		handler := thread.handler(left, event)
-		if handler.Kind() == NilKind {
+		builtin := thread.builtinArithmetic(handler, event)
+		if handler.Kind() == NilKind || builtin {
 			if operation == bytecode.Length && left.Kind() == TableKind {
 				return Integer(thread.tables.at(left.index()).value.length()), false, nil
 			}
-			if number, spelled := thread.coerced(left); spelled && operation == bytecode.Negate {
+			if number, spelled := thread.coerced(left); spelled && builtin {
 				result, err := negateValue(number)
 				return result, false, err
 			}
 			return Nil(), false, thread.unaryError(operation, left, operandError(cause),
-				thread.variableInfo(frame, instruction.Left()))
+				thread.variableInfo(frame, instruction.Left()), builtin)
 		}
 		return Nil(), true, thread.callHandler(handler, destination, 1, left, left)
 	case bytecode.Equal, bytecode.LessThan, bytecode.LessEqual, bytecode.CompareJump:
@@ -272,17 +273,24 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 		return Nil(), false, operandError(cause)
 	}
 	handler := thread.eitherHandler(left, right, event)
-	if handler.Kind() == NilKind {
-		// a string that spells a number is an arithmetic operand, but not a bitwise one.
+	builtin := thread.builtinArithmetic(handler, event)
+	if builtin {
+		// the string library's function, done in place: numbers and strings that spell them are
+		// operands, and anything else is left to the second operand's metamethod.
 		first, firstSpelled := thread.coerced(left)
 		second, secondSpelled := thread.coerced(right)
-		if event <= eventModulo || event == eventPower {
-			if firstSpelled && secondSpelled {
-				result, err := binaryArithmetic(operation, first, second)
-				return result, false, err
+		if firstSpelled && secondSpelled {
+			result, err := binaryArithmetic(operation, first, second)
+			if err != nil {
+				// raised inside the library's function there, so it carries no position.
+				err = &raisedError{value: thread.intern(err.Error()), cause: err}
 			}
+			return result, false, err
 		}
-		return Nil(), false, thread.binaryError(frame, instruction, event, left, right, cause)
+		handler = thread.otherHandler(right, event)
+	}
+	if handler.Kind() == NilKind {
+		return Nil(), false, thread.binaryError(frame, instruction, event, left, right, cause, builtin)
 	}
 	return Nil(), true, thread.callHandler(handler, destination, 1, left, right)
 }
@@ -303,11 +311,11 @@ var arithmeticNames = map[metaEvent]string{
 // binaryError words a failed binary operation the way C Lua does. a string operand reaches the
 // string library's arithmetic there, which reports both operand types.
 func (thread *executionThread) binaryError(frame *callFrame, instruction bytecode.Instruction, event metaEvent,
-	left, right Value, cause error) error {
+	left, right Value, cause error, strings bool) error {
 	numeric := func(value Value) bool { return value.Kind() == IntegerKind || value.Kind() == FloatKind }
 	// the operand at fault is the left one unless only the right one is unusable.
 	culprit, leftAtFault := right, false
-	name, plain := arithmeticNames[event]
+	_, plain := arithmeticNames[event]
 	switch {
 	case event == eventConcatenate:
 		leftAtFault = left.Kind() != StringKind && !numeric(left)
@@ -325,10 +333,8 @@ func (thread *executionThread) binaryError(frame *callFrame, instruction bytecod
 		return thread.typeError(cause, "concatenate", culprit, origin)
 	case !plain:
 		return thread.typeError(cause, "perform bitwise operation on", culprit, origin)
-	case left.Kind() == StringKind || right.Kind() == StringKind:
-		return &runtimeError{
-			message: "attempt to " + name + " a '" + typeName(left) + "' with a '" + typeName(right) + "'", cause: cause,
-		}
+	case strings:
+		return stringArithmeticError(event, left, right)
 	}
 	return thread.typeError(cause, "perform arithmetic on", culprit, origin)
 }
@@ -361,14 +367,14 @@ func (thread *executionThread) operandInfo(frame *callFrame, instruction bytecod
 }
 
 func (thread *executionThread) unaryError(operation bytecode.Operation, operand Value, cause error,
-	origin string) error {
+	origin string, strings bool) error {
 	switch {
 	case operation == bytecode.Length:
 		return thread.typeError(cause, "get length of", operand, origin)
 	case operation == bytecode.BitNot:
 		return thread.typeError(cause, "perform bitwise operation on", operand, origin)
-	case operand.Kind() == StringKind:
-		return &runtimeError{message: "attempt to unm a 'string' with a 'string'", cause: cause}
+	case strings:
+		return stringArithmeticError(eventNegate, operand, operand)
 	}
 	return thread.typeError(cause, "perform arithmetic on", operand, origin)
 }
