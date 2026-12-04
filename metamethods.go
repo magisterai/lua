@@ -185,3 +185,73 @@ func (thread *executionThread) enterCallable(callee Value, arguments, count, ret
 	}
 	return ErrHandlerChain
 }
+
+// a chainEnd is where following a chain of __index or __newindex tables stops short of
+// completing the access.
+type chainEnd struct {
+	// handler is the function that completes the access, called with holder first. it is nil
+	// when the access is complete, or failed.
+	handler Value
+	// holder is the value the chain had reached, and first reports that it is the one the
+	// access began with.
+	holder Value
+	first  bool
+}
+
+// a chain of tables that never ends is reported in C Lua's words.
+var (
+	errIndexChain    = &runtimeError{message: "'__index' chain too long; possible loop", cause: ErrHandlerChain}
+	errNewIndexChain = &runtimeError{message: "'__newindex' chain too long; possible loop", cause: ErrHandlerChain}
+)
+
+// errNotIndexable reports that a chain reached a value with neither fields nor a handler. the
+// caller words the error, which only it can give an origin. it never leaves this package.
+var errNotIndexable = errors.New("value cannot be indexed")
+
+// indexChain is the one rule for a read that consults __index. it follows handlers that are
+// tables and returns the value read, unless a function has to be called: then the end names it.
+// the interpreter calls that function as a frame, and a library function by a nested call.
+func (state *State) indexChain(container, key Value) (Value, chainEnd, error) {
+	for step := range maximumHandlerChain {
+		handler := Nil()
+		if container.Kind() != TableKind {
+			handler = state.handler(container, eventIndex)
+		} else if metatable := state.tables.at(container.index()).value.metatable; metatable.Kind() != NilKind {
+			handler = state.indexHandler(&state.tables.at(metatable.index()).value)
+		}
+		if container.Kind() == TableKind {
+			value, err := state.rawGet(container, key)
+			if err != nil || value.Kind() != NilKind || handler.Kind() == NilKind {
+				return value, chainEnd{}, err
+			}
+		} else if handler.Kind() == NilKind {
+			return Nil(), chainEnd{holder: container, first: step == 0}, errNotIndexable
+		}
+		if handler.Kind() == FunctionKind {
+			return Nil(), chainEnd{handler: handler, holder: container}, nil
+		}
+		container = handler
+	}
+	return Nil(), chainEnd{}, errIndexChain
+}
+
+// assignChain is indexChain for a write and __newindex: it stores the value where the chain ends
+// at a table, and otherwise names the function to call.
+func (state *State) assignChain(container, key, value Value) (chainEnd, error) {
+	for step := range maximumHandlerChain {
+		handler := state.handler(container, eventNewIndex)
+		if container.Kind() == TableKind {
+			existing, err := state.rawGet(container, key)
+			if err != nil || existing.Kind() != NilKind || handler.Kind() == NilKind {
+				return chainEnd{}, state.rawSet(container, key, value)
+			}
+		} else if handler.Kind() == NilKind {
+			return chainEnd{holder: container, first: step == 0}, errNotIndexable
+		}
+		if handler.Kind() == FunctionKind {
+			return chainEnd{handler: handler, holder: container}, nil
+		}
+		container = handler
+	}
+	return chainEnd{}, errNewIndexChain
+}

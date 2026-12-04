@@ -78,26 +78,17 @@ func baseRawLength(call CallContext) (int, error) {
 // index reads through __index from a host function. a function handler runs by synchronous
 // reentry, so it cannot yield and counts against the host call depth.
 func (call CallContext) index(container, key Value) (Value, error) {
-	thread := call.thread
-	for range maximumHandlerChain {
-		handler := thread.handler(container, eventIndex)
-		if container.Kind() == TableKind {
-			value, err := thread.rawGet(container, key)
-			if err != nil || value.Kind() != NilKind || handler.Kind() == NilKind {
-				return value, err
-			}
-		} else if handler.Kind() == NilKind {
-			return Nil(), ErrTableExpected
-		}
-		if handler.Kind() == FunctionKind {
-			arguments, destination := [2]Value{container, key}, [1]Value{}
-			results, err := call.Call(handler, arguments[:], destination[:0])
-			if err != nil || len(results) == 0 {
-				return Nil(), err
-			}
-			return results[0], nil
-		}
-		container = handler
+	value, end, err := call.thread.indexChain(container, key)
+	if err == errNotIndexable {
+		return Nil(), call.thread.typeError(ErrTableExpected, "index", end.holder, "")
 	}
-	return Nil(), ErrHandlerChain
+	if err != nil || end.handler.Kind() == NilKind {
+		return value, err
+	}
+	arguments, destination := [2]Value{end.holder, key}, [1]Value{}
+	results, err := call.Call(end.handler, arguments[:], destination[:0])
+	if err != nil || len(results) == 0 {
+		return Nil(), err
+	}
+	return results[0], nil
 }

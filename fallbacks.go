@@ -179,56 +179,35 @@ func plainArithmetic(event metaEvent) bool {
 }
 
 // indexFallback and assignFallback take the frame and register of the indexed value so that a
-// failure on the value itself can name its origin; a handler further along the chain has none.
+// failure on the value itself can name its origin; a value further along the chain has none.
 func (thread *executionThread) indexFallback(frame *callFrame, register int, container, key Value,
 	destination int, cause error) (Value, bool, error) {
-	for step := range maximumHandlerChain {
-		handler := Nil()
-		if container.Kind() != TableKind {
-			handler = thread.handler(container, eventIndex)
-		} else if metatable := thread.tables.at(container.index()).value.metatable; metatable.Kind() != NilKind {
-			handler = thread.indexHandler(&thread.tables.at(metatable.index()).value)
-		}
-		if container.Kind() == TableKind {
-			value, err := thread.rawGet(container, key)
-			if err != nil || value.Kind() != NilKind || handler.Kind() == NilKind {
-				return value, false, err
-			}
-		} else if handler.Kind() == NilKind {
-			return Nil(), false, thread.typeError(operandError(cause), "index", container,
-				thread.chainOrigin(frame, register, step))
-		}
-		if handler.Kind() == FunctionKind {
-			return Nil(), true, thread.callHandler(handler, destination, 1, container, key)
-		}
-		container = handler
+	value, end, err := thread.indexChain(container, key)
+	if err == errNotIndexable {
+		origin := thread.chainOrigin(frame, register, end)
+		return Nil(), false, thread.typeError(operandError(cause), "index", end.holder, origin)
 	}
-	return Nil(), false, ErrHandlerChain
+	if err != nil || end.handler.Kind() == NilKind {
+		return value, false, err
+	}
+	return Nil(), true, thread.callHandler(end.handler, destination, 1, end.holder, key)
 }
 
 func (thread *executionThread) assignFallback(frame *callFrame, register int, container, key, value Value,
 	cause error) error {
-	for step := range maximumHandlerChain {
-		handler := thread.handler(container, eventNewIndex)
-		if container.Kind() == TableKind {
-			existing, err := thread.rawGet(container, key)
-			if err != nil || existing.Kind() != NilKind || handler.Kind() == NilKind {
-				return thread.rawSet(container, key, value)
-			}
-		} else if handler.Kind() == NilKind {
-			return thread.typeError(operandError(cause), "index", container, thread.chainOrigin(frame, register, step))
-		}
-		if handler.Kind() == FunctionKind {
-			// the handler's results are discarded; its return window is the argument area.
-			return thread.callHandler(handler, thread.stackTop, 0, container, key, value)
-		}
-		container = handler
+	end, err := thread.assignChain(container, key, value)
+	if err == errNotIndexable {
+		return thread.typeError(operandError(cause), "index", end.holder, thread.chainOrigin(frame, register, end))
 	}
-	return ErrHandlerChain
+	if err != nil || end.handler.Kind() == NilKind {
+		return err
+	}
+	// the handler's results are discarded; its return window is the argument area.
+	return thread.callHandler(end.handler, thread.stackTop, 0, end.holder, key, value)
 }
 
-func (thread *executionThread) chainOrigin(frame *callFrame, register, step int) string {
-	if step != 0 {
+func (thread *executionThread) chainOrigin(frame *callFrame, register int, end chainEnd) string {
+	if !end.first {
 		return ""
 	}
 	return thread.variableInfo(frame, register)

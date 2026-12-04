@@ -172,7 +172,7 @@ func (state *State) inherited(table *tableObject, key Value) (Value, error) {
 			return value, nil
 		}
 	}
-	return Nil(), ErrHandlerChain
+	return Nil(), errIndexChain
 }
 
 // write is the one raw table write. unless raw, a missing key in a table that has a metatable

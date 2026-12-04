@@ -115,25 +115,16 @@ func (items *sequence) set(index int64, value Value) error {
 
 // assign writes through __newindex from a host function, as index reads through __index.
 func (call CallContext) assign(container, key, value Value) error {
-	thread := call.thread
-	for range maximumHandlerChain {
-		handler := thread.handler(container, eventNewIndex)
-		if container.Kind() == TableKind {
-			existing, err := thread.rawGet(container, key)
-			if err != nil || existing.Kind() != NilKind || handler.Kind() == NilKind {
-				return thread.rawSet(container, key, value)
-			}
-		} else if handler.Kind() == NilKind {
-			return thread.typeError(ErrTableExpected, "index", container, "")
-		}
-		if handler.Kind() == FunctionKind {
-			arguments, destination := [3]Value{container, key, value}, [1]Value{}
-			_, err := call.Call(handler, arguments[:], destination[:0])
-			return err
-		}
-		container = handler
+	end, err := call.thread.assignChain(container, key, value)
+	if err == errNotIndexable {
+		return call.thread.typeError(ErrTableExpected, "index", end.holder, "")
 	}
-	return ErrHandlerChain
+	if err != nil || end.handler.Kind() == NilKind {
+		return err
+	}
+	arguments, destination := [3]Value{end.holder, key, value}, [1]Value{}
+	_, err = call.Call(end.handler, arguments[:], destination[:0])
+	return err
 }
 
 func tableConcat(call CallContext) (int, error) {
