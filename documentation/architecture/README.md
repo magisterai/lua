@@ -87,7 +87,7 @@ Records of the reviews that shaped it, kept as they were written:
 The language and the base, string, table, math, utf8, coroutine, debug and package libraries are complete apart
 from the points in [what is missing](../../TODO.md). Every run compares 1,917 chunks with the results C Lua 5.5.1 gave
 for them, and twelve of the 26 files of [C Lua's own suite](official-suite.md) finish. The larger things absent
-are the io and os libraries, debug hooks, and coroutines driven from the host.
+are the io and os libraries and debug hooks.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,
 debug observability, and `__close` must remain correct when faster paths are introduced. Coroutine state belongs

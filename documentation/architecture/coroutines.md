@@ -49,6 +49,30 @@ A limit of instructions or memory reached inside a coroutine is not an error of 
 whole call, through every resume, as it does anywhere else. [Stack overflow](stack-overflow.md) is an error of
 the coroutine, which `resume` reports.
 
+## From the host
+
+A host drives a coroutine as a script does. `State.NewCoroutine` makes one of a function, `State.Resume` runs
+it until it yields, returns or fails, and `State.CloseCoroutine` ends one that is suspended or has failed,
+running the `__close` handlers of the variables it still holds. The coroutine is the same object either way,
+so a host can resume what a script created and a script what a host created.
+
+```go
+coroutine, _ := state.NewCoroutine(producer)
+for {
+    values, finished, err := state.Resume(coroutine, nil, nil)
+    if err != nil || finished {
+        break
+    }
+    consume(values)
+}
+```
+
+`Resume` starts a call of its own, as `State.Call` does, with a fresh instruction budget each time. It is
+therefore for a host that is not itself being called: a host function running inside a call resumes through
+`coroutine.resume`, which shares the budget of the call it is in. A coroutine that fails is dead and its error
+is an `*Error`; it keeps its stack until it is closed or collected, so `debug.traceback` can still show where
+it failed.
+
 ## Collection
 
 A coroutine is a collected object. What it holds is its stack, the functions it is running, and an error on its
@@ -89,4 +113,3 @@ runs into the memory limit; one that abandons them does not, since they are coll
 
 - **A coroutine cannot close itself from inside a host callback**; it gets
   `attempt to close a coroutine across a C-call boundary`. C Lua unwinds through the callback.
-- **There is no Go API** to create or resume a coroutine from the host.

@@ -53,6 +53,7 @@ examples and `kernel_test.go` for internal bytecode fixtures. Opcode constructor
 Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
 `State.NewUserdata` wraps a Go value for a script to hold; see [userdata](documentation/architecture/userdata.md).
+`State.NewCoroutine` and `State.Resume` drive a coroutine from the host, one yield at a time.
 
 `State.NewEnvironment` makes the table of globals a script runs with from the libraries its host lists:
 `lua.Base`, `lua.Coroutine`, `lua.Debug`, `lua.Package`, the `String`, `Table`, `Math` and `UTF8` of package
