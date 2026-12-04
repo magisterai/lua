@@ -78,7 +78,7 @@ func (thread *executionThread) closeOnError(level int, failure *executionFailure
 // the arguments stay rooted for the duration.
 func (thread *executionThread) nestedCall(handler Value, arguments ...Value) error {
 	if thread.hostDepth >= maximumHostCalls {
-		return ErrHostCallLimit
+		return errCStackOverflow
 	}
 	roots, activation := len(thread.hostRoots), thread.activeHost
 	thread.root(arguments...)
@@ -105,8 +105,8 @@ func (thread *executionThread) callClose(value Value, failure *executionFailure)
 	if thread.interrupted != nil {
 		return nil, thread.interrupted
 	}
-	if errors.Is(err, ErrHostCallLimit) {
-		return nil, err
+	if err == errCStackOverflow {
+		return thread.describeFailure(err), nil
 	}
 	var raised *LuaError
 	if !errors.As(err, &raised) {

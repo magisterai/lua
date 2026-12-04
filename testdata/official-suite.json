@@ -17,9 +17,9 @@
 	},
 	"calls.lua": {
 		"passed": false,
-		"printed": 4,
-		"position": "calls.lua:164",
-		"reason": "call frame limit exceeded"
+		"printed": 6,
+		"position": "calls.lua:211",
+		"reason": "attempt to call a nil value (field 'getinfo')"
 	},
 	"closure.lua": {
 		"passed": false,
@@ -39,9 +39,9 @@
 	},
 	"coroutine.lua": {
 		"passed": false,
-		"printed": 1,
-		"position": "coroutine.lua:136",
-		"reason": "coroutine.lua:131:29: call frame limit exceeded"
+		"printed": 3,
+		"position": "coroutine.lua:248",
+		"reason": "assertion failed!"
 	},
 	"cstack.lua": {
 		"passed": false,

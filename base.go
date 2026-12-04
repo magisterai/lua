@@ -154,6 +154,9 @@ func baseProtectedCall(call CallContext) (int, error) {
 	thread := call.thread
 	frame := &thread.frames[len(thread.frames)-1]
 	frame.continuation = continuationProtectedWaiting
+	if err := thread.protect(); err != nil {
+		return 0, err
+	}
 	if err := thread.enter(call.Argument(0), nil, call.base+1, call.argumentCount-1,
 		call.base+1, -1, false); err != nil {
 		return 0, err

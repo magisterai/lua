@@ -35,7 +35,7 @@ A coroutine can yield only from its outermost run of the loop. Every other run w
 host function or a `__close` handler run during an error, which a yield cannot leave.
 
 Resumes nest Go calls, so their depth is bounded at 190. Past that, `resume` reports `C stack overflow`, an
-ordinary error.
+ordinary error. A `__close` handler that closes another coroutine nests the same way and shares the bound.
 
 ## Errors and closing
 
@@ -45,8 +45,9 @@ and reports the error; this is Lua 5.5's rule. `wrap` closes at once and raises 
 
 A coroutine may close itself. Its `resume` then returns, after the handlers have run.
 
-A limit reached inside a coroutine, of instructions, memory, or frames, is not an error of the coroutine: it
-stops the whole call, through every resume, as it does anywhere else.
+A limit of instructions or memory reached inside a coroutine is not an error of the coroutine: it stops the
+whole call, through every resume, as it does anywhere else. [Stack overflow](stack-overflow.md) is an error of
+the coroutine, which `resume` reports.
 
 ## Collection
 
@@ -86,7 +87,6 @@ runs into the memory limit; one that abandons them does not, since they are coll
 
 ## Differences from C Lua
 
-- **Stack overflow inside a coroutine** stops the call. In C Lua it is an error the resume reports.
 - **A coroutine cannot close itself from inside a host callback**; it gets
   `attempt to close a coroutine across a C-call boundary`. C Lua unwinds through the callback.
 - **There is no Go API** to create or resume a coroutine from the host.

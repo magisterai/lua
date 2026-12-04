@@ -17,6 +17,10 @@ var conformanceSources = map[string][]string{}
 func conformanceResult(test *testing.T, source string) string {
 	test.Helper()
 	state := newTestState(test)
+	// room for a chunk that recurses until the stack overflows, more than once.
+	if err := state.SetLimits(50_000_000, 200_000); err != nil {
+		test.Fatal(err)
+	}
 	program, err := Compile("conformance.lua", source)
 	if err != nil {
 		return "error\n"

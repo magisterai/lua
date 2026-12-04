@@ -38,8 +38,7 @@ func (call CallContext) Call(function Value, arguments, destination []Value) ([]
 		}
 	}
 	if thread.hostDepth >= maximumHostCalls {
-		thread.interrupted = ErrHostCallLimit
-		return destination, ErrHostCallLimit
+		return destination, errCStackOverflow
 	}
 	thread.hostDepth++
 	thread.activeHost = 0

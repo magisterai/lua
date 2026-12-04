@@ -79,9 +79,8 @@ func executionInterrupted(err error) bool {
 	if _, raised := err.(*raisedError); raised {
 		return false
 	}
-	return errors.Is(err, ErrInstructionLimit) || errors.Is(err, ErrFrameLimit) || errors.Is(err, ErrMemoryLimit) ||
-		errors.Is(err, ErrHostCallLimit) || errors.Is(err, ErrInactiveCallContext) ||
-		errors.Is(err, ErrInvalidValue) || errors.Is(err, ErrClosedState)
+	return errors.Is(err, ErrInstructionLimit) || errors.Is(err, ErrMemoryLimit) ||
+		errors.Is(err, ErrInactiveCallContext) || errors.Is(err, ErrInvalidValue) || errors.Is(err, ErrClosedState)
 }
 
 func (thread *executionThread) describeFailure(err error) *executionFailure {

@@ -67,9 +67,10 @@ while a nested callback executes. Reading inactive arguments returns nil or zero
 
 Instruction accounting stays in the thread and is exact per interpreter dispatch. Protected calls and host
 reentry share the outer budget and frame limit. Native host reentry additionally permits at most 128 nested
-boundaries because each consumes Go stack. Resource-limit failures interrupt the entire invocation and cannot
-be caught by pcall or discarded by a callback. Invalid or foreign handles, closed states, and inactive contexts
-are also embedding interruptions. Host callback wall-clock time is not bounded.
+boundaries because each consumes Go stack. Running out of frames or of nesting is a Lua error a script can
+catch; see [stack overflow](stack-overflow.md). The instruction and memory limits interrupt the entire
+invocation and cannot be caught by pcall or discarded by a callback. Invalid or foreign handles, closed states,
+and inactive contexts are also embedding interruptions. Host callback wall-clock time is not bounded.
 
 ## Implemented library surface and next extension
 

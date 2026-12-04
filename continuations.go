@@ -41,6 +41,10 @@ func (thread *executionThread) finish(start, count, boundary int) (bool, int, in
 		if caller.continuation == continuationHandlerRunning && thread.stack[frame.returnBase].Kind() == NilKind {
 			thread.stack[frame.returnBase] = thread.intern("<no error object>")
 		}
+		if caller.continuation == continuationHandlerRunning {
+			thread.settle()
+		}
+		thread.protectedDepth--
 		thread.stack[caller.base] = Boolean(caller.continuation != continuationHandlerRunning)
 		caller.top = int32(end - caller.base)
 		caller.continuation = continuationProtectedReady
@@ -109,26 +113,36 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 				}
 				thread.pendingFailure = failure
 			}
-			if kind == continuationHandledWaiting {
+			if value, handled := thread.handlerArgument(kind, base, failure); handled {
 				// the handler runs after unwinding, with the error value as its argument, and
-				// its first result replaces that value.
-				handler := thread.stack[base+1]
-				thread.unwind(position+1, base+3)
-				thread.stack[base+2] = failure.value
+				// its first result replaces that value. the slot above counts its attempts.
+				handler, attempts := thread.stack[base+1], Integer(0)
+				if kind == continuationHandlerRunning {
+					attempts = Integer(int64(thread.stack[base+3].payload) + 1)
+				}
+				thread.unwind(position+1, base+4)
+				thread.stack[base+2], thread.stack[base+3] = value, attempts
 				thread.frames[position].continuation = continuationHandlerRunning
 				thread.pendingFailure = nil
-				if err := thread.enter(handler, nil, base+2, 1, base+1, 1, false); err != nil {
+				err := thread.enter(handler, nil, base+2, 1, base+1, 1, false)
+				if err == nil {
+					caught = true
+					break
+				}
+				if executionInterrupted(err) {
 					thread.interrupted = err
 					return 0, 0, thread.executionError(err)
 				}
-				caught = true
-				break
+				// there is no room left even for the handler.
+				kind = continuationHandlerRunning
 			}
 			value := failure.value
 			if kind == continuationHandlerRunning {
 				value = thread.intern("error in error handling")
 			}
 			thread.unwind(position+1, base+2)
+			thread.settle()
+			thread.protectedDepth--
 			thread.stack[base], thread.stack[base+1] = Boolean(false), value
 			frame := &thread.frames[position]
 			frame.top, frame.continuation = 2, continuationProtectedReady

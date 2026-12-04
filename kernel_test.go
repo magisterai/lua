@@ -153,7 +153,7 @@ func TestCallFramesAndTailCalls(test *testing.T) {
 	if err := state.SetLimits(1_000_000, 1); err != nil {
 		test.Fatal(err)
 	}
-	if _, err := state.Call(function, []Value{Integer(2)}, nil); err != ErrFrameLimit {
+	if _, err := state.Call(function, []Value{Integer(2)}, nil); !errors.Is(err, ErrFrameLimit) {
 		test.Fatal("frame limit was not enforced")
 	}
 	tail := loadTestProgram(test, state, []Routine{recursiveRoutine(true)})

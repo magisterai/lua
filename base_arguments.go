@@ -99,6 +99,10 @@ func (thread *executionThread) spend(bytes int) error {
 		// that is noticed when the growth was its own, for the results it is producing.
 		suspended := thread.suspended
 		thread.suspended = 0
+		if thread.stackExhausted {
+			thread.stackExhausted, thread.remaining = false, suspended
+			return thread.overflow()
+		}
 		if thread.memoryError() != nil && !(thread.reclaim() && thread.memoryError() == nil) {
 			return ErrMemoryLimit
 		}

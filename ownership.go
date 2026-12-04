@@ -69,7 +69,7 @@ func NewState() *State {
 		cycle:  collectionCycle{automatic: true, threshold: minimumThreshold},
 		output: os.Stdout,
 	}
-	state.thread = executionThread{State: state, instructionLimit: 1_000_000, frameLimit: 10_000}
+	state.thread = executionThread{State: state, instructionLimit: 1_000_000, frameLimit: 200_000}
 	state.current = &state.thread
 	return state
 }

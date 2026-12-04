@@ -202,6 +202,10 @@ func coroutineClose(call CallContext) (int, error) {
 	case status == "running":
 		return 0, errCloseSelf
 	}
+	// a handler that closes another coroutine nests a go call, as a resume does.
+	if thread.resumeDepth >= maximumResumeDepth && len(coroutine.thread.closing) != 0 {
+		return 0, errCStackOverflow
+	}
 	failure, err := thread.closeCoroutine(coroutine, coroutine.thread.pendingFailure)
 	if err != nil {
 		return 0, err

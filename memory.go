@@ -98,6 +98,10 @@ func (thread *executionThread) exhaustion() error {
 		// the growth has happened and the frame is entered, so every live value is reachable.
 		// if a full collection makes room for it, execution continues where it stopped.
 		thread.suspended = 0
+		if thread.stackExhausted {
+			thread.stackExhausted, thread.remaining = false, suspended
+			return thread.overflowAtCaller()
+		}
 		if thread.memoryError() == nil || thread.reclaim() && thread.memoryError() == nil {
 			thread.remaining = suspended
 			return errResume

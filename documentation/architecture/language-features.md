@@ -76,8 +76,8 @@ that must be called takes the fallback.
 Handlers run on explicit frames. Their arguments are placed above the live stack and the result is delivered to
 the operation's destination like any call result. A comparison needs more: its result becomes a boolean and may
 drive a fused branch. The receiving frame carries a continuation tag, and result delivery completes the
-comparison. Recursion through handlers is limited by the frame limit only; C Lua stops the same programs at its
-C stack limit. Handler chains stop after 2,000 steps.
+comparison. Recursion through handlers is limited by the frame limit only and ends in a catchable
+`stack overflow`; C Lua stops the same programs at its C stack limit. Handler chains stop after 2,000 steps.
 
 Host functions that follow `__index` or call `__pairs` use synchronous reentry, so those handlers cannot yield
 and count against the host call depth. `State.Get`, `Set`, and `Call` remain raw.

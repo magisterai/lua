@@ -84,8 +84,8 @@ When a metamethod turns out not to be callable, the message names it: `attempt t
   costs one unit of the instruction budget per byte of source, so a script cannot spend unbounded time in the
   compiler. The loaded code is charged to the memory limit while any function refers to it.
 - **`xpcall`** runs its message handler after the stack is unwound, with the error value as argument; C Lua runs
-  it before unwinding, which only a traceback could observe. An error inside the handler yields
-  `error in error handling`.
+  it before unwinding, which only a traceback could observe. An error inside the handler goes to the handler
+  again, as in C Lua; see [stack overflow](stack-overflow.md).
 - **`collectgarbage`** supports `collect`, `count`, `step`, `isrunning`, `stop`, `restart`, `incremental`,
   `generational`, and `param`. There is one collector mode, and parameters can be read but not changed. `stop`
   outlasts the call that made it; `SetAutomaticCollection(true)` undoes it.

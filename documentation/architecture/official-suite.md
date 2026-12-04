@@ -30,16 +30,15 @@ the rest, by cause:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| `debug` functions | closure, constructs, db, goto, literals, sort | missing library |
+| `debug` functions | calls, closure, constructs, coroutine, db, goto, literals, sort | missing library |
 | `io`, `os` | attrib, cstack, errors, events, files, locals, strings | missing libraries |
 | `package` | bitwise, nextvar | missing library |
-| Stack overflow cannot be caught | calls, coroutine | difference |
 | `collectgarbage` modes | gc, gengc | missing options |
 | Equal strings are one object | pm | difference, deliberate |
 
 Each file stops at its first obstacle, so more lie behind these. `errors.lua` checks about 250 error messages;
-with its `io` checks set aside it runs to line 306, where it needs `string.dump`. `coroutine.lua`, with its one
-check of stack overflow set aside, runs to line 246, where it needs `debug.getinfo`.
+with its `io` checks set aside it runs to line 306, where it needs `string.dump`. `cstack.lua`, which tests stack
+overflow, needs `io` only for a module it loads, and passes whole with that set aside.
 
 `pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings.
 Every string is interned here, so equal strings are the same object. Nothing but `%p` can tell.

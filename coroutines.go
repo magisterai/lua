@@ -53,7 +53,9 @@ func (state *State) coroutine(value Value) *coroutineObject {
 }
 
 func (state *State) newCoroutine(function Value) Value {
-	thread := &executionThread{State: state, frameLimit: state.thread.frameLimit, marking: state.thread.marking}
+	thread := &executionThread{
+		State: state, frameLimit: state.thread.configuredFrameLimit(), marking: state.thread.marking,
+	}
 	state.charge(coroutineOverheadBytes)
 	value := state.coroutines.allocate(coroutineObject{thread: thread, function: function}, ThreadKind, state.owner)
 	thread.self = value
@@ -131,6 +133,7 @@ func (thread *executionThread) resume(target Value, arguments, count int) (start
 	}
 	coroutine.status = coroutineRunning
 	child.interrupted, child.suspended, child.resumeDepth = nil, 0, thread.resumeDepth+1
+	child.stackExhausted = false
 	child.resumer, thread.State.current = thread, child
 	start, produced, err = child.run(0)
 	child.resumer, thread.State.current = nil, previous
@@ -209,6 +212,7 @@ func (thread *executionThread) closeCoroutine(coroutine *coroutineObject,
 		defer func() { coroutine.closing = false }()
 		previous := thread.State.current
 		child.remaining, child.interrupted, child.boundary = thread.remaining, nil, len(child.frames)
+		child.resumeDepth = thread.resumeDepth + 1
 		child.resumer, thread.State.current = thread, child
 		closed, err := child.closeOnError(0, failure)
 		child.resumer, thread.State.current, child.boundary = nil, previous, 0

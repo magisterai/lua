@@ -13,6 +13,9 @@ func baseHandledCall(call CallContext) (int, error) {
 	// only when it returns, and a failure reads the handler before overwriting it.
 	thread := call.thread
 	thread.frames[len(thread.frames)-1].continuation = continuationHandledWaiting
+	if err := thread.protect(); err != nil {
+		return 0, err
+	}
 	if err := thread.enter(call.Argument(0), nil, call.base+2, call.argumentCount-2,
 		call.base+1, -1, false); err != nil {
 		return 0, err

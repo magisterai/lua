@@ -29,6 +29,12 @@ type executionThread struct {
 	pendingFailure *executionFailure
 	// reclaimed is the budget remaining when a full collection last retried an instruction.
 	reclaimed uint64
+	// overflowing is set while the headroom for handling a stack overflow is open, and swollen
+	// until the storage an overflow left behind has been given back.
+	overflowing, swollen bool
+	protectedDepth       int
+	// stackExhausted says the growth that set the budget aside passed the stack's value limit.
+	stackExhausted bool
 	// suspended is the budget that growth past the memory limit set aside when it stopped execution.
 	suspended uint64
 	// self is the coroutine this thread belongs to; the main thread has one only once a program

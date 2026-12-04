@@ -92,9 +92,9 @@ func TestProtectedCallsUseExplicitFrames(test *testing.T) {
 	state := newTestState(test)
 	function := compileControlSource(test, state, `local function nested(depth)
 		if depth==0 then return 7 end; local ok,value=pcall(nested,depth-1)
-		if ok then return value+1 end; return 0 end; return nested(2000)`, nil)
+		if ok then return value+1 end; return 0 end; return nested(150)`, nil)
 	values, err := state.Call(function, nil, nil)
-	requireResults(test, values, []Value{Integer(2007)}, err)
+	requireResults(test, values, []Value{Integer(157)}, err)
 }
 
 func TestProtectedOpenResults(test *testing.T) {

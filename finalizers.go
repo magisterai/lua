@@ -42,10 +42,7 @@ func (thread *executionThread) callFinalizer(value Value) (warning, interruption
 	if err == nil {
 		return nil, nil
 	}
-	if executing && (thread.interrupted != nil || errors.Is(err, ErrHostCallLimit)) {
-		if thread.interrupted == nil {
-			thread.interrupted = err
-		}
+	if executing && thread.interrupted != nil {
 		return nil, thread.interrupted
 	}
 	var raised *LuaError

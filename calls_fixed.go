@@ -20,7 +20,7 @@ func (thread *executionThread) enterFixed(function Value, arguments, count, retu
 		return thread.enter(function, object, arguments, count, returnBase, expected, false)
 	}
 	if len(thread.frames) >= thread.frameLimit {
-		return ErrFrameLimit
+		return thread.overflow()
 	}
 	base := thread.stackTop
 	thread.resizeStack(base + routine.Registers)

@@ -88,7 +88,9 @@ func (state *State) NewHostFunction(function HostFunction) (Value, error) {
 	return state.hold(state.newFunction(functionObject{host: function})), nil
 }
 
-// SetLimits configures positive per-call instruction and frame limits.
+// SetLimits configures positive per-call instruction and frame limits. Running out of instructions
+// stops the call. Running out of frames is a stack overflow, a Lua error a script can catch; uncaught,
+// it reaches the host as a LuaError that errors.Is matches with ErrFrameLimit.
 func (state *State) SetLimits(instructions uint64, frames int) error {
 	if state.closed {
 		return ErrClosedState
@@ -138,20 +140,21 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 	depth, top := len(thread.frames), thread.stackTop
 	if depth == 0 {
 		thread.executing = true
-		thread.remaining, thread.suspended = thread.instructionLimit, 0
+		thread.remaining, thread.suspended, thread.stackExhausted = thread.instructionLimit, 0, false
 		thread.interrupted = nil
 	}
 	activation, roots := thread.activeHost, len(thread.hostRoots)
-	pending, boundary := thread.pendingFailure, thread.boundary
+	pending, boundary, protected := thread.pendingFailure, thread.boundary, thread.protectedDepth
 	thread.boundary = depth
 	defer func() {
 		thread.unwind(depth, top)
-		thread.activeHost, thread.boundary = activation, boundary
+		thread.activeHost, thread.boundary, thread.protectedDepth = activation, boundary, protected
 		thread.dropRoots(roots)
 		thread.pendingFailure = pending
 		if depth == 0 {
 			thread.executing = false
-			if thread.memoryError() != nil {
+			thread.settle()
+			if thread.memoryError() != nil || thread.swollen {
 				thread.shedStack()
 			}
 		}
@@ -161,8 +164,9 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 	if err := thread.enter(function, object, top, len(arguments), top, -1, depth == 0); err != nil {
 		if executionInterrupted(err) {
 			thread.interrupted = err
+			return destination, err
 		}
-		return destination, err
+		return destination, thread.exportError(thread.describeFailure(err))
 	}
 	start, count, err := thread.run(depth)
 	if err != nil {
@@ -201,7 +205,7 @@ func (thread *executionThread) growFrames() {
 // would leave the state over the limit with nothing a collection could release.
 func (thread *executionThread) shedStack() {
 	thread.release(cap(thread.stack)*valueBytes + cap(thread.frames)*frameBytes)
-	thread.stack, thread.frames, thread.stackTop = nil, nil, 0
+	thread.stack, thread.frames, thread.stackTop, thread.swollen = nil, nil, 0, false
 }
 
 // stackHeadroom is the spare capacity, in values, reserved whenever the stack allocates.
@@ -219,7 +223,10 @@ func (thread *executionThread) growStack(required int) {
 	}
 	thread.stack = append(thread.stack, make([]Value, required-len(thread.stack))...)
 	thread.charge((cap(thread.stack) - before) * valueBytes)
-	if thread.memoryError() != nil {
+	if required > thread.stackValueLimit()+registerWindow && thread.remaining != 0 {
+		thread.stackExhausted = true
+		thread.suspend()
+	} else if thread.memoryError() != nil {
 		thread.suspend()
 	}
 }
@@ -240,7 +247,7 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 		reuse = false
 	}
 	if !reuse && len(thread.frames) >= thread.frameLimit {
-		return ErrFrameLimit
+		return thread.overflow()
 	}
 	if count < 0 || count > maximumCallValues || arguments < 0 || arguments+count > thread.stackTop {
 		return fmt.Errorf("argument range outside stack")
