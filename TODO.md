@@ -17,7 +17,6 @@ an item leaves this file in the commit that implements it. Design notes for what
 
 - **string**: `pack`, `unpack`, `packsize`, and `dump` are missing. The string metatable has no arithmetic
   metamethods (`getmetatable("").__add` is nil); numeric strings are converted by the interpreter instead.
-- **table**: not implemented, including `table.unpack` and `table.concat`.
 - **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
   in the last bit.
 - **utf8**: not implemented.
@@ -71,7 +70,8 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   general entry, not the in-place one.
 - `gmatch` allocates three times for each loop it starts.
 - Concatenation with `..` is not charged to the instruction budget by length, unlike the string library.
-- No benchmark exercises bitwise operators, `goto`, to-be-closed variables, finalizers, or `load`.
+- No benchmark exercises bitwise operators, `goto`, to-be-closed variables, finalizers, `load`, or the table
+  and math libraries, and the revision that added those two libraries has not been fuzzed.
 - Collector pauses are measured by driving the collector directly, not inside running programs.
 
 ## Limits that are deliberate
