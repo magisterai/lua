@@ -4,9 +4,16 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Slot hints and float results
+
+The current [results](slot-hints.md) remember where an instruction last found its constant key and store float
+results directly. Field reads are 33% faster, method calls 12%, protected calls 9%, and the float loop 6%; a
+read of a missing key is 8% slower. Against C Lua 5.5.1 field reads go from 2.96 times slower to 1.90 and
+method calls from 3.00 to 2.38; the median over 30 shared workloads is 2.07 times C.
+
 ## Host calls and string functions
 
-The current [results](host-calls.md) make host functions run in their caller's registers and cut allocation in
+The [host call results](host-calls.md) make host functions run in their caller's registers and cut allocation in
 the string library. Host calls are 27–29% faster and protected calls 13%. Against C Lua 5.5.1 a host call goes
 from 3.5 times slower to 2.5 and a string method call from 4.4 to 2.1; the median over 30 shared workloads is
 2.09 times C.
