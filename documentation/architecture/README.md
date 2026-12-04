@@ -10,7 +10,7 @@ program can expect and does not get is listed in [what is missing](../../TODO.md
 | Subject | Files |
 | --- | --- |
 | The embedding interface | `state.go`, `programs.go`, `calls.go`, `host_*.go`, `errors.go`, `example_test.go` |
-| Values and objects | `values.go`, `arena.go`, `objects.go`, `tables.go`, `table_*.go`, `closures.go` |
+| Values and objects | `values.go`, `arena.go`, `objects.go`, `tables.go`, `table_*.go`, `closures.go`, `userdata.go` |
 | The interpreter | `execution.go` (the loop), `calls.go`, `calls_fixed.go`, `continuations.go`, `threads.go` |
 | What the loop leaves to slower code | `fallbacks.go`, `metamethods.go`, `operand_errors.go`, `variables.go` |
 | Numbers and operators | `numbers.go`, `arithmetic.go`, `operations.go`, `conversions.go`, `loops.go` |
@@ -73,7 +73,7 @@ How each part works:
 - Language and libraries: [source compilation and embedding](source.md),
   [core language and base library](core-language.md), [memory limits, loops, and metamethods](language-features.md),
   [string library](string-library.md), [table and math libraries](table-math-libraries.md),
-  [debug library](debug-library.md)
+  [debug library](debug-library.md), [userdata](userdata.md)
 - Conformance: [C Lua's test suite](official-suite.md)
 
 Records of the reviews that shaped it, kept as they were written:
@@ -84,10 +84,10 @@ Records of the reviews that shaped it, kept as they were written:
 
 ## Conformance boundaries
 
-The language and the base, string, table, math, utf8 and coroutine libraries are complete apart from the points
-in [what is missing](../../TODO.md). Every run compares 1,796 chunks with the results C Lua 5.5.1 gave for them,
-and eight of the 26 files of [C Lua's own suite](official-suite.md) finish. The larger things absent are
-userdata, the io, os, debug and package libraries, and coroutines driven from the host.
+The language and the base, string, table, math, utf8, coroutine and debug libraries are complete apart from the
+points in [what is missing](../../TODO.md). Every run compares 1,895 chunks with the results C Lua 5.5.1 gave
+for them, and eleven of the 26 files of [C Lua's own suite](official-suite.md) finish. The larger things absent
+are the io, os and package libraries, debug hooks, and coroutines driven from the host.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,
 debug observability, and `__close` must remain correct when faster paths are introduced. Coroutine state belongs

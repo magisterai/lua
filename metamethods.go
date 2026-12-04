@@ -67,15 +67,30 @@ func (state *State) internEvents() {
 	}
 }
 
+// metatable is a value's metatable: its own for a table or a full userdata, and for anything else
+// the one its type shares.
 func (state *State) metatable(value Value) Value {
-	if value.Kind() == TableKind {
+	switch value.Kind() {
+	case TableKind:
 		return state.tables.at(value.index()).value.metatable
+	case UserdataKind:
+		return state.userdata.at(value.index()).value.metatable
 	}
 	return state.sharedMetatables[value.Kind()]
 }
 
 func (state *State) handler(value Value, event metaEvent) Value {
-	metatable := state.metatable(value)
+	// metatable's rule is written out here: with three cases it is past what the compiler
+	// inlines, and this is where every metamethod is looked for.
+	var metatable Value
+	switch value.Kind() {
+	case TableKind:
+		metatable = state.tables.at(value.index()).value.metatable
+	case UserdataKind:
+		metatable = state.userdata.at(value.index()).value.metatable
+	default:
+		metatable = state.sharedMetatables[value.Kind()]
+	}
 	if metatable.Kind() == NilKind {
 		return Nil()
 	}
@@ -89,10 +104,13 @@ func (state *State) eitherHandler(left, right Value, event metaEvent) Value {
 	return state.handler(right, event)
 }
 
-// SetMetatable assigns or, with nil, removes a metatable. a table gets its own; for a value of
-// any other type the metatable becomes that of every value of the type. it ignores __metatable
-// protection, which applies to Lua code, and applies a table's __mode.
+// SetMetatable assigns or, with nil, removes a metatable. a table or a full userdata gets its
+// own; for a value of any other type the metatable becomes that of every value of the type. it
+// ignores __metatable protection, which applies to Lua code, and applies a table's __mode.
 func (state *State) SetMetatable(value, metatable Value) error {
+	if value.Kind() == UserdataKind {
+		return state.setUserdataMetatable(value, metatable)
+	}
 	if value.Kind() != TableKind {
 		return state.setSharedMetatable(value, metatable)
 	}
@@ -119,9 +137,29 @@ func (state *State) SetMetatable(value, metatable Value) error {
 		state.barrier(metatable)
 	}
 	if metatable.Kind() != NilKind {
-		state.markForFinalization(tableValue, table, &state.tables.at(metatable.index()).value)
+		state.markForFinalization(tableValue, &state.tables.at(metatable.index()).value)
 	}
 	return state.SetWeakness(tableValue, weakKeys, weakValues)
+}
+
+func (state *State) setUserdataMetatable(value, metatable Value) error {
+	object, err := state.userdataOf(value)
+	if err != nil {
+		return err
+	}
+	state.internEvents()
+	if metatable.Kind() != NilKind {
+		definition, err := state.table(metatable)
+		if err != nil {
+			return err
+		}
+		state.markForFinalization(value, definition)
+	}
+	object.metatable = metatable
+	if state.thread.marking {
+		state.barrier(metatable)
+	}
+	return nil
 }
 
 func (state *State) setSharedMetatable(value, metatable Value) error {
@@ -180,7 +218,7 @@ func (table *tableObject) settles(slot *Value) bool {
 
 // comparableObjects reports the only operands for which unequal values may still be __eq.
 func comparableObjects(left, right Value) bool {
-	return left.Kind() == TableKind && right.Kind() == TableKind
+	return left.Kind() == right.Kind() && (left.Kind() == TableKind || left.Kind() == UserdataKind)
 }
 
 // callHandler places the arguments above the live stack and enters the handler. the caller's

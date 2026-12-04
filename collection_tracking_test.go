@@ -40,7 +40,7 @@ func TestTrackedTableChangesAndFinalizerRegistration(test *testing.T) {
 		test.Fatalf("finalizer calls: %d", calls)
 	}
 	collectTestState(test, state)
-	if len(state.collection.weakTables) != 0 || len(state.collection.finalizerTables) != 0 {
+	if len(state.collection.weakTables) != 0 || len(state.collection.finalizable) != 0 {
 		test.Fatal("dead table remained tracked")
 	}
 }

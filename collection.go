@@ -8,9 +8,9 @@ import (
 
 var ErrCollectionActive = errors.New("collection cannot run recursively or during state shutdown")
 
-// Finalizer is a host callback for a table, set with SetFinalizer; a script's __gc metamethod is
-// separate and needs none. It runs when a collection finds its table unreachable, which with
-// automatic collection is during a later Call. It must not call Lua or collect. Its error is
+// Finalizer is a host callback for a table or a full userdata, set with SetFinalizer; a script's
+// __gc metamethod is separate and needs none. It runs when a collection finds its object
+// unreachable, which with automatic collection is during a later Call. It must not call Lua or collect. Its error is
 // reported in the next Collect's Warnings.
 type Finalizer func(*State, Value) error
 
@@ -26,17 +26,52 @@ type finalization struct {
 	order    uint64
 }
 
-func (state *State) SetFinalizer(tableValue Value, finalizer Finalizer) error {
-	table, err := state.table(tableValue)
-	if err != nil {
+// a registration is where an object keeps its finalizer: a table and a userdata each hold these
+// four fields, and the collector treats the two alike through them.
+type registration struct {
+	callback *Finalizer
+	order    *uint64
+	// scripted marks a finalizer that calls lua, which an automatic cycle has to defer.
+	scripted, tracked *bool
+}
+
+// registrationOf finds the finalizer fields of a live table or userdata.
+func (state *State) registrationOf(value Value) (registration, bool) {
+	switch value.Kind() {
+	case TableKind:
+		if slot := state.tables.find(value); slot != nil {
+			object := &slot.value
+			return registration{&object.finalizer, &object.finalizerOrder, &object.scripted, &object.finalizerTracked}, true
+		}
+	case UserdataKind:
+		if slot := state.userdata.find(value); slot != nil {
+			object := &slot.value
+			return registration{&object.finalizer, &object.finalizerOrder, &object.scripted, &object.finalizerTracked}, true
+		}
+	}
+	return registration{}, false
+}
+
+// register gives an object a finalizer and puts it among those a cycle looks at.
+func (state *State) register(value Value, entry registration, finalizer Finalizer, scripted bool) {
+	state.collection.finalizerOrder++
+	*entry.callback, *entry.order, *entry.scripted = finalizer, state.collection.finalizerOrder, scripted
+	if finalizer != nil && !*entry.tracked {
+		state.collection.finalizable = append(state.collection.finalizable, value)
+		*entry.tracked = true
+	}
+}
+
+// SetFinalizer sets or, with nil, removes the host's finalizer of a table or a full userdata.
+func (state *State) SetFinalizer(value Value, finalizer Finalizer) error {
+	if err := state.validate(value); err != nil {
 		return err
 	}
-	state.collection.finalizerOrder++
-	table.finalizer, table.finalizerOrder = finalizer, state.collection.finalizerOrder
-	if finalizer != nil && !table.finalizerTracked {
-		state.collection.finalizerTables = append(state.collection.finalizerTables, tableValue)
-		table.finalizerTracked = true
+	entry, found := state.registrationOf(value)
+	if !found {
+		return ErrTableExpected
 	}
+	state.register(value, entry, finalizer, false)
 	return nil
 }
 
@@ -55,7 +90,8 @@ func (state *State) Collect() (CollectionStats, error) {
 	state.collection.running = true
 	defer func() { state.collection.running = false }()
 	live := func() int {
-		return state.strings.live + state.tables.live + state.functions.live + state.coroutines.live
+		return state.strings.live + state.tables.live + state.functions.live + state.coroutines.live +
+			state.userdata.live
 	}
 	before := live()
 	pending := state.fullCycle(true)
@@ -68,15 +104,12 @@ func (state *State) Collect() (CollectionStats, error) {
 
 func (state *State) pendingFinalizers(includeLive bool) []finalization {
 	var pending []finalization
-	for _, value := range state.collection.finalizerTables {
-		slot := state.tables.find(value)
-		if slot == nil || slot.value.finalizer == nil || slot.marked && !includeLive {
+	for _, value := range state.collection.finalizable {
+		entry, found := state.registrationOf(value)
+		if !found || *entry.callback == nil || *state.markOf(value) && !includeLive {
 			continue
 		}
-		pending = append(pending, finalization{
-			value:    value,
-			callback: slot.value.finalizer, order: slot.value.finalizerOrder,
-		})
+		pending = append(pending, finalization{value: value, callback: *entry.callback, order: *entry.order})
 	}
 	sort.Slice(pending, func(left, right int) bool { return pending[left].order > pending[right].order })
 	return pending
@@ -84,9 +117,10 @@ func (state *State) pendingFinalizers(includeLive bool) []finalization {
 
 func (state *State) runFinalizers(pending []finalization, stats *CollectionStats) {
 	for _, finalizer := range pending {
-		slot := state.tables.find(finalizer.value)
-		// Clear the old registration before running code that may register it again.
-		slot.value.finalizer, slot.value.scripted = nil, false
+		// clear the old registration before running code that may register it again.
+		if entry, found := state.registrationOf(finalizer.value); found {
+			*entry.callback, *entry.scripted = nil, false
+		}
 		if err := finalizer.callback(state, finalizer.value); err != nil {
 			stats.Warnings = append(stats.Warnings, err)
 		}
@@ -164,6 +198,10 @@ func (tracer *collector) mark(value Value) bool {
 		if slot := tracer.state.coroutines.find(value); slot != nil {
 			marked = &slot.marked
 		}
+	case UserdataKind:
+		if slot := tracer.state.userdata.find(value); slot != nil {
+			marked = &slot.marked
+		}
 	}
 	if marked == nil || *marked {
 		return false
@@ -183,7 +221,8 @@ func (tracer *collector) marked(value Value) bool {
 
 func weakCollectible(value Value) bool {
 	// Lua strings have value identity and do not disappear solely because an edge is weak.
-	return value.Kind() == TableKind || value.Kind() == FunctionKind || value.Kind() == ThreadKind
+	return value.Kind() == TableKind || value.Kind() == FunctionKind || value.Kind() == ThreadKind ||
+		value.Kind() == UserdataKind
 }
 
 // drain traverses gray objects until the work list is empty or about budget slots were visited.
@@ -200,6 +239,10 @@ func (tracer *collector) drain(budget int) {
 		tracer.work = tracer.work[:len(tracer.work)-1]
 		budget--
 		switch value.Kind() {
+		case UserdataKind:
+			userdata := &tracer.state.userdata.find(value).value
+			tracer.mark(userdata.metatable)
+			tracer.mark(userdata.userValue)
 		case ThreadKind:
 			tracer.state.markThread(&tracer.state.coroutines.find(value).value)
 		case FunctionKind:

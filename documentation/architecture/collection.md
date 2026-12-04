@@ -41,7 +41,7 @@ so it does not automatically run twice. Callback errors become returned warnings
 
 Recursive collection is rejected. Shutdown runs currently registered finalizers and releases backing storage.
 Hosts must close states explicitly. Registration during shutdown, Lua warning hooks, protected Lua finalizer
-calls, userdata, and metatable registration rules require further conformance work.
+calls, and metatable registration rules require further conformance work.
 
 ## Incremental collection
 
@@ -127,8 +127,8 @@ traversal is tested against every way a table's storage can change while it is p
 - Pauses and churn throughput are [measured](../../performance/incremental-collection.md) by driving the
   collector directly. Pauses inside running programs, with deep stacks or large weak tables, are not.
 - The atomic step grows with the stack depth and with weak tables, which it clears whole.
-- Coroutine stacks and userdata must participate in tracing when implemented. Captured locals and explicit
-  host references already participate, including captures closed during error cleanup.
+- Coroutine stacks, captured locals, explicit host references and [userdata](userdata.md) all participate in
+  tracing, including captures closed during error cleanup.
 - There is no generational collector; the mode is accepted and is a name.
 - Arena capacity follows its high-water mark until closure. Sweeping releases object payloads but does not shrink
   arena chunks. Retained-memory and pause measurements must cover long-lived states.

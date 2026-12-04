@@ -45,6 +45,7 @@ type State struct {
 	tables     arena[tableObject]
 	functions  arena[functionObject]
 	coroutines arena[coroutineObject]
+	userdata   arena[userdataObject]
 	interned   map[string]Value
 	// memoryUsed is what the heap and the stacks are charged for; memoryLimit bounds it unless zero.
 	memoryUsed  uint64
@@ -65,7 +66,7 @@ type State struct {
 	// sharedMetatables are the metatables that all values of one kind share, by kind: strings
 	// have one once the string library is open, and the debug library can give one to any other
 	// type. a table has its own, so that slot is unused. the two kinds of number have the same.
-	sharedMetatables [ThreadKind + 1]Value
+	sharedMetatables [LightUserdataKind + 1]Value
 	libraries        libraryState
 }
 
@@ -106,6 +107,10 @@ func (state *State) markOf(value Value) *bool {
 		if slot := state.coroutines.find(value); slot != nil {
 			return &slot.marked
 		}
+	case UserdataKind:
+		if slot := state.userdata.find(value); slot != nil {
+			return &slot.marked
+		}
 	}
 	return nil
 }
@@ -113,7 +118,7 @@ func (state *State) markOf(value Value) *bool {
 // validate is short enough to inline, so that checking a number or a boolean, which most values
 // passed in are, costs a comparison and no call.
 func (state *State) validate(value Value) error {
-	if value.isObject() || state.closed {
+	if value.Kind() >= StringKind || state.closed {
 		return state.validateObject(value)
 	}
 	return nil

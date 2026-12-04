@@ -21,14 +21,15 @@ var errTableOverflow = &runtimeError{message: "table overflow", cause: ErrTooLar
 // accounting sizes are fixed estimates, not measurements of the go heap. each is at least
 // the size of the storage it stands for, so the limit errs toward refusing.
 const (
-	valueBytes          = 16
-	tableEntryBytes     = 2 * valueBytes
-	stringOverheadBytes = 64
-	tableOverheadBytes  = 128
-	functionBytes       = 64
-	routineBytes        = 128
-	frameBytes          = 64
-	captureBytes        = 32
+	valueBytes            = 16
+	tableEntryBytes       = 2 * valueBytes
+	stringOverheadBytes   = 64
+	tableOverheadBytes    = 128
+	userdataOverheadBytes = 96
+	functionBytes         = 64
+	routineBytes          = 128
+	frameBytes            = 64
+	captureBytes          = 32
 )
 
 // SetMemoryLimit bounds the bytes charged to this state's strings, tables, functions, and value

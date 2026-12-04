@@ -211,8 +211,6 @@ func (identities *upvalueIdentities) of(cell *upvalue) int64 {
 	return identities.next
 }
 
-// there is no light userdata to make an identity of, so it is an integer, which compares the
-// same way.
 func debugUpvalueID(call CallContext) (int, error) {
 	_, cell, _, err := call.upvalueArgument(0)
 	if err != nil {
@@ -221,7 +219,7 @@ func debugUpvalueID(call CallContext) (int, error) {
 	if cell == nil {
 		return call.setResults(Nil())
 	}
-	return call.setResults(Integer(call.thread.libraries.upvalues.of(*cell)))
+	return call.setResults(LightUserdata(uint64(call.thread.libraries.upvalues.of(*cell))))
 }
 
 func debugUpvalueJoin(call CallContext) (int, error) {

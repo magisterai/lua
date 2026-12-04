@@ -52,6 +52,7 @@ or `State.LoadWithEnvironment` to supply a global environment; `example_test.go`
 examples and `kernel_test.go` for internal bytecode fixtures. Opcode constructors are not public API.
 Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
+`State.NewUserdata` wraps a Go value for a script to hold; see [userdata](documentation/architecture/userdata.md).
 
 `State.NewEnvironment` makes the table of globals a script runs with from the libraries its host lists:
 `lua.Base`, `lua.Coroutine`, `lua.Debug`, the `String`, `Table`, `Math` and `UTF8` of package `library`, and the
@@ -70,7 +71,7 @@ An optional differential test runs the same source against an explicitly selecte
 LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v . ./library
 ```
 
-The ordinary suite requires no downloaded reference interpreter: the results C Lua gave for its 1,796 chunks are
+The ordinary suite requires no downloaded reference interpreter: the results C Lua gave for its 1,895 chunks are
 kept in the `testdata/conformance.json` of the root package and of `library`, and every run is compared with them.
 
 An optional [four-engine comparison](tools/reference/README.md) compiles the same workloads in this runtime,

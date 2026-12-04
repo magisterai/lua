@@ -13,6 +13,7 @@ func TestAccountingSizesCoverStorage(test *testing.T) {
 	}
 	if stringOverheadBytes < unsafe.Sizeof(arenaSlot[stringObject]{})+unsafe.Sizeof(Value{})+unsafe.Sizeof("") ||
 		tableOverheadBytes < unsafe.Sizeof(arenaSlot[tableObject]{}) ||
+		userdataOverheadBytes < unsafe.Sizeof(arenaSlot[userdataObject]{}) ||
 		functionBytes < unsafe.Sizeof(arenaSlot[functionObject]{}) || frameBytes < unsafe.Sizeof(callFrame{}) ||
 		captureBytes < unsafe.Sizeof(upvalue{})+unsafe.Sizeof(&upvalue{}) {
 		test.Fatal("an accounting size is smaller than the storage it stands for")

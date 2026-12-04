@@ -39,12 +39,13 @@ type collection struct {
 	generational bool
 	// running is set while a full collection or a finalizer runs, neither of which may start another.
 	running bool
-	// weakTables and finalizerTables are the tables a cycle treats specially. they are handles
-	// the collector does not trace, compacted when a cycle begins.
-	weakTables      []Value
-	finalizerTables []Value
-	finalizerOrder  uint64
-	// finalizeQueue holds tables whose __gc an automatic cycle found pending. they run at the
+	// weakTables and finalizable, the tables and userdata that have a finalizer, are what a cycle
+	// treats specially. they are handles the collector does not trace, compacted when a cycle
+	// begins.
+	weakTables     []Value
+	finalizable    []Value
+	finalizerOrder uint64
+	// finalizeQueue holds objects whose __gc an automatic cycle found pending. they run at the
 	// next point where the interpreter can call lua, and are roots until then.
 	finalizeQueue []Value
 	// deferred holds what automatic finalization did since the last Collect reported it.
@@ -177,6 +178,7 @@ func (state *State) abandonCycle() {
 	state.tables.clearMarks()
 	state.functions.clearMarks()
 	state.coroutines.clearMarks()
+	state.userdata.clearMarks()
 	state.collection.tracer.work = state.collection.tracer.work[:0]
 	state.collection.phase = collectionPaused
 	state.setMarking(false)
@@ -198,7 +200,7 @@ func (state *State) finishMarking(finalize bool) []finalization {
 			tracer.mark(finalizer.value)
 		}
 	} else {
-		for _, value := range state.collection.finalizerTables {
+		for _, value := range state.collection.finalizable {
 			tracer.mark(value)
 		}
 	}
@@ -216,7 +218,7 @@ func (state *State) finishMarking(finalize bool) []finalization {
 // sweepStep sweeps about budget slots and reports whether the cycle has ended.
 func (state *State) sweepStep(budget int) bool {
 	cycle := &state.collection
-	for budget > 0 && cycle.sweptKind <= ThreadKind {
+	for budget > 0 && cycle.sweptKind <= UserdataKind {
 		count, limit := uint32(min(budget, 1<<30)), uint32(0)
 		switch cycle.sweptKind {
 		case StringKind:
@@ -242,6 +244,11 @@ func (state *State) sweepStep(budget int) bool {
 					state.libraries.collectedHostFunctions++
 				}
 			})
+		case UserdataKind:
+			limit = state.userdata.count
+			cycle.position, _ = state.userdata.sweepRange(cycle.position, count, func(object *userdataObject) {
+				state.release(userdataOverheadBytes + object.bytes)
+			})
 		case ThreadKind:
 			limit = state.coroutines.count
 			cycle.position, _ = state.coroutines.sweepRange(cycle.position, count, func(object *coroutineObject) {
@@ -257,7 +264,7 @@ func (state *State) sweepStep(budget int) bool {
 			cycle.sweptKind, cycle.position = cycle.sweptKind+1, 0
 		}
 	}
-	if cycle.sweptKind <= ThreadKind {
+	if cycle.sweptKind <= UserdataKind {
 		return false
 	}
 	state.forgetCollectedNames()
@@ -398,8 +405,8 @@ func (state *State) finalizeAutomatically(pending []finalization) {
 	// unregistered so that the next cycle does not find it again.
 	immediate := pending[:0]
 	for _, finalizer := range pending {
-		if slot := state.tables.find(finalizer.value); slot.value.scripted {
-			slot.value.finalizer, slot.value.scripted = nil, false
+		if entry, found := state.registrationOf(finalizer.value); found && *entry.scripted {
+			*entry.callback, *entry.scripted = nil, false
 			state.collection.finalizeQueue = append(state.collection.finalizeQueue, finalizer.value)
 		} else {
 			immediate = append(immediate, finalizer)

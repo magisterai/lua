@@ -6,8 +6,8 @@ import "errors"
 // noticed them allocates. it never leaves this package.
 var errFinalize = errors.New("finalizers are pending")
 
-// scriptedFinalizer is the finalizer of a table whose metatable had __gc when it was assigned.
-// it calls whatever __gc the table's metatable holds when it runs.
+// scriptedFinalizer is the finalizer of an object whose metatable had __gc when it was assigned.
+// it calls whatever __gc the object's metatable holds when it runs.
 func scriptedFinalizer(state *State, value Value) error {
 	warning, interruption := state.thread.callFinalizer(value)
 	if interruption != nil {
@@ -16,21 +16,17 @@ func scriptedFinalizer(state *State, value Value) error {
 	return warning
 }
 
-// markForFinalization registers a table when it receives a metatable with a __gc field. as in
-// C Lua, adding the field to the metatable afterwards does not register the table.
-func (state *State) markForFinalization(tableValue Value, table, metatable *tableObject) {
-	if table.finalizer != nil || metatable.get(state.events[eventFinalize]).Kind() == NilKind {
+// markForFinalization registers a table or a userdata when it receives a metatable with a __gc
+// field. as in C Lua, adding the field to the metatable afterwards does not register it.
+func (state *State) markForFinalization(value Value, metatable *tableObject) {
+	entry, found := state.registrationOf(value)
+	if !found || *entry.callback != nil || metatable.get(state.events[eventFinalize]).Kind() == NilKind {
 		return
 	}
-	state.collection.finalizerOrder++
-	table.finalizer, table.finalizerOrder, table.scripted = scriptedFinalizer, state.collection.finalizerOrder, true
-	if !table.finalizerTracked {
-		state.collection.finalizerTables = append(state.collection.finalizerTables, tableValue)
-		table.finalizerTracked = true
-	}
+	state.register(value, entry, scriptedFinalizer, true)
 }
 
-// callFinalizer runs a table's __gc handler. an error it raises is a warning; an interruption of
+// callFinalizer runs an object's __gc handler. an error it raises is a warning; an interruption of
 // the surrounding execution is returned separately so that it can stop that execution.
 func (thread *executionThread) callFinalizer(value Value) (warning, interruption error) {
 	handler := thread.handler(value, eventFinalize)

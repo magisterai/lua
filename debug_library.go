@@ -201,9 +201,36 @@ func debugGetRegistry(call CallContext) (int, error) {
 	return call.setResults(state.libraries.registry)
 }
 
-// there is no userdata, so no value has user values.
-func debugGetUserValue(call CallContext) (int, error) { return call.setResults(Nil()) }
+// a full userdata has one user value, as one made by the reference's lua_newuserdata has.
+func debugGetUserValue(call CallContext) (int, error) {
+	number, err := call.OptionalInteger(1, 1)
+	if err != nil {
+		return 0, err
+	}
+	userdata := call.argument(0)
+	if userdata.Kind() != UserdataKind || number != 1 {
+		return call.setResults(Nil())
+	}
+	return call.setResults(call.thread.userdata.at(userdata.index()).value.userValue, Boolean(true))
+}
 
 func debugSetUserValue(call CallContext) (int, error) {
-	return 0, call.ArgumentTypeError(0, "userdata")
+	userdata := call.argument(0)
+	if userdata.Kind() != UserdataKind {
+		return 0, call.ArgumentTypeError(0, "userdata")
+	}
+	if err := call.RequireArgument(1); err != nil {
+		return 0, err
+	}
+	number, err := call.OptionalInteger(2, 1)
+	if err != nil {
+		return 0, err
+	}
+	if number != 1 {
+		return call.setResults(Nil())
+	}
+	if err := call.thread.SetUserValue(userdata, call.argument(1)); err != nil {
+		return 0, err
+	}
+	return call.setResults(userdata)
 }

@@ -336,4 +336,70 @@ func init() {
 			return (m:gsub("^.-:%d+: ", "")) .. ":" .. tostring(debug.getinfo(150, "f") ~= nil)
 		end)`,
 	}
+	conformanceSources["light userdata"] = []string{
+		`local function try(f, ...)
+				local r = table.pack(pcall(f, ...))
+				for i = 1, r.n do r[i] = tostring(r[i]) end
+				return table.concat(r, " ")
+			end
+			local a, b
+			local function f() return a, b end
+			local u, v = debug.upvalueid(f, 1), debug.upvalueid(f, 2)
+			return type(u), math.type(u), u == u, u == v, u == debug.upvalueid(f, 1), rawequal(u, debug.upvalueid(f, 1)),
+				tostring(u):match("^userdata: 0x%x+$") ~= nil, string.format("%p", u) == string.format("%p", u),
+				string.format("%s", u) == tostring(u)`,
+		`local function try(f, ...)
+				local r = table.pack(pcall(f, ...))
+				for i = 1, r.n do r[i] = tostring(r[i]) end
+				return table.concat(r, " ")
+			end
+			local a, b
+			local function f() return a, b end
+			local u, v = debug.upvalueid(f, 1), debug.upvalueid(f, 2)
+			local t = {[u] = "first", [v] = "second"}
+			local weak = setmetatable({}, {__mode = "k"})
+			weak[u] = 1
+			collectgarbage()
+			return t[debug.upvalueid(f, 1)], t[debug.upvalueid(f, 2)], #t, next({[u] = 1}) == u, weak[u],
+				select("#", table.unpack({u, v}))`,
+		`local function try(f, ...)
+				local r = table.pack(pcall(f, ...))
+				for i = 1, r.n do r[i] = tostring(r[i]) end
+				return table.concat(r, " ")
+			end
+			local a, b
+			local function f() return a, b end
+			local u, v = debug.upvalueid(f, 1), debug.upvalueid(f, 2)
+			return try(function() return u + 1 end), try(function() return u.x end), try(function() return u() end),
+				try(function() return #u end), try(function() return u < v end), try(function() return u .. "" end),
+				try(function() u.x = 1 end), try(math.floor, u), try(string.rep, u), try(setmetatable, u, {}),
+				try(rawlen, u), try(next, u), try(coroutine.resume, u), try(table.concat, {u})`,
+		`local function try(f, ...)
+				local r = table.pack(pcall(f, ...))
+				for i = 1, r.n do r[i] = tostring(r[i]) end
+				return table.concat(r, " ")
+			end
+			local a, b
+			local function f() return a, b end
+			local u, v = debug.upvalueid(f, 1), debug.upvalueid(f, 2)
+			local before = getmetatable(u)
+			debug.setmetatable(u, {__index = function(x, k) return "light:" .. k end, __len = function() return 7 end,
+				__name = "Light", __tostring = function() return "a light one" end, __eq = function() return true end,
+				__call = function(x, y) return y end})
+			local results = table.pack(u.field, #v, tostring(u), u == v, u(5),
+				debug.getmetatable(v) == debug.getmetatable(u), try(math.floor, u), try(function() return u + 1 end))
+			debug.setmetatable(u, nil)
+			return before, getmetatable(u), table.unpack(results, 1, results.n)`,
+		`local function try(f, ...)
+				local r = table.pack(pcall(f, ...))
+				for i = 1, r.n do r[i] = tostring(r[i]) end
+				return table.concat(r, " ")
+			end
+			local a, b
+			local function f() return a, b end
+			local u, v = debug.upvalueid(f, 1), debug.upvalueid(f, 2)
+			return debug.getuservalue(u), debug.getuservalue(u, 1), debug.getuservalue(u, 2), select("#", debug.getuservalue(u)),
+				try(debug.setuservalue, u, {}), try(debug.setuservalue, u), try(debug.setuservalue, 1, 2),
+				try(debug.getuservalue), debug.getuservalue({}, 1), debug.getuservalue(1)`,
+	}
 }

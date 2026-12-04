@@ -15,6 +15,11 @@ const (
 	FunctionKind
 	// ThreadKind is a coroutine.
 	ThreadKind
+	// UserdataKind is a full userdata: an object that holds a value of the host's.
+	UserdataKind
+	// LightUserdataKind is a number of the host's with the type "userdata". it is not an object,
+	// and stands after the kinds that are so that their numbers stay what they were.
+	LightUserdataKind
 )
 
 // Value contains an inline scalar or a state-owned, generation-checked object handle.
@@ -69,9 +74,10 @@ func (value Value) Boolean() (bool, bool) {
 }
 
 // Identity is a number that tells an object from every other object of its kind alive in its
-// state, as the address does that tostring and %p print. A scalar has none and reports zero.
+// state, as the address does that tostring and %p print. A light userdata's is its number. Any
+// other scalar has none and reports zero.
 func (value Value) Identity() uint64 {
-	if !value.isObject() {
+	if !value.isObject() && value.Kind() != LightUserdataKind {
 		return 0
 	}
 	return value.payload
@@ -103,6 +109,8 @@ func (value Value) TypeName() string {
 		return "table"
 	case ThreadKind:
 		return "thread"
+	case UserdataKind, LightUserdataKind:
+		return "userdata"
 	default:
 		return "function"
 	}
@@ -151,7 +159,8 @@ func exactInteger(number float64) (int64, bool) {
 	return int64(number), true
 }
 
-func (value Value) isObject() bool { return value.Kind() >= StringKind }
+// the kinds that are objects are together, so one comparison tells.
+func (value Value) isObject() bool { return value.Kind()-StringKind <= UserdataKind-StringKind }
 
 func (value Value) index() uint32 { return uint32(value.payload) }
 

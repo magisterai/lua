@@ -9,7 +9,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 - **Coroutines from the host.** A Go program cannot create or resume a coroutine; only Lua code can. Inside
   Lua they are complete, with one difference: a coroutine cannot close itself from inside a host callback.
-- **Userdata.** No full or light userdata, so a host cannot hand Lua an opaque object with a metatable.
 - **Depth of recursion.** Stack overflow is the error it is in C Lua, but comes at a different depth: 200,000
   frames by default against about a million for a small function there. Metamethods that recurse report
   `stack overflow` at that depth, where C Lua reports `C stack overflow` near 200.
@@ -24,9 +23,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   in the last bit.
 - **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be
   opt-in for the embedder.
-- **debug**: no hooks (`sethook`, `gethook`) and no interactive `debug.debug`. `upvalueid` returns an integer,
-  there being no light userdata. The few places where a listing of locals or of lines differs from C Lua's are
-  in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
+- **debug**: no hooks (`sethook`, `gethook`) and no interactive `debug.debug`. The few places where a listing
+  of locals or of lines differs from C Lua's are in
+  [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no `require`, `package.path`, or loaders.
 
 ## Base library
@@ -57,7 +56,7 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   but nothing takes a `context.Context` or a deadline, so a host cannot cancel a script from another goroutine
   or bound it by wall-clock time.
 - **Host functions cannot yield.**
-- **Host finalizers** exist for tables only.
+- **A full userdata has one user value**, where C Lua lets the host choose how many.
 - **The module path** in `go.mod` (`magisterai/lua`) does not match the repository name (`lua-go`).
 
 ## Performance

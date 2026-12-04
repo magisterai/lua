@@ -49,6 +49,10 @@ func verifyHeap(test testing.TB, state *State) {
 					visit(entry.value, "a table")
 				}
 			}
+		case UserdataKind:
+			userdata := &state.userdata.at(value.index()).value
+			visit(userdata.metatable, "a userdata's metatable")
+			visit(userdata.userValue, "a userdata's user value")
 		case FunctionKind:
 			function := &state.functions.at(value.index()).value
 			for _, capture := range function.upvalues {

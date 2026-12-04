@@ -46,7 +46,7 @@ func (state *State) typeError(cause error, operation string, culprit Value, orig
 // objectTypeName prefers the __name of a table's metatable, as C Lua's error messages do. a
 // value of another type is named by its type there, whatever metatable the type has.
 func (state *State) objectTypeName(value Value) string {
-	if value.Kind() != TableKind {
+	if value.Kind() != TableKind && value.Kind() != UserdataKind {
 		return value.TypeName()
 	}
 	return state.namedType(value)
@@ -57,6 +57,9 @@ func (state *State) objectTypeName(value Value) string {
 func (state *State) namedType(value Value) string {
 	if named := state.handler(value, eventName); named.Kind() == StringKind {
 		return state.strings.at(named.index()).value.text
+	}
+	if value.Kind() == LightUserdataKind {
+		return "light userdata"
 	}
 	return value.TypeName()
 }

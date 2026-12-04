@@ -14,15 +14,15 @@ func (state *State) compactTrackedTables() {
 		}
 	}
 	state.collection.weakTables = weak
-	finalizers := state.collection.finalizerTables[:0]
-	for _, value := range state.collection.finalizerTables {
-		if slot := state.tables.find(value); slot != nil {
-			if slot.value.finalizer != nil {
+	finalizers := state.collection.finalizable[:0]
+	for _, value := range state.collection.finalizable {
+		if entry, found := state.registrationOf(value); found {
+			if *entry.callback != nil {
 				finalizers = append(finalizers, value)
 			} else {
-				slot.value.finalizerTracked = false
+				*entry.tracked = false
 			}
 		}
 	}
-	state.collection.finalizerTables = finalizers
+	state.collection.finalizable = finalizers
 }

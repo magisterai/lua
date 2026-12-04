@@ -38,7 +38,7 @@ Eleven files of 26 finish: `big.lua`, `calls.lua`, `code.lua`, `constructs.lua`,
 | Equal strings are one object | literals, pm | difference, deliberate |
 
 Each file stops at its first obstacle, so more lie behind these. `errors.lua` checks about 250 error messages:
-apart from those about files and light userdata all agree. `cstack.lua`, which tests stack overflow, needs `io`
+apart from those about files all agree. `cstack.lua`, which tests stack overflow, needs `io`
 only for a module it loads, and passes whole with that set aside. `closure.lua` stops eighteen lines from its
 end.
 

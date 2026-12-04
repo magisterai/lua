@@ -2,8 +2,8 @@
 
 This revision completes the operators, statements, and base functions of Lua 5.5 that the runtime lacked, and
 makes error messages follow C Lua's wording and positions. Every behavior here was compared with the C Lua 5.5.1
-interpreter; see [conformance](#conformance). The standard libraries other than the base library, coroutines, and
-userdata are still missing.
+interpreter; see [conformance](#conformance). What was missing then has its own notes: the other libraries,
+[coroutines](coroutines.md), and [userdata](userdata.md).
 
 ## Operators and conversions
 
@@ -164,8 +164,8 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`TestConformance` runs 1,796 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1
-returned: 1,167 about the language and the runtime's own libraries in the root package, and 629 about the
+`TestConformance` runs 1,895 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1
+returned: 1,248 about the language and the runtime's own libraries in the root package, and 647 about the
 string, table, math and utf8 libraries in `library`. Each package records the reference's results in its
 `testdata/conformance.json`, so the ordinary suite needs no interpreter. With `LUA_REFERENCE` set,
 `TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1` rewrites it. The
@@ -182,4 +182,3 @@ the frame above is the callee of the call being waited for; no compiled program 
 
 - Constant folding and compile-time constants, which change two error messages; see `TODO.md`.
 - The os and io libraries.
-- Userdata.

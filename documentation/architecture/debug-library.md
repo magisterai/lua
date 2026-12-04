@@ -45,9 +45,9 @@ records each local's register and the instructions it is in scope for, including
 loop, which are named `(for state)` as in the reference. Past the locals, whatever else the frame's registers
 hold is `(temporary)`, and a host function's arguments are `(C temporary)`. Negative numbers are the varargs.
 
-An upvalue's identity is a number given to its cell when first asked for. Two closures that share a variable
-hold one cell, so they report the same number. The numbers are kept beside the cells, weakly, so asking keeps
-no variable alive and costs a closure nothing.
+An upvalue's identity is a light userdata whose number is given to its cell when first asked for. Two closures
+that share a variable hold one cell, so they report the same number. The numbers are kept beside the cells,
+weakly, so asking keeps no variable alive and costs a closure nothing.
 
 ## Metatables of every type
 
@@ -68,7 +68,6 @@ stack; see [message handlers](continuations.md#message-handlers).
 ## Differences from C Lua
 
 - **No hooks.** `sethook` and `gethook` are absent, and so is the interactive `debug.debug`.
-- **`upvalueid` returns an integer**, not a light userdata. It compares the same way.
 - **A constant local is listed.** C Lua gives a `<const>` local initialized with a constant no register, so
   `getlocal` does not list it there.
 - **A generic loop has two hidden variables, or three when it has a closing value.** C Lua always has three.
