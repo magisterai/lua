@@ -262,3 +262,16 @@ func (thread *executionThread) spendSlowly(cost uint64) error {
 	thread.remaining -= cost
 	return nil
 }
+
+// Captured returns one of the values the running function was created with, nil past the last.
+func (call CallContext) Captured(index int) Value {
+	if !call.active() {
+		return Nil()
+	}
+	frames := call.thread.frames
+	cells := call.thread.functions.at(frames[len(frames)-1].function.index()).value.upvalues
+	if index < 0 || index >= len(cells) {
+		return Nil()
+	}
+	return cells[index].value
+}

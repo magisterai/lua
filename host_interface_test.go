@@ -398,3 +398,51 @@ func TestValueConversions(test *testing.T) {
 		test.Fatal("a canonical float is a float")
 	}
 }
+
+func TestAHostFunctionKeepsWhatItCaptured(test *testing.T) {
+	state := lua.NewState()
+	defer state.Close()
+	text, _ := state.String(strings.Repeat("kept ", 3))
+	table, _ := state.NewTable(0)
+	if err := state.Set(table, lua.Integer(1), text); err != nil {
+		test.Fatal(err)
+	}
+	created, err := state.NewHostFunction(func(call lua.CallContext) (int, error) {
+		first, err := call.Index(call.Captured(0), lua.Integer(1))
+		if err != nil {
+			return 0, err
+		}
+		return call.Return(first, call.Captured(1), call.Captured(2), call.Captured(-1))
+	}, table, lua.Integer(5))
+	if err != nil {
+		test.Fatal(err)
+	}
+	function, err := state.Retain(created)
+	if err != nil {
+		test.Fatal(err)
+	}
+	defer function.Close()
+	// churn the heap, so that a table and a string nothing kept would have their slots reused.
+	for range 3 {
+		if _, err := state.Collect(); err != nil {
+			test.Fatal(err)
+		}
+		for range 64 {
+			state.NewTable(0)
+		}
+	}
+	results, err := state.Call(created, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if hostText(test, state, results[0]) != "kept kept kept " || results[1] != lua.Integer(5) ||
+		results[2] != lua.Nil() || results[3] != lua.Nil() {
+		test.Fatal("a host function lost what it captured")
+	}
+	other := lua.NewState()
+	defer other.Close()
+	foreign, _ := other.NewTable(0)
+	if _, err := state.NewHostFunction(func(lua.CallContext) (int, error) { return 0, nil }, foreign); err == nil {
+		test.Fatal("a host function captured a value of another state")
+	}
+}

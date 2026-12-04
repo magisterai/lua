@@ -75,17 +75,33 @@ func (call CallContext) SetResult(index int, value Value) error {
 
 func (call CallContext) State() *State { return call.thread.State }
 
-func (state *State) NewHostFunction(function HostFunction) (Value, error) {
+// NewHostFunction makes a Lua function of a go one. the values in captured live as long as the
+// function does, and the function reads them with CallContext.Captured. a function keeps what it
+// needs this way: a value it only remembered in a go variable could be collected under it.
+func (state *State) NewHostFunction(function HostFunction, captured ...Value) (Value, error) {
 	if state.closed {
 		return Nil(), ErrClosedState
 	}
 	if function == nil {
 		return Nil(), fmt.Errorf("host function is nil")
 	}
-	if err := state.reserveForHost(functionBytes); err != nil {
+	for _, value := range captured {
+		if err := state.validate(value); err != nil {
+			return Nil(), err
+		}
+	}
+	object := functionObject{host: function}
+	if err := state.reserveForHost(functionBytes + len(captured)*captureBytes); err != nil {
 		return Nil(), err
 	}
-	return state.hold(state.newFunction(functionObject{host: function})), nil
+	if len(captured) != 0 {
+		cells := make([]upvalue, len(captured))
+		object.upvalues = make([]*upvalue, len(captured))
+		for index, value := range captured {
+			cells[index].value, object.upvalues[index] = value, &cells[index]
+		}
+	}
+	return state.hold(state.newFunction(object)), nil
 }
 
 // SetLimits configures positive per-call instruction and frame limits. Running out of instructions
