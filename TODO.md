@@ -2,7 +2,8 @@
 
 This is the list of what a Lua 5.5 program can expect that this runtime does not yet provide. It is kept current:
 an item leaves this file in the commit that implements it. Design notes for what exists are under
-[documentation/architecture](documentation/architecture/README.md).
+[documentation/architecture](documentation/architecture/README.md). What stops each file of C Lua's own test
+suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Language
 
@@ -11,6 +12,10 @@ an item leaves this file in the commit that implements it. Design notes for what
 - **Userdata.** No full or light userdata, so a host cannot hand Lua an opaque object with a metatable.
 - **Metatables for other types.** Tables have their own and strings share one. Numbers, booleans, functions, and
   nil have no way to receive one (`debug.setmetatable`).
+- **Named vararg tables.** Lua 5.5's `function f(...t)` does not compile. Four files of C Lua's test suite stop
+  there.
+- **Catchable stack overflow.** Recursion past the frame limit ends the call from the host's side. In C Lua it
+  is an ordinary error that `pcall` catches.
 - **Integer `for` loop accuracy and other semantics** are covered by conformance tests; no gap is known.
 
 ## Standard libraries
@@ -31,7 +36,8 @@ an item leaves this file in the commit that implements it. Design notes for what
 - `dofile`, `loadfile`, `require`: deliberately absent; a state reads no files.
 - `warn`: not implemented. Finalizer errors are reported to the host through `CollectionStats.Warnings`.
 - `load` rejects binary chunks; there is no `string.dump`.
-- `collectgarbage` reports collector parameters but cannot change them, and has one collector mode.
+- `collectgarbage` reports collector parameters but cannot change them, and has one collector mode: the
+  options `"incremental"` and `"generational"` are not accepted.
 - `xpcall` runs its message handler after unwinding; C Lua runs it before, which a traceback could observe.
 
 ## Diagnostics
@@ -40,7 +46,8 @@ an item leaves this file in the commit that implements it. Design notes for what
   constant no register. This runtime does neither, which shows only in error messages: `t[1 + 1].x` reports
   `field '?'` where C Lua reports `field 'integer index'`, and a failing `<const>` local is named where C Lua
   names nothing.
-- **Compile error messages** do not follow C Lua's wording (`unexpected symbol near 'x'`).
+- **Compile error messages** do not follow C Lua's wording (`unexpected symbol near 'x'`), which a program that
+  matches on the text of `load`'s second result can see. Two files of C Lua's test suite stop there.
 - **Tracebacks.** An error carries one position, not a stack.
 
 ## Embedding

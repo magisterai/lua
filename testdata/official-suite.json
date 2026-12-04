@@ -1,0 +1,154 @@
+{
+	"attrib.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "attrib.lua:9",
+		"reason": "module 'io' not found"
+	},
+	"big.lua": {
+		"passed": true,
+		"printed": 0
+	},
+	"bitwise.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "bitwise.lua:8",
+		"reason": "attempt to call a nil value (field 'packsize')"
+	},
+	"calls.lua": {
+		"passed": false,
+		"printed": 4,
+		"position": "calls.lua:164",
+		"reason": "call frame limit exceeded"
+	},
+	"closure.lua": {
+		"passed": false,
+		"printed": 2,
+		"position": "closure.lua:252",
+		"reason": "attempt to call a nil value (field 'upvalueid')"
+	},
+	"code.lua": {
+		"passed": true,
+		"printed": 3
+	},
+	"constructs.lua": {
+		"passed": false,
+		"printed": 2,
+		"position": "constructs.lua:10",
+		"reason": "assertion failed!"
+	},
+	"coroutine.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "coroutine.lua:10",
+		"reason": "attempt to index a nil value (global 'coroutine')"
+	},
+	"cstack.lua": {
+		"passed": false,
+		"printed": 0,
+		"position": "tracegc.lua:7",
+		"reason": "attempt to index a nil value (global 'io')"
+	},
+	"db.lua": {
+		"passed": false,
+		"printed": 0,
+		"position": "db.lua:729",
+		"reason": "expected \")\", found \"name\""
+	},
+	"errors.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "errors.lua:40",
+		"reason": "assertion failed!"
+	},
+	"events.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "events.lua:196",
+		"reason": "attempt to index a nil value (global 'io')"
+	},
+	"files.lua": {
+		"passed": false,
+		"printed": 0,
+		"position": "files.lua:10",
+		"reason": "attempt to index a nil value (global 'os')"
+	},
+	"gc.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "gc.lua:16",
+		"reason": "assertion failed!"
+	},
+	"gengc.lua": {
+		"passed": false,
+		"printed": 2,
+		"position": "gengc.lua:86",
+		"reason": "attempt to index a nil value (global 'coroutine')"
+	},
+	"goto.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "goto.lua:197",
+		"reason": "attempt to call a nil value (field 'upvalueid')"
+	},
+	"literals.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "[string \"\"]:2",
+		"reason": "attempt to call a nil value (field 'getinfo')"
+	},
+	"locals.lua": {
+		"passed": false,
+		"printed": 0,
+		"position": "locals.lua:313",
+		"reason": "expected \")\", found \"name\""
+	},
+	"math.lua": {
+		"passed": false,
+		"printed": 12,
+		"position": "math.lua:1127",
+		"reason": "attempt to call a nil value (field 'packsize')"
+	},
+	"nextvar.lua": {
+		"passed": false,
+		"printed": 8,
+		"position": "nextvar.lua:422",
+		"reason": "attempt to index a nil value (global 'package')"
+	},
+	"pm.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "pm.lua:63",
+		"reason": "attempt to index a nil value (global 'utf8')"
+	},
+	"sort.lua": {
+		"passed": false,
+		"printed": 2,
+		"position": "sort.lua:38",
+		"reason": "attempt to call a nil value (field 'packsize')"
+	},
+	"strings.lua": {
+		"passed": false,
+		"printed": 0,
+		"position": "strings.lua:551",
+		"reason": "expected \")\", found \"name\""
+	},
+	"tpack.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "tpack.lua:13",
+		"reason": "attempt to call a nil value (local 'packsize')"
+	},
+	"utf8.lua": {
+		"passed": false,
+		"printed": 1,
+		"position": "utf8.lua:10",
+		"reason": "module 'utf8' not found"
+	},
+	"vararg.lua": {
+		"passed": false,
+		"printed": 0,
+		"position": "vararg.lua:6",
+		"reason": "expected \")\", found \"name\""
+	}
+}

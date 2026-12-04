@@ -40,6 +40,7 @@ The performance tools are separate from the runtime.
 - [Core language and base library](core-language.md)
 - [String library](string-library.md)
 - [Table and math libraries](table-math-libraries.md)
+- [C Lua's test suite](official-suite.md)
 - [Host calls in place](host-calls.md)
 - [Slot hints and float results](slot-hints.md)
 - [Call continuation design](continuations.md)
