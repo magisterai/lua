@@ -106,7 +106,8 @@ func (routine *loadedRoutine) lastWrite(position, register int) int {
 			bytecode.CloseUpvalues, bytecode.CloseScope, bytecode.MarkClose, bytecode.RequireUndefined,
 			bytecode.Return, bytecode.ReturnAll, bytecode.SetListAll:
 		case bytecode.Call, bytecode.CallAll, bytecode.CallWithTailArguments, bytecode.CallAllWithTailArguments,
-			bytecode.TailCall, bytecode.TailCallWithTailArguments, bytecode.LoadVarargs, bytecode.LoadAllVarargs:
+			bytecode.TailCall, bytecode.TailCallWithTailArguments, bytecode.LoadVarargs, bytecode.LoadAllVarargs,
+			bytecode.UnpackVarargs, bytecode.UnpackAllVarargs:
 			writes = register >= destination
 		case bytecode.GenericForCall:
 			writes = register >= destination+2

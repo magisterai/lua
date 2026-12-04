@@ -41,6 +41,9 @@ func (compiler *functionCompiler) declared(name string, capturing bool) declarat
 				return result
 			}
 		case local.name == name:
+			if local.virtual {
+				panic(&varargRetry{function: compiler})
+			}
 			local.captured = local.captured || capturing
 			result.kind = nameLocal
 			result.binding = variableBinding{index: local.register, constant: local.constant}

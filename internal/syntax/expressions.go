@@ -136,6 +136,9 @@ func (reader *parser) function(at Position) *Function {
 		for {
 			if reader.accept("...") {
 				function.Variadic = true
+				if reader.current().kind == "name" {
+					function.VarargName = reader.expect("name").text
+				}
 				break
 			}
 			function.Parameters = append(function.Parameters, reader.expect("name").text)

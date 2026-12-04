@@ -51,9 +51,9 @@
 	},
 	"db.lua": {
 		"passed": false,
-		"printed": 0,
-		"position": "db.lua:729",
-		"reason": "expected \")\", found \"name\""
+		"printed": 1,
+		"position": "db.lua:16",
+		"reason": "attempt to call a nil value (field 'gethook')"
 	},
 	"errors.lua": {
 		"passed": false,
@@ -99,9 +99,9 @@
 	},
 	"locals.lua": {
 		"passed": false,
-		"printed": 0,
-		"position": "locals.lua:313",
-		"reason": "expected \")\", found \"name\""
+		"printed": 1,
+		"position": "tracegc.lua:7",
+		"reason": "attempt to index a nil value (global 'io')"
 	},
 	"math.lua": {
 		"passed": false,
@@ -129,9 +129,9 @@
 	},
 	"strings.lua": {
 		"passed": false,
-		"printed": 0,
-		"position": "strings.lua:551",
-		"reason": "expected \")\", found \"name\""
+		"printed": 1,
+		"position": "strings.lua:176",
+		"reason": "attempt to index a nil value (global 'coroutine')"
 	},
 	"tpack.lua": {
 		"passed": false,
@@ -146,9 +146,7 @@
 		"reason": "module 'utf8' not found"
 	},
 	"vararg.lua": {
-		"passed": false,
-		"printed": 0,
-		"position": "vararg.lua:6",
-		"reason": "expected \")\", found \"name\""
+		"passed": true,
+		"printed": 5
 	}
 }

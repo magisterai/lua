@@ -172,8 +172,12 @@ func validateRoutine(routine Routine, functionCount int) error {
 			fallsThrough = false
 		case LoadVarargs:
 			valid = valid && routine.Variadic && destination+left <= routine.Registers
-		case LoadAllVarargs:
+		case LoadAllVarargs, PackVarargs:
 			valid = valid && routine.Variadic
+		case VarargIndex, UnpackAllVarargs:
+			valid = valid && routine.Variadic && left < routine.Registers
+		case UnpackVarargs:
+			valid = valid && routine.Variadic && destination+left <= routine.Registers && right < routine.Registers
 		case GetUpvalue, SetUpvalue:
 			valid = valid && left < len(routine.Captures)
 		case CloseUpvalues, CreateTable, CloseScope:

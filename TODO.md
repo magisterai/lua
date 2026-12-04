@@ -12,8 +12,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **Userdata.** No full or light userdata, so a host cannot hand Lua an opaque object with a metatable.
 - **Metatables for other types.** Tables have their own and strings share one. Numbers, booleans, functions, and
   nil have no way to receive one (`debug.setmetatable`).
-- **Named vararg tables.** Lua 5.5's `function f(...t)` does not compile. Four files of C Lua's test suite stop
-  there.
 - **Catchable stack overflow.** Recursion past the frame limit ends the call from the host's side. In C Lua it
   is an ordinary error that `pcall` catches.
 - **Integer `for` loop accuracy and other semantics** are covered by conformance tests; no gap is known.

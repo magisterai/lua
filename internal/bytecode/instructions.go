@@ -58,6 +58,13 @@ const (
 	MarkClose
 	CloseScope
 	RequireUndefined
+	// a function that names its vararg table, as in f(...t), reads it with VarargIndex while
+	// no table is needed. otherwise PackVarargs creates the table on entry and the two unpack
+	// operations take the place of LoadVarargs and LoadAllVarargs, reading the table.
+	VarargIndex
+	PackVarargs
+	UnpackVarargs
+	UnpackAllVarargs
 )
 
 // Instruction uses an 8-bit operation and three 8-bit operands.

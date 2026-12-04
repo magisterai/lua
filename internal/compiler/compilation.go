@@ -21,8 +21,10 @@ type localBinding struct {
 	start    int
 	captured bool
 	constant bool
-	closing  bool
-	global   bool
+	// virtual marks a named vararg table that does not exist: it can only be indexed.
+	virtual bool
+	closing bool
+	global  bool
 }
 
 type variableBinding struct {
@@ -47,12 +49,14 @@ type functionCompiler struct {
 	// captureConstants parallels routine.Captures: a captured loop control variable stays read-only.
 	captureConstants []bool
 	constants        map[bytecode.Constant]int
-	next             int
-	maximum          int
-	loops            []*loopCompilation
-	labels           []labelBinding
-	gotos            []pendingGoto
-	depth            int
+	// varargTable is the register of the vararg table when the function has a real one, or -1.
+	varargTable int
+	next        int
+	maximum     int
+	loops       []*loopCompilation
+	labels      []labelBinding
+	gotos       []pendingGoto
+	depth       int
 }
 
 var errRegisterLimit = errors.New("function exceeds 256 registers")
@@ -85,7 +89,7 @@ func compileBody(name string, body []syntax.Statement) (program *bytecode.Progra
 		}
 	}()
 	compilation := &sourceCompilation{name: name}
-	compiler := compilation.function(nil, nil, true)
+	compiler := compilation.function(nil, &syntax.Function{Variadic: true}, false)
 	compiler.routine.Captures = []bytecode.Capture{{Index: 0, Name: "_ENV"}}
 	compiler.captureNames["_ENV"] = 0
 	compiler.captureConstants = []bool{false}
@@ -94,11 +98,16 @@ func compileBody(name string, body []syntax.Statement) (program *bytecode.Progra
 	return bytecode.NewProgram(compilation.routines)
 }
 
-func (compilation *sourceCompilation) function(parent *functionCompiler,
-	parameters []string, variadic bool) *functionCompiler {
+// function starts compiling a function. virtual chooses how a named vararg table is provided:
+// not at all, so that it can only be indexed, or as a real table created on entry.
+func (compilation *sourceCompilation) function(parent *functionCompiler, declared *syntax.Function,
+	virtual bool) *functionCompiler {
+	parameters := declared.Parameters
 	compiler := &functionCompiler{
-		source: compilation, parent: parent, index: len(compilation.routines),
-		routine:      bytecode.Routine{Source: compilation.name, Parameters: len(parameters), Variadic: variadic},
+		source: compilation, parent: parent, index: len(compilation.routines), varargTable: -1,
+		routine: bytecode.Routine{
+			Source: compilation.name, Parameters: len(parameters), Variadic: declared.Variadic,
+		},
 		captureNames: make(map[string]int), constants: make(map[bytecode.Constant]int),
 	}
 	compilation.routines = append(compilation.routines, bytecode.Routine{})
@@ -109,7 +118,63 @@ func (compilation *sourceCompilation) function(parent *functionCompiler,
 		register := compiler.reserve(1, syntax.Position{Line: 1, Column: 1})
 		compiler.declare(localBinding{name: name, register: register})
 	}
+	if declared.VarargName != "" {
+		register := compiler.reserve(1, declared.At)
+		if !virtual {
+			compiler.varargTable = register
+			compiler.operation(bytecode.PackVarargs, register, 0, 0, declared.At)
+		}
+		compiler.declare(localBinding{name: declared.VarargName, register: register, constant: true, virtual: virtual})
+	}
 	return compiler
+}
+
+// varargRetry abandons the compilation of a function whose vararg table turned out to be needed
+// as a value. the function is then compiled again with a real table.
+type varargRetry struct{ function *functionCompiler }
+
+// nested compiles a function expression. a function that names its vararg table is first
+// compiled as if the table were never needed, which costs nothing at run time; a use of the
+// name other than indexing it abandons that attempt.
+func (compiler *functionCompiler) nested(expression *syntax.Function, at syntax.Position) *functionCompiler {
+	if expression.VarargName != "" {
+		if child := compiler.attempt(expression, at); child != nil {
+			return child
+		}
+	}
+	child := compiler.source.function(compiler, expression, false)
+	child.body(expression.Body)
+	child.finish(at)
+	return child
+}
+
+func (compiler *functionCompiler) attempt(expression *syntax.Function, at syntax.Position) (child *functionCompiler) {
+	routines := len(compiler.source.routines)
+	var attempted *functionCompiler
+	defer func() {
+		recovered := recover()
+		if recovered == nil {
+			return
+		}
+		if retry, abandoned := recovered.(*varargRetry); !abandoned || retry.function != attempted {
+			panic(recovered)
+		}
+		compiler.source.routines, child = compiler.source.routines[:routines], nil
+	}()
+	attempted = compiler.source.function(compiler, expression, true)
+	attempted.body(expression.Body)
+	attempted.finish(at)
+	return attempted
+}
+
+// virtualVararg reports whether name is, here, a vararg table that does not exist.
+func (compiler *functionCompiler) virtualVararg(name string) bool {
+	for position := len(compiler.locals) - 1; position >= 0; position-- {
+		if compiler.locals[position].name == name {
+			return compiler.locals[position].virtual
+		}
+	}
+	return false
 }
 
 func (compiler *functionCompiler) fail(at syntax.Position, message string) {

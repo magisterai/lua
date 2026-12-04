@@ -44,10 +44,15 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 		if !compiler.routine.Variadic {
 			compiler.fail(at, "cannot use ... outside a variadic function")
 		}
-		if wanted < 0 {
+		switch table := compiler.varargTable; {
+		case wanted < 0 && table < 0:
 			compiler.operation(bytecode.LoadAllVarargs, destination, 0, 0, at)
-		} else {
+		case wanted < 0:
+			compiler.operation(bytecode.UnpackAllVarargs, destination, table, 0, at)
+		case table < 0:
 			compiler.operation(bytecode.LoadVarargs, destination, wanted, 0, at)
+		default:
+			compiler.operation(bytecode.UnpackVarargs, destination, wanted, table, at)
 		}
 		return
 	case *syntax.Literal:
@@ -63,6 +68,10 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 	case *syntax.Binary:
 		compiler.binary(expression, destination)
 	case *syntax.Index:
+		if name, named := expression.Table.(*syntax.Name); named && compiler.virtualVararg(name.Text) {
+			compiler.operation(bytecode.VarargIndex, destination, compiler.operand(expression.Key), 0, at)
+			break
+		}
 		table := compiler.operand(expression.Table)
 		if key, constant := compiler.smallConstant(expression.Key); constant {
 			compiler.operation(bytecode.GetTableConstant, destination, table, key, at)
@@ -71,9 +80,7 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 			compiler.operation(bytecode.GetTable, destination, table, key, at)
 		}
 	case *syntax.Function:
-		child := compiler.source.function(compiler, expression.Parameters, expression.Variadic)
-		child.body(expression.Body)
-		child.finish(at)
+		child := compiler.nested(expression, at)
 		compiler.emit(bytecode.EncodeClosure(uint8(destination), uint16(child.index)), at)
 	case *syntax.Table:
 		compiler.table(expression, destination)

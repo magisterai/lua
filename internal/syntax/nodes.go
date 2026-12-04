@@ -69,6 +69,8 @@ type Function struct {
 	ExpressionNode
 	Parameters []string
 	Variadic   bool
+	// VarargName names the vararg table, as in function f(...t), or is empty.
+	VarargName string
 	Body       []Statement
 }
 

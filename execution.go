@@ -374,6 +374,24 @@ activation:
 				thread.remaining, frame.instruction = remaining, position
 				thread.variableArguments(frame, base+destination, -1)
 				continue activation
+			case bytecode.VarargIndex:
+				result = frame.varargIndex(thread, registers[instruction.Left()])
+			case bytecode.PackVarargs:
+				thread.remaining, frame.instruction = remaining, position
+				if err = thread.packVarargs(frame, base+destination); err == nil {
+					continue
+				}
+			case bytecode.UnpackVarargs:
+				thread.remaining, frame.instruction = remaining, position
+				if err = thread.tableVarargs(frame, base+destination, instruction.Left(),
+					registers[instruction.Right()]); err == nil {
+					continue activation
+				}
+			case bytecode.UnpackAllVarargs:
+				thread.remaining, frame.instruction = remaining, position
+				if err = thread.tableVarargs(frame, base+destination, -1, registers[instruction.Left()]); err == nil {
+					continue activation
+				}
 			case bytecode.SetListAll:
 				if err = thread.setList(frame, registers[destination], base+instruction.Left(),
 					instruction.Right()); err == nil {
