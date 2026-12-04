@@ -41,6 +41,49 @@ func (state *State) read(tableValue, key Value, raw bool) (Value, error) {
 	return state.inherited(table, key)
 }
 
+// readConstant and writeConstant serve an instruction whose key is a constant when its hint
+// missed. they record where the key is, if it is in the hash part, and otherwise are read and write.
+func (state *State) readConstant(tableValue, key Value, hint *uint32) (Value, error) {
+	if tableValue.Kind() != TableKind {
+		return state.readOther(tableValue, key, false)
+	}
+	if !plainKey(key) {
+		return state.read(tableValue, key, false)
+	}
+	// this is read, with the position of a hashed key noted on the way.
+	table := &state.tables.at(tableValue.index()).value
+	var value Value
+	if slot := table.arraySlot(key); slot != nil {
+		value = *slot
+	} else if position := table.entries.find(key); position >= 0 {
+		*hint = uint32(position)
+		value = table.entries.slots[position].value
+	}
+	if value.Kind() != NilKind || table.metatable.Kind() == NilKind {
+		return value, nil
+	}
+	return state.inherited(table, key)
+}
+
+// writeConstant replaces a present value where it finds it. a table with nothing hashed has
+// nothing to find, which keeps a constructor's first field at one lookup.
+func (state *State) writeConstant(tableValue, key, value Value, hint *uint32) error {
+	if tableValue.Kind() == TableKind && plainKey(key) && value.Kind() != NilKind {
+		entries := &state.tables.at(tableValue.index()).value.entries
+		if entries.live != 0 {
+			if position := entries.find(key); position >= 0 && entries.slots[position].value.Kind() != NilKind {
+				*hint = uint32(position)
+				if state.thread.marking {
+					state.barrier(value)
+				}
+				entries.slots[position].value = value
+				return nil
+			}
+		}
+	}
+	return state.write(tableValue, key, value, false)
+}
+
 // readOther is read for a value that is not a table. it stays out of line so that the table
 // path compiles as it did before strings had fields: inlined there, it made every table read
 // about 5% slower.

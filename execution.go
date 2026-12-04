@@ -2,6 +2,7 @@ package lua
 
 import (
 	"errors"
+	"math"
 
 	"magisterai/lua/internal/bytecode"
 )
@@ -96,37 +97,47 @@ activation:
 				err = thread.definedError(constants[instruction.Index()])
 			case bytecode.CreateTable:
 				result, err = thread.pacedTable()
+			// a float result is stored from where it was computed. sent through the common result
+			// path it would cross to an integer register and back on every iteration of a loop.
 			case bytecode.Add:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				var decided bool
 				if result, decided = integerSum(left, right); !decided {
-					if result, decided = floatSum(left, right); !decided {
-						result, err = AddValues(left, right)
+					if left.Kind() == FloatKind && right.Kind() == FloatKind {
+						registers[destination] = Float(math.Float64frombits(left.payload) + math.Float64frombits(right.payload))
+						continue
 					}
+					result, err = AddValues(left, right)
 				}
 			case bytecode.AddConstant:
 				left, right := registers[instruction.Left()], constants[instruction.Right()]
 				var decided bool
 				if result, decided = integerSum(left, right); !decided {
-					if result, decided = floatSum(left, right); !decided {
-						result, err = AddValues(left, right)
+					if left.Kind() == FloatKind && right.Kind() == FloatKind {
+						registers[destination] = Float(math.Float64frombits(left.payload) + math.Float64frombits(right.payload))
+						continue
 					}
+					result, err = AddValues(left, right)
 				}
 			case bytecode.Subtract:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				var decided bool
 				if result, decided = integerDifference(left, right); !decided {
-					if result, decided = floatDifference(left, right); !decided {
-						result, err = SubtractValues(left, right)
+					if left.Kind() == FloatKind && right.Kind() == FloatKind {
+						registers[destination] = Float(math.Float64frombits(left.payload) - math.Float64frombits(right.payload))
+						continue
 					}
+					result, err = SubtractValues(left, right)
 				}
 			case bytecode.Multiply:
 				left, right := registers[instruction.Left()], registers[instruction.Right()]
 				var decided bool
 				if result, decided = integerProduct(left, right); !decided {
-					if result, decided = floatProduct(left, right); !decided {
-						result, err = MultiplyValues(left, right)
+					if left.Kind() == FloatKind && right.Kind() == FloatKind {
+						registers[destination] = Float(math.Float64frombits(left.payload) * math.Float64frombits(right.payload))
+						continue
 					}
+					result, err = MultiplyValues(left, right)
 				}
 			case bytecode.Divide:
 				result, err = DivideValues(registers[instruction.Left()], registers[instruction.Right()])
@@ -255,7 +266,16 @@ activation:
 				}
 				result, err = thread.read(container, key, false)
 			case bytecode.GetTableConstant:
-				result, err = thread.read(registers[instruction.Left()], constants[instruction.Right()], false)
+				container, key := registers[instruction.Left()], constants[instruction.Right()]
+				if container.Kind() == TableKind {
+					slots := thread.tables.at(container.index()).value.entries.slots
+					if index := int(frame.routine.hints[position-1]); index < len(slots) && slots[index].key == key &&
+						slots[index].value.Kind() != NilKind {
+						result = slots[index].value
+						break
+					}
+				}
+				result, err = thread.readConstant(container, key, &frame.routine.hints[position-1])
 			case bytecode.SetTable:
 				container, key := registers[destination], registers[instruction.Left()]
 				if container.Kind() == TableKind {
@@ -272,8 +292,21 @@ activation:
 					continue
 				}
 			case bytecode.SetTableConstant:
-				if err = thread.write(registers[destination], constants[instruction.Left()],
-					registers[instruction.Right()], false); err == nil {
+				container, key := registers[destination], constants[instruction.Left()]
+				if value := registers[instruction.Right()]; container.Kind() == TableKind && value.Kind() != NilKind {
+					slots := thread.tables.at(container.index()).value.entries.slots
+					// replacing a present value changes no counts and consults no metatable.
+					if index := int(frame.routine.hints[position-1]); index < len(slots) && slots[index].key == key &&
+						slots[index].value.Kind() != NilKind {
+						slots[index].value = value
+						if thread.marking {
+							thread.barrier(value)
+						}
+						continue
+					}
+				}
+				if err = thread.writeConstant(container, key, registers[instruction.Right()],
+					&frame.routine.hints[position-1]); err == nil {
 					continue
 				}
 			case bytecode.Call:

@@ -60,6 +60,10 @@ func (thread *executionThread) closeUpvalues(first int) {
 type loadedRoutine struct {
 	*bytecode.Routine
 	constants []Value
+	// hints holds, for each instruction that reads or writes a constant key, the hash slot where
+	// that key was last found. a hint is only a place to look first: the slot's key is compared
+	// before it is used, in the table at hand, so a stale hint costs a lookup and nothing else.
+	hints []uint32
 	// generalEntry routes calls through enter: variadic routines, and routines whose register
 	// window is large enough that enter's bulk copy and clear beat enterFixed's loops.
 	generalEntry bool
@@ -78,7 +82,7 @@ type loadedCode struct {
 func codeFootprint(program *bytecode.Program) int {
 	bytes := 0
 	for _, routine := range program.Routines {
-		bytes += routineBytes + len(routine.Instructions)*4 + len(routine.Positions)*8 +
+		bytes += routineBytes + len(routine.Instructions)*8 + len(routine.Positions)*8 +
 			len(routine.Constants)*valueBytes + len(routine.Captures)*valueBytes*2 +
 			len(routine.Locals)*valueBytes*2 + len(routine.MethodLookups)*4
 	}
@@ -177,6 +181,7 @@ func (state *State) load(program *Program, environment Value) (*LoadedProgram, e
 		}
 		code.routines[position] = loadedRoutine{
 			Routine: &program.code.Routines[position], constants: constants,
+			hints:        make([]uint32, len(routine.Instructions)),
 			generalEntry: routine.Variadic || routine.Registers > fixedEntryRegisters,
 		}
 	}

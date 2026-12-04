@@ -313,6 +313,10 @@ func TestWriteBarriersKeepStoredObjects(test *testing.T) {
 		"present field of an object": func(test *testing.T, state *State, black, white Value) {
 			callSource(test, state, `return function(black, white) black.present = white end`, black, white)
 		},
+		"field by a remembered slot": func(test *testing.T, state *State, black, white Value) {
+			callSource(test, state, `return function(black, white)
+				for round = 1, 2 do black.present = round == 2 and white or 0 end end`, black, white)
+		},
 		"table key": func(test *testing.T, state *State, black, white Value) {
 			callSource(test, state, `return function(black, white) black[white] = true end`, black, white)
 		},
@@ -468,33 +472,5 @@ func TestSweepDoesNotReleaseWhatIsFoundAgain(test *testing.T) {
 	finishCycle(state)
 	if state.validate(text) != nil || state.validate(values[0]) != nil {
 		test.Fatal("an object handed out during the sweep was released by it")
-	}
-}
-
-// these programs discard nearly everything they allocate. without automatic collection their
-// charge grows with every iteration; with it the benchmark measures allocation plus collection.
-func BenchmarkCollectionAutomatic(benchmark *testing.B) {
-	for _, name := range []string{"string churn", "table churn", "closure churn"} {
-		benchmark.Run(name, func(benchmark *testing.B) {
-			state := newTestState(benchmark)
-			function := compileControlSource(benchmark, state, collectionWorkloads[name], nil)
-			if err := state.SetLimits(1<<40, 10_000); err != nil {
-				benchmark.Fatal(err)
-			}
-			if _, err := state.Call(function, nil, nil); err != nil {
-				benchmark.Fatal(err)
-			}
-			benchmark.ReportAllocs()
-			benchmark.ResetTimer()
-			for iteration := 0; iteration < benchmark.N; iteration++ {
-				if _, err := state.Call(function, nil, nil); err != nil {
-					benchmark.Fatal(err)
-				}
-			}
-			benchmark.StopTimer()
-			if used, _ := state.MemoryUsage(); used > 4<<20 {
-				benchmark.Fatalf("%d bytes remain charged", used)
-			}
-		})
 	}
 }

@@ -53,9 +53,19 @@ an item leaves this file in the commit that implements it. Design notes for what
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 30 shared workloads is 2.1 times C. The largest gaps: the float loop 3.3, field reads 3.0,
-  method calls through `__index` 2.7 to 3.0, host reentry 2.8, protected failure 2.7, and Lua and host calls 2.5.
-- The cause of the float loop's gap is not established.
+- The median over the 30 shared workloads is 2.07 times C. The largest gaps: the float loop 3.05, host reentry
+  2.73, failed protected calls 2.57, Lua and host calls 2.53, method calls through `__index` 2.38, and closure
+  calls 2.32.
+- **Calls are the largest remaining gap.** A Lua call and return cost about 10 ns against C's 4. The cost is
+  spread evenly over entering the frame, returning, and reloading the interpreter's state, with no single hot
+  spot; closing it needs a different frame design, not tuning.
+- **The float loop** pays for moving each operand from an integer register to a floating-point one. Go does
+  not load a value's payload as a float, and doing so by hand needs `unsafe`.
+- **A method found through `__index`** is still looked up by hashing in the receiver and then in the class.
+  A hint cannot help, because the receiver must first be shown not to have the key.
+- **A read of a missing constant key** is 8% slower than before slot hints.
+- The `ValueCopy` benchmark is one large `copy` whose time depends on where the allocator puts its buffers. It
+  fails the timing gate at random and should be replaced or given aligned buffers.
 - Calls with a variable number of arguments or results, and tail calls, to a host function still take the
   general entry, not the in-place one.
 - `gmatch` allocates three times for each loop it starts.

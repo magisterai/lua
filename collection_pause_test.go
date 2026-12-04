@@ -239,3 +239,31 @@ func TestInterruptedTraversalSurvivesTableChanges(test *testing.T) {
 		}
 	}
 }
+
+// these programs discard nearly everything they allocate. without automatic collection their
+// charge grows with every iteration; with it the benchmark measures allocation plus collection.
+func BenchmarkCollectionAutomatic(benchmark *testing.B) {
+	for _, name := range []string{"string churn", "table churn", "closure churn"} {
+		benchmark.Run(name, func(benchmark *testing.B) {
+			state := newTestState(benchmark)
+			function := compileControlSource(benchmark, state, collectionWorkloads[name], nil)
+			if err := state.SetLimits(1<<40, 10_000); err != nil {
+				benchmark.Fatal(err)
+			}
+			if _, err := state.Call(function, nil, nil); err != nil {
+				benchmark.Fatal(err)
+			}
+			benchmark.ReportAllocs()
+			benchmark.ResetTimer()
+			for iteration := 0; iteration < benchmark.N; iteration++ {
+				if _, err := state.Call(function, nil, nil); err != nil {
+					benchmark.Fatal(err)
+				}
+			}
+			benchmark.StopTimer()
+			if used, _ := state.MemoryUsage(); used > 4<<20 {
+				benchmark.Fatalf("%d bytes remain charged", used)
+			}
+		})
+	}
+}
