@@ -49,9 +49,21 @@ Collection is automatic and incremental, following C Lua's incremental collector
 turns it off. `Collect` still runs a complete cycle at once, abandoning any cycle in progress.
 
 **Pacing.** The memory charge is the collector's clock. A cycle starts when the charge reaches 250% of what
-survived the previous cycle, or half the memory limit if that is lower. From then on, every 8 KiB of allocation
-buys one step of 2,048 slots of marking or sweeping, so a cycle finishes while the heap grows by about a quarter.
-An allocation larger than 8 KiB owes one step per 8 KiB, up to 64 at once.
+survived the previous cycle, or half the memory limit if that is lower. From then on, every 9,600 bytes of
+allocation buys one step of 2,400 slots of marking or sweeping, so a cycle finishes while the heap grows by about
+a quarter. An allocation larger than one step's bytes owes a step for each, up to 64 at once.
+
+**Parameters.** Those three numbers are C Lua's `pause`, `stepsize`, and `stepmul`, with its defaults, and a
+script changes them with `collectgarbage("param", name, value)`. A step handles `stepmul` percent of
+`stepsize / 8` slots, the reference's formula, and a step size or multiplier of zero makes every step a whole
+cycle. Values are kept in the reference's one-byte encoding, so 30,000 reads back as 28,800 in both. Whatever a
+script sets, a cycle still starts by half the memory limit. `minormul`, `majorminor`, and `minormajor` are stored
+and read back and do nothing.
+
+**Mode.** `collectgarbage("generational")` and `("incremental")` switch a name and return the previous one.
+There is one collector. In generational mode `collectgarbage("step")` runs a whole collection and returns
+false: a program sees the garbage a young collection would have freed, freed. A state starts in incremental
+mode, as a C Lua state does; the standalone `lua` program switches to generational before running a script.
 Steps run at instructions that allocate, before they allocate, and on entry to a host callback, because a
 callback's allocations cannot step the collector themselves. At both points every live value is in a register
 or reachable from one. Steps are not charged to the instruction budget; their size is fixed.
@@ -117,7 +129,7 @@ traversal is tested against every way a table's storage can change while it is p
 - The atomic step grows with the stack depth and with weak tables, which it clears whole.
 - Coroutine stacks and userdata must participate in tracing when implemented. Captured locals and explicit
   host references already participate, including captures closed during error cleanup.
-- `collectgarbage` reports collector parameters but cannot change them, and there is one collector mode.
+- There is no generational collector; the mode is accepted and is a name.
 - Arena capacity follows its high-water mark until closure. Sweeping releases object payloads but does not shrink
   arena chunks. Retained-memory and pause measurements must cover long-lived states.
 

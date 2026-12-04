@@ -100,7 +100,7 @@ func TestLargeTablesAreTraversedInSteps(test *testing.T) {
 			state.cycle.tracer.drain(100)
 			return !state.cycle.tracer.idle()
 		}},
-		"step": {stepWork, func(state *State) bool {
+		"step": {defaultStepWork, func(state *State) bool {
 			state.step()
 			return state.cycle.phase == collectionMarking
 		}},
@@ -120,7 +120,7 @@ func runLargeTableSteps(test *testing.T, name string, budget int, advance func(*
 			state := newTestState(test)
 			large := newTestTable(test, state, 0)
 			retainTestValue(test, state, large)
-			count, children := 4*stepWork, []Value{}
+			count, children := 4*defaultStepWork, []Value{}
 			for index := range count {
 				key, value := Integer(int64(index+1)), Integer(int64(index))
 				if index%2 == 1 {
@@ -267,3 +267,6 @@ func BenchmarkCollectionAutomatic(benchmark *testing.B) {
 		})
 	}
 }
+
+// defaultStepWork is the slots one step handles with the default parameters.
+const defaultStepWork = 2 * 9600 / 8

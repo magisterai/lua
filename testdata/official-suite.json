@@ -74,16 +74,12 @@
 		"reason": "attempt to index a nil value (global 'os')"
 	},
 	"gc.lua": {
-		"passed": false,
-		"printed": 1,
-		"position": "gc.lua:16",
-		"reason": "assertion failed!"
+		"passed": true,
+		"printed": 13
 	},
 	"gengc.lua": {
-		"passed": false,
-		"printed": 2,
-		"position": "gengc.lua:122",
-		"reason": "assertion failed!"
+		"passed": true,
+		"printed": 6
 	},
 	"goto.lua": {
 		"passed": false,

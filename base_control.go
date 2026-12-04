@@ -30,56 +30,6 @@ func suppliedType(call CallContext, index int) string {
 	return typeName(call.Argument(index))
 }
 
-func baseCollectGarbage(call CallContext) (int, error) {
-	state, option := call.thread.State, "collect"
-	if supplied := call.Argument(0); supplied.Kind() == StringKind {
-		option = state.strings.at(supplied.index()).value.text
-	} else if supplied.Kind() != NilKind {
-		return 0, call.argumentError(1, "string expected, got "+typeName(supplied))
-	}
-	switch option {
-	case "collect":
-		// inside a finalizer a collection is already under way; like C Lua, do nothing then.
-		// what the collection finalized stays owed to the host's next Collect.
-		stats, _ := state.Collect()
-		state.deferred.Finalized += stats.Finalized
-		for _, warning := range stats.Warnings {
-			if len(state.deferred.Warnings) < maximumDeferredWarnings {
-				state.deferred.Warnings = append(state.deferred.Warnings, warning)
-			}
-		}
-		return call.setResults(Integer(0))
-	case "count":
-		return call.setResults(Float(float64(state.memoryUsed) / 1024))
-	case "step":
-		state.step()
-		return call.setResults(Boolean(state.cycle.phase == collectionPaused))
-	case "isrunning":
-		return call.setResults(Boolean(state.cycle.automatic))
-	case "stop", "restart":
-		state.cycle.automatic = option == "restart"
-		return call.setResults(Integer(0))
-	case "incremental", "generational":
-		// there is one mode; asking for the other changes nothing.
-		return call.setResults(state.intern("incremental"))
-	case "param":
-		parameters := map[string]int64{
-			"pause": pausePercent, "stepmul": 100 * stepWork * valueBytes / stepBytes, "stepsize": 13,
-			"minormul": 0, "majorminor": 0, "minormajor": 0,
-		}
-		name := call.Argument(1)
-		if name.Kind() != StringKind {
-			return 0, call.argumentError(2, "string expected, got "+suppliedType(call, 1))
-		}
-		value, known := parameters[state.strings.at(name.index()).value.text]
-		if !known {
-			return 0, call.argumentError(2, "invalid option")
-		}
-		return call.setResults(Integer(value))
-	}
-	return 0, call.argumentError(1, "invalid option '"+option+"'")
-}
-
 // chunkDisplayName follows C Lua: "=name" and "@file" name themselves, and anything else is
 // source text, shown as its first line cut to fit.
 func chunkDisplayName(name string) string {

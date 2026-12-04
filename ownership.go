@@ -76,6 +76,7 @@ func NewState() *State {
 	}
 	state.thread = executionThread{State: state, instructionLimit: 1_000_000, frameLimit: 200_000}
 	state.current = &state.thread
+	state.resetCollectionParameters()
 	return state
 }
 

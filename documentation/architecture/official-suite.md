@@ -25,15 +25,14 @@ allocator, two that need gigabytes, and two that are modules.
 
 ## Record
 
-Six files of 26 finish: `big.lua`, `code.lua`, `math.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops
-the rest, by cause:
+Eight files of 26 finish: `big.lua`, `code.lua`, `gc.lua`, `gengc.lua`, `math.lua`, `tpack.lua`, `utf8.lua`,
+and `vararg.lua`. What stops the rest, by cause:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
 | `debug` functions | calls, closure, constructs, coroutine, db, goto, literals, sort | missing library |
 | `io`, `os` | attrib, cstack, errors, events, files, locals, strings | missing libraries |
 | `package` | bitwise, nextvar | missing library |
-| `collectgarbage` modes | gc, gengc | missing options |
 | Equal strings are one object | pm | difference, deliberate |
 
 Each file stops at its first obstacle, so more lie behind these. `errors.lua` checks about 250 error messages;

@@ -1,6 +1,10 @@
 package lua
 
-import "magisterai/lua/internal/bytecode"
+import (
+	"math"
+
+	"magisterai/lua/internal/bytecode"
+)
 
 type collectionPhase uint8
 
@@ -10,15 +14,11 @@ const (
 	collectionSweeping
 )
 
-// the pacing follows c lua's incremental collector. a cycle starts when the charge reaches
-// pausePercent of what survived the last cycle; each further stepBytes of allocation then buys
-// stepWork slots of marking or sweeping, so the collector finishes before the heap doubles.
-const (
-	pausePercent     = 250
-	minimumThreshold = 64 << 10
-	stepBytes        = 8 << 10
-	stepWork         = 4 * stepBytes / valueBytes
-)
+// the pacing follows c lua's incremental collector. a cycle starts when the charge reaches the
+// pause parameter's share of what survived the last cycle; each further stepBytes of allocation
+// then buys stepWork slots of marking or sweeping. with the default parameters the collector
+// finishes before the heap doubles.
+const minimumThreshold = 64 << 10
 
 // collectionCycle is the state an incremental cycle keeps between steps. outside a cycle every
 // slot is unmarked. while marking, a marked slot is live; the work list holds marked objects not
@@ -33,6 +33,13 @@ type collectionCycle struct {
 	sweptKind Kind
 	position  uint32
 	threshold uint64
+	// parameters are the encoded values collectgarbage("param") reads and writes. stepBytes and
+	// stepWork are derived from them.
+	parameters [parameterCount]uint8
+	stepBytes  uint64
+	stepWork   int
+	// generational is the mode a program asked for. it is a name: there is one collector.
+	generational bool
 }
 
 // SetAutomaticCollection enables or disables collection during Lua execution. It is enabled by
@@ -279,11 +286,7 @@ func (state *State) sweepStep(budget int) bool {
 		return false
 	}
 	cycle.phase = collectionPaused
-	cycle.threshold = max(minimumThreshold, state.memoryUsed/100*pausePercent)
-	if state.memoryLimit != 0 {
-		// start early enough that a cycle can finish before the limit is reached.
-		cycle.threshold = min(cycle.threshold, max(state.memoryUsed, state.memoryLimit/2))
-	}
+	cycle.threshold = state.pauseThreshold()
 	return true
 }
 
@@ -351,7 +354,7 @@ const maximumStepsPerPace = 64
 func (state *State) repay() {
 	steps := 1
 	debt := state.memoryUsed - min(state.memoryUsed, state.cycle.threshold)
-	if debt >= stepBytes && !state.cycle.stress {
+	if stepBytes := state.cycle.stepBytes; debt >= stepBytes && stepBytes != 0 && !state.cycle.stress {
 		steps = int(min(debt/stepBytes+1, maximumStepsPerPace))
 	}
 	for ; steps > 0 && !state.collecting; steps-- {
@@ -366,9 +369,15 @@ func (state *State) step() {
 	if state.collecting {
 		return
 	}
-	cycle, work := &state.cycle, stepWork
+	cycle := &state.cycle
+	work := cycle.stepWork
 	if cycle.stress {
 		work = 1
+	}
+	if work == 0 {
+		// a step size or multiplier of zero asks for a whole cycle in every step.
+		state.completeCycle()
+		return
 	}
 	switch cycle.phase {
 	case collectionPaused:
@@ -383,7 +392,21 @@ func (state *State) step() {
 			return
 		}
 	}
-	cycle.threshold = state.memoryUsed + stepBytes
+	cycle.threshold = state.memoryUsed + cycle.stepBytes
+}
+
+// completeCycle starts a cycle if none is under way and runs it to its end.
+func (state *State) completeCycle() {
+	cycle := &state.cycle
+	if cycle.phase == collectionPaused {
+		state.beginCycle()
+	}
+	if cycle.phase == collectionMarking {
+		cycle.tracer.drain(math.MaxInt)
+		state.finalizeAutomatically(state.finishMarking(true))
+	}
+	for !state.sweepStep(math.MaxInt) {
+	}
 }
 
 // maximumDeferredWarnings bounds the finalizer errors kept for the next Collect to report.

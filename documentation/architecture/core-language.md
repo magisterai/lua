@@ -90,9 +90,11 @@ When a metamethod turns out not to be callable, the message names it: `attempt t
   nothing itself. Setting a handler turns warnings on; `warn("@off")` and `warn("@on")` work as in C Lua. The
   message is built in host memory, so its length is charged to the instruction budget and must fit under the
   memory limit.
-- **`collectgarbage`** supports `collect`, `count`, `step`, `isrunning`, `stop`, `restart`, `incremental`,
-  `generational`, and `param`. There is one collector mode, and parameters can be read but not changed. `stop`
-  outlasts the call that made it; `SetAutomaticCollection(true)` undoes it.
+- **`collectgarbage`** supports every option of C Lua with its results: `collect`, `count`, `step`,
+  `isrunning`, `stop`, `restart`, `incremental`, `generational`, and `param`. The parameters of the incremental
+  collector take effect; the generational mode is a name over the same collector. See
+  [collection](collection.md). Inside a finalizer every option fails, as in C Lua. `stop` outlasts the call
+  that made it; `SetAutomaticCollection(true)` undoes it.
 - **`assert`** raises through the same path as `error`, so a string message gains the caller's position.
 
 Argument errors name the function as the caller wrote it; see [the string library](string-library.md).
@@ -176,4 +178,3 @@ the frame above is the callee of the call being waited for; no compiled program 
 - Constant folding and compile-time constants, which change two error messages; see `TODO.md`.
 - The os and io libraries, and `string.dump`.
 - Userdata.
-- `collectgarbage` cannot change collector parameters.

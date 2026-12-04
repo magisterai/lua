@@ -34,8 +34,8 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - `warn` delivers to a handler the host sets and writes nothing itself. Errors in finalizers are not warnings
   here: they are reported to the host through `CollectionStats.Warnings`.
 - `load` rejects binary chunks; there is no `string.dump`.
-- `collectgarbage` reports collector parameters but cannot change them, and has one collector mode: the
-  options `"incremental"` and `"generational"` are not accepted.
+- `collectgarbage` has one collector. `"generational"` is accepted as a mode name over the incremental
+  collector, and its three parameters are stored without effect.
 - `xpcall` runs its message handler after unwinding; C Lua runs it before, which a traceback could observe.
 
 ## Diagnostics

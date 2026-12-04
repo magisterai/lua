@@ -462,7 +462,7 @@ func TestLimitLowersTheCycleThreshold(test *testing.T) {
 		test.Fatal(err)
 	}
 	collectTestState(test, state)
-	if want := used / 100 * pausePercent; state.cycle.threshold != want {
+	if want := used / 2 * 5; state.cycle.threshold != want {
 		test.Fatalf("threshold %d without a limit, want %d", state.cycle.threshold, want)
 	}
 }
