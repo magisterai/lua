@@ -1,5 +1,7 @@
 package lua
 
+import "math"
+
 // Interpreter operands are live, same-state values established by checked host boundaries
 // and the verifier. Dynamic Lua types and key rules still need checking here.
 func (state *State) rawGet(tableValue, key Value) (Value, error) {
@@ -62,6 +64,31 @@ func (state *State) readConstant(tableValue, key Value, hint *uint32) (Value, er
 	if value.Kind() != NilKind || table.metatable.Kind() == NilKind {
 		return value, nil
 	}
+	return state.inheritedConstant(table, key, hint)
+}
+
+// inheritedConstant is inherited for an instruction's constant key, which is how a method is
+// found in a class. the receiver does not have the key, so its hint is free to remember where
+// the class keeps it; with the metatable remembering where its __index is, a method call hashes
+// only once, to learn the receiver has no such field.
+func (state *State) inheritedConstant(table *tableObject, key Value, hint *uint32) (Value, error) {
+	handler := state.indexHandler(&state.tables.at(table.metatable.index()).value)
+	if handler.Kind() != TableKind {
+		if handler.Kind() == NilKind {
+			return Nil(), nil
+		}
+		return Nil(), errMetamethod
+	}
+	class := &state.tables.at(handler.index()).value
+	slots := class.entries.slots
+	if index := int(*hint); index < len(slots) && slots[index].key == key && slots[index].value.Kind() != NilKind {
+		return slots[index].value, nil
+	}
+	if position := class.entries.find(key); position >= 0 && slots[position].value.Kind() != NilKind {
+		*hint = uint32(position)
+		return slots[position].value, nil
+	}
+	// not in the class's hash part: its array part, or further up the chain.
 	return state.inherited(table, key)
 }
 
@@ -132,10 +159,26 @@ func (state *State) stringIndex() Value {
 	return entries.slots[position].value
 }
 
+// indexHandler is a metatable's __index, found where it was found last when it is still there.
+func (state *State) indexHandler(metatable *tableObject) Value {
+	slots := metatable.entries.slots
+	if index := int(metatable.indexHint); index < len(slots) && slots[index].key == state.events[eventIndex] {
+		return slots[index].value
+	}
+	position := metatable.entries.find(state.events[eventIndex])
+	if position < 0 {
+		return Nil()
+	}
+	if position <= math.MaxUint16 {
+		metatable.indexHint = uint16(position)
+	}
+	return slots[position].value
+}
+
 // inherited follows a chain of __index tables for a canonical key missing from table.
 func (state *State) inherited(table *tableObject, key Value) (Value, error) {
 	for range maximumHandlerChain {
-		handler := state.tables.at(table.metatable.index()).value.get(state.events[eventIndex])
+		handler := state.indexHandler(&state.tables.at(table.metatable.index()).value)
 		if handler.Kind() == NilKind {
 			return Nil(), nil
 		}

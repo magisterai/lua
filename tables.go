@@ -22,7 +22,10 @@ type tableObject struct {
 	weakTracked      bool
 	finalizerTracked bool
 	// scripted marks a finalizer that calls lua, which an automatic cycle has to defer.
-	scripted       bool
+	scripted bool
+	// indexHint is the hash slot that held __index when this table was last asked for it as a
+	// metatable. it is checked before it is believed, so it is never wrong, only unhelpful.
+	indexHint      uint16
 	finalizer      Finalizer
 	finalizerOrder uint64
 }
