@@ -150,7 +150,19 @@ func (thread *executionThread) callHandler(handler Value, returnBase, expected i
 	top := thread.stackTop
 	thread.resizeStack(top + len(arguments))
 	copy(thread.stack[top:], arguments)
-	return thread.enter(handler, nil, top, len(arguments), returnBase, expected, false)
+	return thread.enterHandler(handler, top, len(arguments), returnBase, expected)
+}
+
+// enterHandler enters a metamethod. a lua function takes the entry a lua caller would use. a
+// host function keeps the general one: run in place, its results would bypass the continuation
+// of a comparison and could not be an open list.
+func (thread *executionThread) enterHandler(handler Value, arguments, count, returnBase, expected int) error {
+	if handler.Kind() == FunctionKind {
+		if thread.functions.at(handler.index()).value.routine != nil {
+			return thread.enterFixed(handler, arguments, count, returnBase, expected)
+		}
+	}
+	return thread.enter(handler, nil, arguments, count, returnBase, expected, false)
 }
 
 // enterCallable resolves __call: each handler receives the called value before the arguments.
@@ -169,6 +181,9 @@ func (thread *executionThread) enterCallable(callee Value, arguments, count, ret
 		thread.stack[top] = callee
 		arguments, count, callee = top, count+1, handler
 		if callee.Kind() == FunctionKind {
+			if !reuse {
+				return thread.enterHandler(callee, arguments, count, returnBase, expected)
+			}
 			return thread.enter(callee, nil, arguments, count, returnBase, expected, reuse)
 		}
 	}
@@ -182,6 +197,17 @@ var errResume = errors.New("resume execution")
 // result directly, so nothing in the instruction loop outlives this call: a recovered instruction
 // publishes its value here and resumes through run.
 func (thread *executionThread) recover(frame *callFrame, cause error) error {
+	// an operand that needs a metamethod is by far the usual reason to be here, and comparing
+	// errors is not free.
+	if cause == errMetamethod || cause == ErrNumberExpected || cause == ErrTableExpected {
+		err := thread.completeInstruction(frame, cause)
+		if err != ErrMemoryLimit || frame != &thread.frames[len(thread.frames)-1] {
+			return err
+		}
+		// the fallback itself ran into the limit, as a write to a table that has a metatable does
+		// when it grows the table. it gets the collection and the second attempt a plain write gets.
+		cause = err
+	}
 	if cause == errFinalize {
 		// every register is written back, so lua can be called here. the instruction has not
 		// allocated yet and runs again afterwards.
@@ -202,6 +228,11 @@ func (thread *executionThread) recover(frame *callFrame, cause error) error {
 		frame.instruction--
 		return errResume
 	}
+	return thread.completeInstruction(frame, cause)
+}
+
+// completeInstruction finishes the instruction through its fallback and asks for execution to go on.
+func (thread *executionThread) completeInstruction(frame *callFrame, cause error) error {
 	instruction := frame.routine.Instructions[frame.instruction-1]
 	result, restart, err := thread.fallback(frame, instruction, cause)
 	if err != nil {
@@ -218,12 +249,13 @@ func (thread *executionThread) recover(frame *callFrame, cause error) error {
 // with no applicable handler the original failure stands.
 func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.Instruction,
 	cause error) (result Value, restart bool, err error) {
-	if cause == ErrIntegerRepresentation {
-		return Nil(), false, thread.representationError(frame, instruction)
-	}
-	if cause != errMetamethod && cause != ErrNumberExpected && cause != ErrTableExpected &&
-		cause != ErrConcatenateOperands {
-		return Nil(), false, cause
+	if cause != errMetamethod {
+		if cause == ErrIntegerRepresentation {
+			return Nil(), false, thread.representationError(frame, instruction)
+		}
+		if cause != ErrNumberExpected && cause != ErrTableExpected && cause != ErrConcatenateOperands {
+			return Nil(), false, cause
+		}
 	}
 	register := func(operand int) Value { return thread.stack[frame.base+operand] }
 	destination := frame.base + instruction.Destination()
@@ -268,8 +300,8 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	case bytecode.Equal, bytecode.LessThan, bytecode.LessEqual, bytecode.CompareJump:
 		return thread.compareFallback(frame, instruction, cause)
 	}
-	event, arithmetic := arithmeticEvents[operation]
-	if !arithmetic || cause == errMetamethod {
+	event := arithmeticEventTable[operation]
+	if event == eventCount || cause == errMetamethod {
 		return Nil(), false, operandError(cause)
 	}
 	handler := thread.eitherHandler(left, right, event)
@@ -294,6 +326,18 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	}
 	return Nil(), true, thread.callHandler(handler, destination, 1, left, right)
 }
+
+// arithmeticEventTable is arithmeticEvents by operation, for the fallback: eventCount where an
+// operation has no arithmetic metamethod.
+var arithmeticEventTable = func() (table [256]metaEvent) {
+	for operation := range table {
+		table[operation] = eventCount
+	}
+	for operation, event := range arithmeticEvents {
+		table[operation] = event
+	}
+	return table
+}()
 
 var arithmeticEvents = map[bytecode.Operation]metaEvent{
 	bytecode.Add: eventAdd, bytecode.AddConstant: eventAdd, bytecode.Subtract: eventSubtract,
@@ -392,7 +436,12 @@ func operandError(cause error) error {
 func (thread *executionThread) indexFallback(frame *callFrame, register int, container, key Value,
 	destination int, cause error) (Value, bool, error) {
 	for step := range maximumHandlerChain {
-		handler := thread.handler(container, eventIndex)
+		handler := Nil()
+		if container.Kind() != TableKind {
+			handler = thread.handler(container, eventIndex)
+		} else if metatable := thread.tables.at(container.index()).value.metatable; metatable.Kind() != NilKind {
+			handler = thread.indexHandler(&thread.tables.at(metatable.index()).value)
+		}
 		if container.Kind() == TableKind {
 			value, err := thread.rawGet(container, key)
 			if err != nil || value.Kind() != NilKind || handler.Kind() == NilKind {

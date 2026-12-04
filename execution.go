@@ -481,7 +481,12 @@ activation:
 			}
 			if err != nil {
 				thread.remaining, frame.instruction = remaining, position
-				return 0, 0, thread.recover(frame, err)
+				// a fallback that completed the instruction, or entered a handler for it, goes on
+				// from the innermost frame without leaving the loop.
+				if err = thread.recover(frame, err); err == errResume {
+					continue activation
+				}
+				return 0, 0, err
 			}
 			// publish a result only after success: the destination may be a captured local.
 			registers[destination] = result
