@@ -36,6 +36,38 @@ survives releasing its `LoadedProgram`; it keeps its loaded code/constants and c
 closures from the same program can be reclaimed independently. `LoadedProgram.Function` rejects nested functions
 that require captures: execute their enclosing function to create those closures.
 
+## What a script can reach
+
+A script reaches exactly what its host puts in its environment, and nothing is there by default. The host makes
+a table, opens the libraries it wants into it, and loads the program with it:
+
+```go
+environment, _ := state.NewTable(0)
+state.OpenBase(environment)               // the runtime's own: pcall, pairs, tostring, ...
+library.OpenString(state, environment)    // each of the others is a call of its own
+library.OpenMath(state, environment)
+loaded, _ := state.LoadWithEnvironment(program, environment)
+```
+
+From there the environment is an ordinary table that the host edits with `State.Get`, `State.Set` and
+`State.Next` before any script runs:
+
+- **Withhold a function** by setting its field to nil, in the environment or inside a library's table. Removing
+  `load` leaves a script no way to compile text; removing `string.rep` removes the method `s:rep` with it,
+  because the library's table is where string methods are found.
+- **Keep an allow-list** by walking the environment with `State.Next` and removing every name not on it.
+- **Replace a function** with a host function of the same name, as a host does for `print` or `collectgarbage`.
+  `State.SetOutput` redirects the base library's own `print`.
+- **Protect the string metatable** by setting its `__metatable` field, which `State.Metatable` of any string
+  reaches. `getmetatable("")` then returns that field and `setmetatable` refuses.
+- **Give each script its own globals** by copying the prepared environment into a new table for each, with
+  `_G` pointing at the copy. The library tables stay shared unless the host copies them too.
+
+Two things are per state and not per environment. String methods and string arithmetic are installed for every
+string of the state once any environment opens the string library; a script that must not have them needs a
+state in which the library was never opened. And the limits on instructions, call depth and memory are the
+state's. `library/environment_test.go` builds such an environment and checks what a script in it can reach.
+
 ## Compiler boundaries
 
 The syntax package handles bytes, tokens, source positions, and a bounded syntax tree. It does not import the
@@ -70,8 +102,8 @@ combine comparison and control flow, with a second word for the full branch disp
 255 fall back to ordinary register operands, preserving the full 65,536-entry constant pool.
 While loops test at the bottom with an initial jump to the test, giving the numeric workload three dispatched
 instructions per iteration. There is no loop-constant scan, persistent hoisting window, or compilation retry.
-Operator dispatch uses switches instead of constructing maps for every expression. Parser token kinds remain
-strings; changing that representation is deferred until compilation profiles justify the extra parser churn.
+Token kinds, operators, literal kinds and attributes are enumerations. The parser finds how a token binds, and
+the compiler the instruction an operator compiles to, by indexing a table with them.
 
 Differential cases verify C Lua's observable behavior when a call mutates a local used elsewhere in an expression,
 and when a closure observes a local after failed assignment. The compiler does not have a general optimizing
