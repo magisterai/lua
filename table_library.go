@@ -213,6 +213,9 @@ func tableCreate(call CallContext) (int, error) {
 	if hashed < 0 || hashed > math.MaxInt32 {
 		return 0, call.argumentError(2, "out of range")
 	}
+	if hashed > 1<<30 {
+		return 0, &runtimeError{message: "table overflow", cause: ErrStringTooLarge}
+	}
 	if array > maximumArraySlots || hashed > maximumArraySlots {
 		return 0, errNotEnoughMemory
 	}

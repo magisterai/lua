@@ -143,7 +143,7 @@ func init() {
 		message(`table.sort({{}, {}})`), message(`table.sort({3, 2, 1}, function() error("in comparison", 0) end)`),
 		message(`local t = {}; for i = 1, 50 do t[i] = i end; table.sort(t, function(a, b) return true end)`),
 		message(`table.sort(setmetatable({}, {__len = function() return math.maxinteger end}))`),
-		message(`table.create()`), message(`table.create(-1)`),
+		message(`table.create(0, (1 << 31) - 2)`), message(`table.create()`), message(`table.create(-1)`),
 		message(`table.create(1, -1)`), message(`table.create(2^40)`),
 		message(`table.create({})`), message(`table.create(1, 2^40)`), message(`table.create(1.5)`),
 		message(`table.insert(setmetatable({}, {__len = function() return "x" end}), 1)`),
