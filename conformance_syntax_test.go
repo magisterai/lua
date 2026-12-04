@@ -88,6 +88,15 @@ func init() {
 			return pcall(function() `+body+` end)`)
 	}
 	conformanceSources["syntax"] = chunks
+	// a return statement lists at most 254 values, as in the reference, whose message goes on to
+	// say what token the statement was near.
+	conformanceSources["limits of a statement"] = []string{
+		`local f, m = load("return 10" .. string.rep(",10", 254))
+			return f, m:find("too many returns (limit is 255) in main function", 1, true) ~= nil`,
+		`local f, m = load("local function g() return 10" .. string.rep(",10", 254) .. " end")
+			return f, m:find("too many returns (limit is 255) in function at line 1", 1, true) ~= nil`,
+		`return #{load("return 10" .. string.rep(",10", 253))()}`,
+	}
 }
 
 // quoteLua writes text as a Lua string literal that any byte survives.

@@ -47,6 +47,7 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   constant, a `goto` without a label) is found only after the whole chunk has parsed, so a chunk with such an
   error followed by a syntax error reports the syntax error; C Lua reports whichever comes first.
 - **Limits on a function** (registers, captured variables, nesting) are reported in this runtime's own words.
+  The limit on the values of a `return` is the reference's, without the token its message ends with.
 - **Tracebacks for a host.** A script takes a traceback with `xpcall` and `debug.traceback`. An error that
   reaches the host carries one position, not a stack, and the host has no message handler of its own to set.
 
