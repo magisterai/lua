@@ -34,7 +34,7 @@ func countArrayIndex(key Value, histogram *[maximumArrayBits + 1]int) int {
 func (table *tableObject) partitionSizes(incoming Value) (int, int, int) {
 	var histogram [maximumArrayBits + 1]int
 	largest := countArrayIndex(incoming, &histogram)
-	count := table.entries.live + 1
+	count := int(table.entries.live) + 1
 	for exponent, start := 0, 0; start < len(table.array); exponent++ {
 		end := min(1<<exponent, len(table.array))
 		present := 0
@@ -94,7 +94,7 @@ func (table *tableObject) repartition(incoming Value) {
 		copy(table.array, previousArray)
 	}
 	if arraySize >= len(previousArray) && incoming.Kind() == IntegerKind && incoming.payload-1 < uint64(arraySize) &&
-		hashCount == previousEntries.live && hashSize == len(previousEntries.slots) &&
+		hashCount == int(previousEntries.live) && hashSize == len(previousEntries.slots) &&
 		previousEntries.used == previousEntries.live {
 		// Only the incoming key enters the array; no existing hash entry moves. Reuse
 		// unchanged hash storage rather than copying it just to add an array element.

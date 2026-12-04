@@ -24,7 +24,8 @@ it is not a promise of identical layouts for different insertion orders.
 When eight slots can hold every entry, the initial array reservation matches the hash part's minimum slot count
 at half its backing-storage cost. Small mixed tables retain compact arrays instead of that reservation.
 Histogram counts include every key covered by it. Consecutive appends with
-no live hashed entries keep the ordinary amortized slice-append path and avoid a histogram scan. The first
+no live hashed entries extend the array directly, growing a full one of 256 slots or more to the next power of
+two, and avoid a histogram scan. The first
 key ineligible for array storage also allocates hash storage directly, without scanning a preallocated array.
 
 The selected array size is bounded by 2^24 slots, matching the existing array-capacity limit. Larger keys remain

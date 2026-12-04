@@ -154,5 +154,31 @@ func init() {
 		message(`local insert = table.insert; insert(5, 1)`), message(`local t = {f = table.concat}; t:f({})`),
 		`return pcall(table.concat)`, `return pcall(table.insert, {}, 5, 1)`, `return pcall(table.unpack, {}, 1, 1e8)`,
 		`return pcall(table.sort, {1, "x"})`, `return pcall(table.remove, {}, 3)`,
+		// appends, with spare storage in the array part, while the next index is or was hashed.
+		`local function dump(t)
+				local keys = {}
+				for key, value in pairs(t) do keys[#keys + 1] = tostring(key) .. "=" .. tostring(value) end
+				table.sort(keys); return table.concat(keys, " ") .. " #" .. #t
+			end
+			local out = {}
+			local t = {}; for index = 1, 5 do t[#t + 1] = index end
+			t.x = 1; t[6] = "a"; out[1] = dump(t); t[6] = "b"; out[2] = dump(t); t[6] = nil; out[3] = dump(t)
+			t[#t + 1] = "c"; t[#t + 1] = "d"; out[4] = dump(t); t.x = nil; t[#t + 1] = "e"; out[5] = dump(t)
+			t[#t + 1] = nil; out[6] = dump(t); t[#t] = nil; t[#t + 1] = "f"; out[7] = dump(t)
+			return table.concat(out, " | ")`,
+		`local t, out = {}, {}
+			for index = 1, 40 do
+				t[#t + 1] = index
+				if index % 7 == 0 then t[#t] = nil; t[#t] = nil end
+				out[#out + 1] = #t
+			end
+			local sum = 0; for _, value in pairs(t) do sum = sum + (tonumber(value) or 1000) end
+			return table.concat(out, " "), sum`,
+		`local t = table.create(64); local out = {}
+			for index = 1, 70 do t[#t + 1] = index end; out[1] = #t
+			for index = 70, 60, -1 do t[index] = nil end; out[2] = #t
+			t[#t + 1] = "x"; out[3] = #t .. t[#t]; t[1] = nil; out[4] = #t >= 59
+			local empty = {}; out[5] = #empty; empty[1] = nil; out[6] = #empty; empty[#empty + 1] = 1; out[7] = #empty
+			return table.concat(out, " ", 1, 3), out[4], out[5], out[6], out[7]`,
 	}
 }

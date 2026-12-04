@@ -3,6 +3,8 @@ package lua
 import (
 	"errors"
 	"math"
+	"math/bits"
+	"slices"
 )
 
 var (
@@ -25,7 +27,10 @@ type tableObject struct {
 	scripted bool
 	// indexHint is the hash slot that held __index when this table was last asked for it as a
 	// metatable. it is checked before it is believed, so it is never wrong, only unhelpful.
-	indexHint      uint16
+	indexHint uint16
+	// lengthHint is the border last found inside the array part. like indexHint it is checked
+	// before it is believed: a program that appends finds its border one past the last one.
+	lengthHint     uint32
 	finalizer      Finalizer
 	finalizerOrder uint64
 }
@@ -156,7 +161,13 @@ func (table *tableObject) set(key, value Value) {
 	}
 	if key.Kind() == IntegerKind && key.payload == uint64(len(table.array))+1 &&
 		len(table.array) < maximumArraySlots && table.entries.live == 0 && value.Kind() != NilKind {
-		// A consecutive append with no hashed entries needs neither a scan nor migration.
+		// A consecutive append with no hashed entries needs neither a scan nor migration. a
+		// small array is left to go's own growth, which doubles it. a large one would grow by a
+		// quarter and be copied several times over while it is filled, so it goes to the next
+		// power of two, as the reference's does.
+		if length := len(table.array); length == cap(table.array) && length >= 256 {
+			table.array = slices.Grow(table.array, min(1<<bits.Len(uint(length)), maximumArraySlots)-length)
+		}
 		table.array = append(table.array, value)
 		return
 	}
@@ -167,7 +178,7 @@ func (table *tableObject) set(key, value Value) {
 	if value.Kind() == NilKind {
 		return
 	}
-	if (table.entries.used+1)*4 >= len(table.entries.slots)*3 {
+	if (int(table.entries.used)+1)*4 >= len(table.entries.slots)*3 {
 		table.repartition(key)
 		if slot := table.arraySlot(key); slot != nil {
 			*slot = value

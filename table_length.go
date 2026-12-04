@@ -8,6 +8,18 @@ import "math"
 func (table *tableObject) length() int64 {
 	lower, upper := int64(0), int64(len(table.array))
 	if upper > 0 && table.array[upper-1].Kind() == NilKind {
+		// the last slot is empty, so a border lies below it, and every index tried here has a
+		// slot after it. the hint is a border if its slot is filled and the next is not.
+		if hint := int64(table.lengthHint); hint < upper && (hint == 0 || table.array[hint-1].Kind() != NilKind) {
+			if table.array[hint].Kind() == NilKind {
+				return hint
+			}
+			if table.array[hint+1].Kind() == NilKind {
+				table.lengthHint = uint32(hint + 1)
+				return hint + 1
+			}
+			lower = hint + 1
+		}
 		for upper-lower > 1 {
 			middle := lower + (upper-lower)/2
 			if table.array[middle-1].Kind() == NilKind {
@@ -16,7 +28,14 @@ func (table *tableObject) length() int64 {
 				lower = middle
 			}
 		}
+		if lower <= math.MaxUint32 {
+			table.lengthHint = uint32(lower)
+		}
 		return lower
+	}
+	if len(table.entries.slots) == 0 {
+		// nothing is hashed, so nothing lies past the array part.
+		return upper
 	}
 	// the probe doubles with a random low bit, as the reference's does. plain doubling finds
 	// every key of a table whose keys are the powers of two, and reports a border near 2^62.

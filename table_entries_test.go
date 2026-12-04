@@ -20,7 +20,7 @@ func TestHashTableAgainstMap(test *testing.T) {
 			expected[key] = value
 		}
 		table.set(key, value)
-		if table.entries.live != len(expected) {
+		if int(table.entries.live) != len(expected) {
 			test.Fatal("entry count differs")
 		}
 		for range 4 {

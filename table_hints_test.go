@@ -23,7 +23,7 @@ func TestHintedWritesKeepTableCounts(test *testing.T) {
 			live++
 		}
 	}
-	if live != 2 || object.entries.live != live {
+	if live != 2 || int(object.entries.live) != live {
 		test.Fatalf("the table counts %d live entries and holds %d", object.entries.live, live)
 	}
 }

@@ -49,7 +49,7 @@ func checkPartitionContents(test testing.TB, state *State, table Value, expected
 			}
 		}
 	}
-	if live != object.entries.live {
+	if live != int(object.entries.live) {
 		test.Fatal("hash occupancy differs from live entries")
 	}
 }

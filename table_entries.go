@@ -13,8 +13,10 @@ type tableEntry struct{ key, value Value }
 type tableEntries struct {
 	slots []tableEntry
 	seed  uint64
-	live  int
-	used  int
+	// a hash part has at most 2^30 slots, so its counts fit in half a word each. that leaves
+	// the table room for its hints without growing.
+	live int32
+	used int32
 }
 
 func (entries *tableEntries) position(key Value) int {

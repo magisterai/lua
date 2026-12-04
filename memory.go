@@ -130,6 +130,13 @@ func (state *State) store(table *tableObject, key, value Value) error {
 		*slot = value
 		return nil
 	}
+	if length := len(table.array); key.Kind() == IntegerKind && key.payload == uint64(length)+1 &&
+		length < cap(table.array) && table.entries.live == 0 && value.Kind() != NilKind {
+		// an append into storage already charged for: set's own rule, without the accounting.
+		table.array = table.array[:length+1]
+		table.array[length] = value
+		return nil
+	}
 	before := table.footprint()
 	table.set(key, value)
 	if after := table.footprint(); after != before {
