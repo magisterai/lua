@@ -57,7 +57,7 @@ func TestPackWorkIsBudgeted(test *testing.T) {
 
 func TestPackUnderCollection(test *testing.T) {
 	state := newTestState(test)
-	state.cycle.stress = true
+	state.collection.stress = true
 	function := librarySource(test, state, `local out = {}
 		for round = 1, 150 do
 			local packed = string.pack("<i4 z s2 d c4", round, "z" .. round, "s" .. round, round / 2, "pad")

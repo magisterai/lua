@@ -22,11 +22,11 @@ func (state *State) OpenUTF8(environment Value) error {
 		return err
 	}
 	functions := &state.tables.at(library.index()).value
-	if state.utf8.strict.Kind() == NilKind {
-		if state.utf8.strict, err = state.NewHostFunction(utf8Next(true)); err != nil {
+	if state.libraries.utf8.strict.Kind() == NilKind {
+		if state.libraries.utf8.strict, err = state.NewHostFunction(utf8Next(true)); err != nil {
 			return err
 		}
-		if state.utf8.lax, err = state.NewHostFunction(utf8Next(false)); err != nil {
+		if state.libraries.utf8.lax, err = state.NewHostFunction(utf8Next(false)); err != nil {
 			return err
 		}
 	}
@@ -299,9 +299,9 @@ func utf8Codes(call CallContext) (int, error) {
 	if continuation(byteAt(text, 0)) {
 		return 0, call.argumentError(1, invalidUTF8)
 	}
-	iterator := call.thread.utf8.strict
+	iterator := call.thread.libraries.utf8.strict
 	if call.argument(1).Truth() {
-		iterator = call.thread.utf8.lax
+		iterator = call.thread.libraries.utf8.lax
 	}
 	return call.setResults(iterator, call.argument(0), Integer(0))
 }

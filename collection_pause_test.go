@@ -55,7 +55,7 @@ func BenchmarkCollectionPause(benchmark *testing.B) {
 					state.step()
 					longest[iteration] = max(longest[iteration], time.Since(start))
 					steps++
-					if state.cycle.phase == collectionPaused {
+					if state.collection.phase == collectionPaused {
 						break
 					}
 				}
@@ -97,12 +97,12 @@ func TestLargeTablesAreTraversedInSteps(test *testing.T) {
 		step   func(state *State) bool
 	}{
 		"drain": {100, func(state *State) bool {
-			state.cycle.tracer.drain(100)
-			return !state.cycle.tracer.idle()
+			state.collection.tracer.drain(100)
+			return !state.collection.tracer.idle()
 		}},
 		"step": {defaultStepWork, func(state *State) bool {
 			state.step()
-			return state.cycle.phase == collectionMarking
+			return state.collection.phase == collectionMarking
 		}},
 	}
 	for name, driver := range drivers {
@@ -204,7 +204,7 @@ func TestInterruptedTraversalSurvivesTableChanges(test *testing.T) {
 		"a collection is abandoned": func(test *testing.T, state *State, large Value) {
 			state.abandonCycle()
 			state.beginCycle()
-			state.cycle.tracer.drain(700)
+			state.collection.tracer.drain(700)
 		},
 		"nothing": func(*testing.T, *State, Value) {},
 	}
@@ -222,17 +222,17 @@ func TestInterruptedTraversalSurvivesTableChanges(test *testing.T) {
 					test.Fatal("the fixture's entries must all be hashed")
 				}
 				state.beginCycle()
-				state.cycle.tracer.drain(progress)
-				if state.cycle.tracer.partial.table != large {
+				state.collection.tracer.drain(progress)
+				if state.collection.tracer.partial.table != large {
 					test.Fatal("the fixture did not interrupt the large table's traversal")
 				}
 				change(test, state, large)
-				for !state.cycle.tracer.idle() {
-					state.cycle.tracer.drain(50)
+				for !state.collection.tracer.idle() {
+					state.collection.tracer.drain(50)
 				}
 				finishCycle(state)
 				verifyHeap(test, state)
-				if state.cycle.tracer.partial.table.Kind() != NilKind {
+				if state.collection.tracer.partial.table.Kind() != NilKind {
 					test.Fatal("a finished cycle kept a partial traversal")
 				}
 			})

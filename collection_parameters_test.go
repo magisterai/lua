@@ -7,12 +7,12 @@ import (
 // the three parameters of the incremental collector are not only stored: they pace it.
 func TestCollectionParametersPaceTheCollector(test *testing.T) {
 	state := newTestState(test)
-	if cycle := &state.cycle; cycle.stepBytes != 9600 || cycle.stepWork != defaultStepWork || cycle.generational {
+	if cycle := &state.collection; cycle.stepBytes != 9600 || cycle.stepWork != defaultStepWork || cycle.generational {
 		test.Fatalf("defaults: a step every %d bytes doing %d slots", cycle.stepBytes, cycle.stepWork)
 	}
 	collectTestState(test, state)
-	if state.cycle.threshold != minimumThreshold {
-		test.Fatalf("threshold %d for a nearly empty heap, want the floor", state.cycle.threshold)
+	if state.collection.threshold != minimumThreshold {
+		test.Fatalf("threshold %d for a nearly empty heap, want the floor", state.collection.threshold)
 	}
 	// enough live data that the floor on the threshold does not hide the pause.
 	held := newTestTable(test, state, 0)
@@ -30,8 +30,8 @@ func TestCollectionParametersPaceTheCollector(test *testing.T) {
 		collectTestState(test, state)
 		used, _ := state.MemoryUsage()
 		want := used * uint64(pause) / 100
-		if state.cycle.threshold != want || used < minimumThreshold {
-			test.Fatalf("pause %d: threshold %d with %d bytes live, want %d", pause, state.cycle.threshold, used, want)
+		if state.collection.threshold != want || used < minimumThreshold {
+			test.Fatalf("pause %d: threshold %d with %d bytes live, want %d", pause, state.collection.threshold, used, want)
 		}
 	}
 	steps := compileControlSource(test, state, `collectgarbage("param", "stepsize", 30000)
@@ -40,14 +40,15 @@ func TestCollectionParametersPaceTheCollector(test *testing.T) {
 		test.Fatal(err)
 	}
 	// 30000 is kept as 28800, the nearest value the reference's encoding holds.
-	if cycle := &state.cycle; cycle.stepBytes != 28800 || cycle.stepWork != 4*28800/8 {
+	if cycle := &state.collection; cycle.stepBytes != 28800 || cycle.stepWork != 4*28800/8 {
 		test.Fatalf("a step every %d bytes doing %d slots", cycle.stepBytes, cycle.stepWork)
 	}
 	collectTestState(test, state)
 	state.step()
 	state.step()
-	if used, _ := state.MemoryUsage(); state.cycle.phase == collectionPaused || state.cycle.threshold != used+28800 {
-		test.Fatalf("after a step the next is due at %d with %d bytes charged", state.cycle.threshold, used)
+	used, _ := state.MemoryUsage()
+	if state.collection.phase == collectionPaused || state.collection.threshold != used+28800 {
+		test.Fatalf("after a step the next is due at %d with %d bytes charged", state.collection.threshold, used)
 	}
 	// with a multiplier of zero one step is a whole cycle, from wherever the collector stood.
 	whole := compileControlSource(test, state, `collectgarbage("stop"); collectgarbage()
@@ -58,8 +59,8 @@ func TestCollectionParametersPaceTheCollector(test *testing.T) {
 	if err != nil || len(values) != 2 || !values[0].Truth() || !values[1].Truth() {
 		test.Fatalf("got %v: %v", values, err)
 	}
-	if state.cycle.phase != collectionPaused || state.cycle.stepWork != 0 {
-		test.Fatalf("phase %d after whole-cycle steps", state.cycle.phase)
+	if state.collection.phase != collectionPaused || state.collection.stepWork != 0 {
+		test.Fatalf("phase %d after whole-cycle steps", state.collection.phase)
 	}
 	verifyHeap(test, state)
 }
@@ -111,7 +112,7 @@ func TestGenerationalModeIsAName(test *testing.T) {
 	requireText(test, state, values[0], "incremental")
 	requireText(test, state, values[4], "generational")
 	requireText(test, state, values[5], "incremental")
-	if values[1].Truth() || !values[2].Truth() || values[3] != Integer(2) || state.cycle.generational {
+	if values[1].Truth() || !values[2].Truth() || values[3] != Integer(2) || state.collection.generational {
 		test.Fatalf("step %v, cleared %v, finalized %v", values[1].Truth(), values[2].Truth(), values[3])
 	}
 }

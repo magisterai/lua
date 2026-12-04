@@ -17,11 +17,11 @@ func (state *State) OpenBase(environment Value) error {
 	if err != nil {
 		return err
 	}
-	if state.iterators.next.Kind() == NilKind {
-		if state.iterators.next, err = state.NewHostFunction(baseNext); err != nil {
+	if state.libraries.iterators.next.Kind() == NilKind {
+		if state.libraries.iterators.next, err = state.NewHostFunction(baseNext); err != nil {
 			return err
 		}
-		if state.iterators.array, err = state.NewHostFunction(baseArrayNext); err != nil {
+		if state.libraries.iterators.array, err = state.NewHostFunction(baseArrayNext); err != nil {
 			return err
 		}
 	}
@@ -35,14 +35,14 @@ func (state *State) OpenBase(environment Value) error {
 	}); err != nil {
 		return err
 	}
-	state.globals = environment
+	state.libraries.globals = environment
 	if err := state.store(table, state.intern("_G"), environment); err != nil {
 		return err
 	}
 	if err := state.store(table, state.intern("_VERSION"), state.intern("Lua 5.5")); err != nil {
 		return err
 	}
-	return state.store(table, state.intern("next"), state.iterators.next)
+	return state.store(table, state.intern("next"), state.libraries.iterators.next)
 }
 
 type libraryFunction struct {
@@ -68,8 +68,8 @@ func (state *State) openLibrary(environment Value, name string, functions []libr
 
 // install creates a library's functions in a table and records the name each is known by.
 func (state *State) install(table *tableObject, prefix string, functions []libraryFunction) error {
-	if state.functionNames == nil {
-		state.functionNames = make(map[Value]string)
+	if state.libraries.functionNames == nil {
+		state.libraries.functionNames = make(map[Value]string)
 	}
 	for _, entry := range functions {
 		function, err := state.NewHostFunction(entry.function)
@@ -79,7 +79,7 @@ func (state *State) install(table *tableObject, prefix string, functions []libra
 		if err := state.store(table, state.intern(entry.name), function); err != nil {
 			return err
 		}
-		state.functionNames[function] = prefix + entry.name
+		state.libraries.functionNames[function] = prefix + entry.name
 	}
 	return nil
 }
@@ -116,14 +116,14 @@ func basePairs(call CallContext) (int, error) {
 		return 0, call.argumentError(1, "value expected")
 	}
 	// like C Lua, pairs does not look at what it was given: next reports a value that is no table.
-	return call.setResults(call.thread.iterators.next, table, Nil())
+	return call.setResults(call.thread.libraries.iterators.next, table, Nil())
 }
 
 func baseArrayPairs(call CallContext) (int, error) {
 	if call.argumentCount == 0 {
 		return 0, call.argumentError(1, "value expected")
 	}
-	return call.setResults(call.thread.iterators.array, call.Argument(0), Integer(0))
+	return call.setResults(call.thread.libraries.iterators.array, call.Argument(0), Integer(0))
 }
 
 func baseArrayNext(call CallContext) (int, error) {

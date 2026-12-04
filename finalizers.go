@@ -22,10 +22,10 @@ func (state *State) markForFinalization(tableValue Value, table, metatable *tabl
 	if table.finalizer != nil || metatable.get(state.events[eventFinalize]).Kind() == NilKind {
 		return
 	}
-	state.finalizerOrder++
-	table.finalizer, table.finalizerOrder, table.scripted = scriptedFinalizer, state.finalizerOrder, true
+	state.collection.finalizerOrder++
+	table.finalizer, table.finalizerOrder, table.scripted = scriptedFinalizer, state.collection.finalizerOrder, true
 	if !table.finalizerTracked {
-		state.finalizerTables = append(state.finalizerTables, tableValue)
+		state.collection.finalizerTables = append(state.collection.finalizerTables, tableValue)
 		table.finalizerTracked = true
 	}
 }
@@ -55,23 +55,23 @@ func (thread *executionThread) callFinalizer(value Value) (warning, interruption
 // runQueuedFinalizers runs the __gc handlers an automatic cycle found. the collector does not
 // step while a handler runs, as in C Lua, so a handler cannot start another round of them.
 func (thread *executionThread) runQueuedFinalizers() error {
-	if thread.collecting {
+	if thread.collection.running {
 		return nil
 	}
-	for len(thread.finalizeQueue) != 0 {
-		value := thread.finalizeQueue[0]
-		thread.finalizeQueue = thread.finalizeQueue[1:]
-		thread.collecting = true
+	for len(thread.collection.finalizeQueue) != 0 {
+		value := thread.collection.finalizeQueue[0]
+		thread.collection.finalizeQueue = thread.collection.finalizeQueue[1:]
+		thread.collection.running = true
 		warning, interruption := thread.callFinalizer(value)
-		thread.collecting = false
-		thread.deferred.Finalized++
+		thread.collection.running = false
+		thread.collection.deferred.Finalized++
 		if interruption != nil {
 			return interruption
 		}
-		if warning != nil && len(thread.deferred.Warnings) < maximumDeferredWarnings {
-			thread.deferred.Warnings = append(thread.deferred.Warnings, warning)
+		if warning != nil && len(thread.collection.deferred.Warnings) < maximumDeferredWarnings {
+			thread.collection.deferred.Warnings = append(thread.collection.deferred.Warnings, warning)
 		}
 	}
-	thread.finalizeQueue = nil
+	thread.collection.finalizeQueue = nil
 	return nil
 }

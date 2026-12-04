@@ -31,8 +31,8 @@ func (state *State) OpenMath(environment Value) error {
 			return err
 		}
 	}
-	if state.random == (randomState{}) {
-		state.random.seed(rand.Uint64(), 0)
+	if state.libraries.random == (randomState{}) {
+		state.libraries.random.seed(rand.Uint64(), 0)
 	}
 	return nil
 }

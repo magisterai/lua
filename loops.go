@@ -131,7 +131,7 @@ func (thread *executionThread) iterate(first, variables int) (entered bool, err 
 	key, value, stepped := Nil(), Nil(), false
 	switch {
 	case iterator.Kind() != FunctionKind:
-	case iterator == thread.iterators.array && control.Kind() == IntegerKind:
+	case iterator == thread.libraries.iterators.array && control.Kind() == IntegerKind:
 		key = Integer(int64(control.payload) + 1)
 		if value, err = thread.read(subject, key, false); err == nil {
 			stepped = true
@@ -139,7 +139,7 @@ func (thread *executionThread) iterate(first, variables int) (entered bool, err 
 				key = Nil()
 			}
 		}
-	case iterator == thread.iterators.next:
+	case iterator == thread.libraries.iterators.next:
 		var found bool
 		if key, value, found, err = thread.Next(subject, control); err == nil {
 			stepped = true

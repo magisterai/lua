@@ -145,7 +145,7 @@ func TestStringLibraryUnderCollection(test *testing.T) {
 			retained[index], _ = reference.Text(value)
 		}
 		state := newTestState(test)
-		state.cycle.stress = true
+		state.collection.stress = true
 		values, err := state.Call(stringSource(test, state, source, nil), nil, nil)
 		if err != nil || len(values) != len(expected) {
 			test.Fatalf("%d results: %v", len(values), err)
@@ -242,7 +242,7 @@ func TestRebuiltStringsSurviveTheSweep(test *testing.T) {
 	run(`local built = ("rebuilt text"):upper(); built = ("x %d"):format(7); built = ("abc"):gsub("b", "Q")`)
 	// the three strings built above are garbage, marked by nothing, and not yet swept.
 	state.beginCycle()
-	state.cycle.tracer.drain(1 << 30)
+	state.collection.tracer.drain(1 << 30)
 	state.finishMarking(false)
 	run(`holder[1] = ("rebuilt text"):upper(); holder[2] = ("x %d"):format(7); holder[3] = ("abc"):gsub("b", "Q")`)
 	for !state.sweepStep(1 << 30) {

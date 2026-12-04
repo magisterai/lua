@@ -7,8 +7,8 @@ import "strings"
 func (call CallContext) newMatcher(source, pattern string) *patternMatcher {
 	state := call.thread.State
 	var matcher *patternMatcher
-	if last := len(state.matchers) - 1; last >= 0 {
-		matcher, state.matchers = state.matchers[last], state.matchers[:last]
+	if last := len(state.libraries.matchers) - 1; last >= 0 {
+		matcher, state.libraries.matchers = state.libraries.matchers[last], state.libraries.matchers[:last]
 	} else {
 		matcher = new(patternMatcher)
 	}
@@ -25,7 +25,7 @@ func (call CallContext) endMatching(matcher *patternMatcher, count *int, err *er
 	thread := call.thread
 	thread.remaining -= min(thread.remaining, matcher.steps/stepsPerUnit)
 	matcher.source, matcher.pattern = "", ""
-	thread.matchers = append(thread.matchers, matcher)
+	thread.libraries.matchers = append(thread.libraries.matchers, matcher)
 	if recovered := recover(); recovered != nil {
 		failure, expected := recovered.(*patternFailure)
 		if !expected {

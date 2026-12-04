@@ -38,7 +38,7 @@ func TestHostAllocationsAreCollected(test *testing.T) {
 			test.Run(name+" "+mode, func(test *testing.T) {
 				limit := uint64(256 << 10)
 				state := limitedState(test, limit)
-				state.cycle.stress = mode == "stressed"
+				state.collection.stress = mode == "stressed"
 				if mode == "paced" {
 					if err := state.SetMemoryLimit(0); err != nil {
 						test.Fatal(err)
@@ -60,7 +60,7 @@ func TestHostAllocationsAreCollected(test *testing.T) {
 					for index = 1, 20000 do last = make() end
 					return last ~= nil`, map[string]Value{"make": host})
 				if mode == "emergency" {
-					state.cycle.threshold = 1 << 60
+					state.collection.threshold = 1 << 60
 				}
 				values, err := state.Call(function, nil, nil)
 				requireResults(test, values, []Value{Boolean(true)}, err)
@@ -109,7 +109,7 @@ func TestDisabledAutomaticCollectionNeverCollects(test *testing.T) {
 	if _, err := state.Call(function, nil, nil); !errors.Is(err, ErrMemoryLimit) {
 		test.Fatalf("error %v, want the memory limit: nothing may collect the garbage", err)
 	}
-	if state.cycle.phase != collectionPaused || state.thread.marking {
+	if state.collection.phase != collectionPaused || state.thread.marking {
 		test.Fatal("a cycle started while automatic collection was disabled")
 	}
 	if err := state.SetAutomaticCollection(true); err != nil {
@@ -125,7 +125,7 @@ func TestDisabledAutomaticCollectionNeverCollects(test *testing.T) {
 func TestAutomaticCyclesRunFinalizers(test *testing.T) {
 	for _, stress := range []bool{false, true} {
 		state := limitedState(test, 512<<10)
-		state.cycle.stress = stress
+		state.collection.stress = stress
 		log := newTestTable(test, state, 0)
 		retainTestValue(test, state, log)
 		finalized, watched := 0, []Value{}
@@ -216,7 +216,7 @@ func TestEmergencyCollectionDefersFinalizers(test *testing.T) {
 		test.Fatal(err)
 	}
 	function := compileControlSource(test, state, collectionWorkloads["table churn"], nil)
-	state.cycle.threshold = 1 << 60
+	state.collection.threshold = 1 << 60
 	state.reclaim()
 	if finalized != 0 || state.validate(watched) != nil {
 		test.Fatal("an emergency cycle finalized or released a table with a finalizer")
@@ -240,7 +240,7 @@ func TestStackGrowthCollectsBeforeRefusing(test *testing.T) {
 		values, err := state.Call(function, nil, nil)
 		return values, err, state
 	}
-	unpaced := func(state *State) { state.cycle.threshold = 1 << 60 }
+	unpaced := func(state *State) { state.collection.threshold = 1 << 60 }
 	values, err, state := run("1500", unpaced)
 	requireResults(test, values, []Value{Integer(1500)}, err)
 	verifyHeap(test, state)
@@ -282,7 +282,7 @@ func TestInstructionBudgetSurvivesAStackCollection(test *testing.T) {
 			test.Fatal(err)
 		}
 		function := compileControlSource(test, state, source, nil)
-		state.cycle.threshold = 1 << 60
+		state.collection.threshold = 1 << 60
 		values, err := state.Call(function, nil, nil)
 		requireResults(test, values, []Value{Integer(1500)}, err)
 		return state.thread.instructionLimit - state.thread.remaining
@@ -295,7 +295,7 @@ func TestInstructionBudgetSurvivesAStackCollection(test *testing.T) {
 func TestDeepRecursionDuringCollection(test *testing.T) {
 	for _, stress := range []bool{false, true} {
 		state := limitedState(test, 4<<20)
-		state.cycle.stress = stress
+		state.collection.stress = stress
 		function := compileControlSource(test, state, `local function build(depth)
 				if depth == 0 then return {depth = 0} end
 				local garbage = {depth, "level" .. depth}
@@ -327,15 +327,15 @@ func TestLimitLowersTheCycleThreshold(test *testing.T) {
 	if used < limit/4 || used > limit/2 {
 		test.Fatalf("the fixture holds %d bytes; it should sit between a quarter and half of the limit", used)
 	}
-	if state.cycle.threshold != limit/2 {
-		test.Fatalf("threshold %d, want half the limit: %d", state.cycle.threshold, limit/2)
+	if state.collection.threshold != limit/2 {
+		test.Fatalf("threshold %d, want half the limit: %d", state.collection.threshold, limit/2)
 	}
 	if err := state.SetMemoryLimit(0); err != nil {
 		test.Fatal(err)
 	}
 	collectTestState(test, state)
-	if want := used / 2 * 5; state.cycle.threshold != want {
-		test.Fatalf("threshold %d without a limit, want %d", state.cycle.threshold, want)
+	if want := used / 2 * 5; state.collection.threshold != want {
+		test.Fatalf("threshold %d without a limit, want %d", state.collection.threshold, want)
 	}
 }
 

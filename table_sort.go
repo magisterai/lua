@@ -216,7 +216,7 @@ func (sorting *sorter) sort(lower, upper int64, random uint64) error {
 		}
 		if (upper-lower)/128 > smaller {
 			// the partitions are badly unbalanced; choose pivots a script cannot predict.
-			random = sorting.items.call.thread.random.next() | 1
+			random = sorting.items.call.thread.libraries.random.next() | 1
 		}
 	}
 	return nil

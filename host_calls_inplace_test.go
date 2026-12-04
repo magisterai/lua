@@ -94,7 +94,7 @@ func TestHostFunctionsRunInPlace(test *testing.T) {
 	for name, source := range sources {
 		for _, stress := range []bool{false, true} {
 			test.Run(name, func(test *testing.T) {
-				state.cycle.stress = stress
+				state.collection.stress = stress
 				values, err := state.Call(compileControlSource(test, state, source, bindings), nil, nil)
 				if name == "errors" {
 					if err != nil || len(values) != 1 {

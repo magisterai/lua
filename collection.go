@@ -31,10 +31,10 @@ func (state *State) SetFinalizer(tableValue Value, finalizer Finalizer) error {
 	if err != nil {
 		return err
 	}
-	state.finalizerOrder++
-	table.finalizer, table.finalizerOrder = finalizer, state.finalizerOrder
+	state.collection.finalizerOrder++
+	table.finalizer, table.finalizerOrder = finalizer, state.collection.finalizerOrder
 	if finalizer != nil && !table.finalizerTracked {
-		state.finalizerTables = append(state.finalizerTables, tableValue)
+		state.collection.finalizerTables = append(state.collection.finalizerTables, tableValue)
 		table.finalizerTracked = true
 	}
 	return nil
@@ -46,21 +46,21 @@ func (state *State) Collect() (CollectionStats, error) {
 	if state.closed {
 		return CollectionStats{}, ErrClosedState
 	}
-	if state.collecting {
+	if state.collection.running {
 		return CollectionStats{}, ErrCollectionActive
 	}
 	// handlers an automatic cycle queued run first: they were found first. an interruption they
 	// cause stops the surrounding execution when the callback that asked for this returns.
 	_ = state.thread.runQueuedFinalizers()
-	state.collecting = true
-	defer func() { state.collecting = false }()
+	state.collection.running = true
+	defer func() { state.collection.running = false }()
 	live := func() int {
 		return state.strings.live + state.tables.live + state.functions.live + state.coroutines.live
 	}
 	before := live()
 	pending := state.fullCycle(true)
-	stats := state.deferred
-	state.deferred = CollectionStats{}
+	stats := state.collection.deferred
+	state.collection.deferred = CollectionStats{}
 	stats.Released = before - live()
 	state.runFinalizers(pending, &stats)
 	return stats, nil
@@ -68,7 +68,7 @@ func (state *State) Collect() (CollectionStats, error) {
 
 func (state *State) pendingFinalizers(includeLive bool) []finalization {
 	var pending []finalization
-	for _, value := range state.finalizerTables {
+	for _, value := range state.collection.finalizerTables {
 		slot := state.tables.find(value)
 		if slot == nil || slot.value.finalizer == nil || slot.marked && !includeLive {
 			continue
@@ -99,24 +99,18 @@ func (state *State) Close() (CollectionStats, error) {
 	if state.closed {
 		return CollectionStats{}, nil
 	}
-	if state.collecting || state.thread.executing {
+	if state.collection.running || state.thread.executing {
 		return CollectionStats{}, ErrCollectionActive
 	}
 	_ = state.thread.runQueuedFinalizers()
-	state.collecting = true
-	stats := state.deferred
-	state.deferred = CollectionStats{}
+	state.collection.running = true
+	stats := state.collection.deferred
+	state.collection.deferred = CollectionStats{}
 	state.runFinalizers(state.pendingFinalizers(true), &stats)
-	state.closed, state.collecting = true, false
-	state.strings = arena[stringObject]{}
-	state.tables = arena[tableObject]{}
-	state.functions = arena[functionObject]{}
-	state.coroutines, state.current = arena[coroutineObject]{}, &state.thread
-	state.interned, state.roots, state.thread.stack, state.thread.frames = nil, nil, nil, nil
-	state.thread.openUpvalues, state.thread.argumentScratch, state.thread.closing = nil, nil, nil
-	state.weakTables, state.finalizerTables, state.finalizeQueue = nil, nil, nil
-	state.thread.hostRoots, state.thread.pendingFailure = nil, nil
-	state.memoryUsed = 0
+	// nothing of a closed state is read again but its identity, which keeps its values foreign
+	// to every other state.
+	*state = State{owner: state.owner, closed: true}
+	state.thread.State, state.current = state, &state.thread
 	return stats, nil
 }
 
@@ -183,22 +177,8 @@ func (tracer *collector) marked(value Value) bool {
 	if !value.isObject() {
 		return true
 	}
-	switch value.Kind() {
-	case StringKind:
-		slot := tracer.state.strings.find(value)
-		return slot != nil && slot.marked
-	case TableKind:
-		slot := tracer.state.tables.find(value)
-		return slot != nil && slot.marked
-	case FunctionKind:
-		slot := tracer.state.functions.find(value)
-		return slot != nil && slot.marked
-	case ThreadKind:
-		slot := tracer.state.coroutines.find(value)
-		return slot != nil && slot.marked
-	default:
-		return false
-	}
+	marked := tracer.state.markOf(value)
+	return marked != nil && *marked
 }
 
 func weakCollectible(value Value) bool {
@@ -293,7 +273,7 @@ func (tracer *collector) converge() {
 	for {
 		tracer.drain(math.MaxInt)
 		changed := false
-		for _, handle := range tracer.state.weakTables {
+		for _, handle := range tracer.state.collection.weakTables {
 			slot := tracer.state.tables.find(handle)
 			if slot == nil || !slot.marked || !slot.value.weakKeys || slot.value.weakValues {
 				continue
@@ -315,7 +295,7 @@ func (tracer *collector) converge() {
 }
 
 func (tracer *collector) clearWeakValues() {
-	for _, handle := range tracer.state.weakTables {
+	for _, handle := range tracer.state.collection.weakTables {
 		slot := tracer.state.tables.find(handle)
 		if slot == nil || !slot.marked || !slot.value.weakValues {
 			continue
@@ -338,7 +318,7 @@ func (tracer *collector) clearWeakValues() {
 }
 
 func (tracer *collector) clearWeakKeys() {
-	for _, handle := range tracer.state.weakTables {
+	for _, handle := range tracer.state.collection.weakTables {
 		slot := tracer.state.tables.find(handle)
 		if slot == nil || !slot.marked || !slot.value.weakKeys {
 			continue

@@ -62,13 +62,13 @@ func applyParameter(encoded uint8, value int64) int64 {
 }
 
 func (state *State) collectionParameter(parameter collectionParameter) int64 {
-	return applyParameter(state.cycle.parameters[parameter], 100)
+	return applyParameter(state.collection.parameters[parameter], 100)
 }
 
 // setCollectionParameter stores a parameter and recomputes the pacing that depends on it. the
 // three parameters of generational mode are kept and have no effect: there is one collector.
 func (state *State) setCollectionParameter(parameter collectionParameter, percent uint32) {
-	cycle := &state.cycle
+	cycle := &state.collection
 	cycle.parameters[parameter] = encodeParameter(percent)
 	cycle.stepBytes = uint64(state.collectionParameter(parameterStepSize))
 	// one unit of work is a slot marked or swept. the reference counts the same way, in words.
@@ -84,7 +84,7 @@ func (state *State) resetCollectionParameters() {
 
 // pauseThreshold is the charge at which the next cycle starts, given what survived the last.
 func (state *State) pauseThreshold() uint64 {
-	threshold := uint64(applyParameter(state.cycle.parameters[parameterPause], int64(state.memoryUsed)))
+	threshold := uint64(applyParameter(state.collection.parameters[parameterPause], int64(state.memoryUsed)))
 	threshold = max(minimumThreshold, threshold)
 	if state.memoryLimit != 0 {
 		// start early enough that a cycle can finish before the limit is reached.
@@ -97,7 +97,7 @@ func (state *State) pauseThreshold() uint64 {
 // allocated, and the collector works only if that brings a step due; otherwise one step runs
 // whatever the pacing says, even with collection stopped. it reports a cycle finished.
 func (state *State) manualStep(size int64) bool {
-	cycle := &state.cycle
+	cycle := &state.collection
 	if size > 0 {
 		cycle.threshold -= min(uint64(size), cycle.threshold)
 		if state.memoryUsed < cycle.threshold {

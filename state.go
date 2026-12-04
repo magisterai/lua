@@ -2,7 +2,6 @@ package lua
 
 import (
 	"errors"
-	"io"
 	"os"
 	"sync/atomic"
 )
@@ -19,48 +18,34 @@ type stringObject struct{ text string }
 // State is one Lua world: a heap of objects, the threads that run in it, and its limits. Values of one
 // state mean nothing in another. A state is not safe for concurrent use: one goroutine at a time may call it.
 type State struct {
-	owner      uint64
-	closed     bool
+	owner  uint64
+	closed bool
+
+	// the heap: every object lives in the arena of its kind, and a string is found by its text.
 	strings    arena[stringObject]
 	tables     arena[tableObject]
 	functions  arena[functionObject]
 	coroutines arena[coroutineObject]
-	// current is the thread that is running: the main one, or the coroutine resumed last.
-	current         *executionThread
-	interned        map[string]Value
-	roots           map[uint64]Value
-	nextRoot        uint64
-	finalizerOrder  uint64
-	weakTables      []Value
-	finalizerTables []Value
-	collecting      bool
-	iterators       baseIterators
-	utf8            utf8Iterators
-	// globals is the environment the base library was last opened in: load's default environment.
-	globals  Value
-	output   io.Writer
-	warnings warnings
-	// functionNames names library functions by where they were installed, for error messages
-	// about a function called from host code.
-	functionNames map[Value]string
-	// stringMetatable is the metatable every string shares once the string library is open.
-	stringMetatable Value
-	// stringArithmetic holds the library's arithmetic metamethods as installed, by event. they
-	// are only compared with, so they are not roots: a handle to a collected function equals no
-	// live value.
-	stringArithmetic [eventCount]Value
-	matchers         []*patternMatcher
-	random           randomState
-	events           *[eventCount]Value
-	cycle            collectionCycle
-	// finalizeQueue holds tables whose __gc an automatic cycle found pending. they run at the
-	// next point where the interpreter can call lua, and are roots until then.
-	finalizeQueue []Value
-	// deferred holds what automatic finalization did since the last Collect reported it.
-	deferred    CollectionStats
+	interned   map[string]Value
+	// memoryUsed is what the heap and the stacks are charged for; memoryLimit bounds it unless zero.
 	memoryUsed  uint64
 	memoryLimit uint64
-	thread      executionThread
+	collection  collection
+
+	// roots are the values the host holds through a Reference.
+	roots    map[uint64]Value
+	nextRoot uint64
+
+	// thread is the main thread. current is the one running: the main one, or the coroutine
+	// resumed last.
+	thread  executionThread
+	current *executionThread
+
+	// events are the names of the metamethods, interned once a metatable is first assigned.
+	events *[eventCount]Value
+	// stringMetatable is the metatable every string shares once the string library is open.
+	stringMetatable Value
+	libraries       libraryState
 }
 
 func NewState() *State {
@@ -70,13 +55,38 @@ func NewState() *State {
 	}
 	state := &State{
 		owner: owner, interned: make(map[string]Value), roots: make(map[uint64]Value),
-		cycle:  collectionCycle{automatic: true, threshold: minimumThreshold},
-		output: os.Stdout,
+		collection: collection{automatic: true, threshold: minimumThreshold},
+		libraries:  libraryState{output: os.Stdout},
 	}
 	state.thread = executionThread{State: state, instructionLimit: 1_000_000, frameLimit: 200_000}
 	state.current = &state.thread
 	state.resetCollectionParameters()
 	return state
+}
+
+// markOf is the collector's mark of the object a handle of this state names, or nil when that
+// object is gone. it is how a value is taken to the arena of its kind when the kind is not known;
+// the collector's own marking, which is the busiest such place, repeats the switch.
+func (state *State) markOf(value Value) *bool {
+	switch value.Kind() {
+	case StringKind:
+		if slot := state.strings.find(value); slot != nil {
+			return &slot.marked
+		}
+	case TableKind:
+		if slot := state.tables.find(value); slot != nil {
+			return &slot.marked
+		}
+	case FunctionKind:
+		if slot := state.functions.find(value); slot != nil {
+			return &slot.marked
+		}
+	case ThreadKind:
+		if slot := state.coroutines.find(value); slot != nil {
+			return &slot.marked
+		}
+	}
+	return nil
 }
 
 func (state *State) validate(value Value) error {
@@ -89,18 +99,7 @@ func (state *State) validate(value Value) error {
 	if value.owner() != state.owner {
 		return ErrInvalidValue
 	}
-	valid := false
-	switch value.Kind() {
-	case StringKind:
-		valid = state.strings.find(value) != nil
-	case TableKind:
-		valid = state.tables.find(value) != nil
-	case FunctionKind:
-		valid = state.functions.find(value) != nil
-	case ThreadKind:
-		valid = state.coroutines.find(value) != nil
-	}
-	if !valid {
+	if state.markOf(value) == nil {
 		return ErrInvalidValue
 	}
 	return nil

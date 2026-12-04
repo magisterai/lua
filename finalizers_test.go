@@ -35,7 +35,7 @@ func TestAutomaticCyclesRunScriptedFinalizers(test *testing.T) {
 		for _, stress := range []bool{false, true} {
 			test.Run(name, func(test *testing.T) {
 				state := limitedState(test, 512<<10)
-				state.cycle.stress = stress
+				state.collection.stress = stress
 				make := mustHost(test, state, func(call CallContext) (int, error) {
 					table, err := call.State().NewTable(0)
 					if err != nil {
@@ -47,7 +47,7 @@ func TestAutomaticCyclesRunScriptedFinalizers(test *testing.T) {
 				values, err := state.Call(function, nil, nil)
 				requireResults(test, values, []Value{Integer(expected[name])}, err)
 				verifyHeap(test, state)
-				if len(state.finalizeQueue) != 0 || state.collecting {
+				if len(state.collection.finalizeQueue) != 0 || state.collection.running {
 					test.Fatal("finalizers stayed queued after an explicit collection")
 				}
 				stats := collectTestState(test, state)
@@ -82,7 +82,7 @@ func TestScriptedFinalizerFailuresAreWarnings(test *testing.T) {
 // that call like any other interruption.
 func TestScriptedFinalizersAreBudgeted(test *testing.T) {
 	state := newTestState(test)
-	state.cycle.stress = true
+	state.collection.stress = true
 	if err := state.SetLimits(50_000, 100); err != nil {
 		test.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestScriptedFinalizersAreBudgeted(test *testing.T) {
 	if !errors.Is(err, ErrInstructionLimit) {
 		test.Fatalf("error %v, want the instruction limit from the spinning finalizer", err)
 	}
-	if thread := &state.thread; len(thread.frames) != 0 || thread.hostDepth != 0 || state.collecting {
+	if thread := &state.thread; len(thread.frames) != 0 || thread.hostDepth != 0 || state.collection.running {
 		test.Fatal("an interrupted finalizer left state behind")
 	}
 	values, err := state.Call(compileControlSource(test, state, `return 1 + 1`, nil), nil, nil)
@@ -149,10 +149,10 @@ func TestCollectRunsQueuedFinalizers(test *testing.T) {
 	// an automatic cycle up to the end of marking, with no instruction after it.
 	state.abandonCycle()
 	state.beginCycle()
-	state.cycle.tracer.drain(1 << 30)
+	state.collection.tracer.drain(1 << 30)
 	state.finalizeAutomatically(state.finishMarking(true))
-	if len(state.finalizeQueue) != 40 {
-		test.Fatalf("%d handlers queued, want 40", len(state.finalizeQueue))
+	if len(state.collection.finalizeQueue) != 40 {
+		test.Fatalf("%d handlers queued, want 40", len(state.collection.finalizeQueue))
 	}
 	// the queue alone keeps them alive through the cycles that follow.
 	finishCycle(state)
@@ -160,13 +160,13 @@ func TestCollectRunsQueuedFinalizers(test *testing.T) {
 		state.reclaim()
 	}
 	verifyHeap(test, state)
-	for _, queued := range state.finalizeQueue {
+	for _, queued := range state.collection.finalizeQueue {
 		if state.validate(queued) != nil {
 			test.Fatal("a table waiting for its finalizer was collected")
 		}
 	}
 	stats := collectTestState(test, state)
-	if stats.Finalized != 40 || ran != 40 || len(state.finalizeQueue) != 0 {
-		test.Fatalf("%d finalized, %d ran, %d still queued", stats.Finalized, ran, len(state.finalizeQueue))
+	if stats.Finalized != 40 || ran != 40 || len(state.collection.finalizeQueue) != 0 {
+		test.Fatalf("%d finalized, %d ran, %d still queued", stats.Finalized, ran, len(state.collection.finalizeQueue))
 	}
 }

@@ -189,7 +189,7 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 			test.Fatal(err)
 		}
 		// a collector step at every allocation, starting from a phase the input chooses.
-		state.cycle.stress = true
+		state.collection.stress = true
 		for range len(source) % 5 {
 			state.step()
 		}

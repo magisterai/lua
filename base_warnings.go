@@ -14,7 +14,7 @@ type warnings struct {
 // and on again with warn("@off") and warn("@on"), as in C Lua. The handler runs inside the call
 // that warned and must not use the state.
 func (state *State) SetWarningHandler(handler func(message string)) {
-	state.warnings = warnings{handler: handler, on: handler != nil}
+	state.libraries.warnings = warnings{handler: handler, on: handler != nil}
 }
 
 func baseWarn(call CallContext) (int, error) {
@@ -35,13 +35,13 @@ func baseWarn(call CallContext) (int, error) {
 		// a control message. unknown ones are ignored.
 		switch first {
 		case "@on":
-			thread.warnings.on = true
+			thread.libraries.warnings.on = true
 		case "@off":
-			thread.warnings.on = false
+			thread.libraries.warnings.on = false
 		}
 		return 0, nil
 	}
-	if !thread.warnings.on || thread.warnings.handler == nil {
+	if !thread.libraries.warnings.on || thread.libraries.warnings.handler == nil {
 		return 0, nil
 	}
 	if total > maximumStringBytes {
@@ -60,6 +60,6 @@ func baseWarn(call CallContext) (int, error) {
 		piece, _ := thread.stringOrNumber(call.Argument(index))
 		message.WriteString(piece)
 	}
-	thread.warnings.handler(message.String())
+	thread.libraries.warnings.handler(message.String())
 	return 0, nil
 }

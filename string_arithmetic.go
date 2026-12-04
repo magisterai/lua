@@ -23,7 +23,7 @@ func (state *State) installStringArithmetic(metatable *tableObject) error {
 		if err := state.store(metatable, state.events[entry.event], function); err != nil {
 			return err
 		}
-		state.stringArithmetic[entry.event] = function
+		state.libraries.stringArithmetic[entry.event] = function
 	}
 	return nil
 }
@@ -31,7 +31,7 @@ func (state *State) installStringArithmetic(metatable *tableObject) error {
 // builtinArithmetic reports whether a handler is the string library's own for the event. the
 // interpreter then does the function's work in place, which nothing can tell from calling it.
 func (state *State) builtinArithmetic(handler Value, event metaEvent) bool {
-	return handler == state.stringArithmetic[event] && handler.Kind() != NilKind
+	return handler == state.libraries.stringArithmetic[event] && handler.Kind() != NilKind
 }
 
 // otherHandler is where the library's function turns when its operands are not both numbers:

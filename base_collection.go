@@ -10,7 +10,7 @@ func baseCollectGarbage(call CallContext) (int, error) {
 		return 0, err
 	}
 	// inside a finalizer a collection is under way and, as in C Lua, every option fails.
-	failed := state.collecting
+	failed := state.collection.running
 	switch option {
 	case "collect":
 		if failed {
@@ -31,7 +31,7 @@ func baseCollectGarbage(call CallContext) (int, error) {
 		if failed {
 			break
 		}
-		if state.cycle.generational {
+		if state.collection.generational {
 			state.collectFromScript()
 			return call.setResults(Boolean(false))
 		}
@@ -40,22 +40,22 @@ func baseCollectGarbage(call CallContext) (int, error) {
 		if failed {
 			break
 		}
-		return call.setResults(Boolean(state.cycle.automatic))
+		return call.setResults(Boolean(state.collection.automatic))
 	case "stop", "restart":
 		if failed {
 			break
 		}
-		state.cycle.automatic = option == "restart"
+		state.collection.automatic = option == "restart"
 		return call.setResults(Integer(0))
 	case "incremental", "generational":
 		if failed {
 			break
 		}
 		previous := "incremental"
-		if state.cycle.generational {
+		if state.collection.generational {
 			previous = "generational"
 		}
-		state.cycle.generational = option == "generational"
+		state.collection.generational = option == "generational"
 		return call.setResults(state.intern(previous))
 	case "param":
 		name, err := call.stringArgument(1)
@@ -89,10 +89,10 @@ func baseCollectGarbage(call CallContext) (int, error) {
 // the host's next Collect.
 func (state *State) collectFromScript() {
 	stats, _ := state.Collect()
-	state.deferred.Finalized += stats.Finalized
+	state.collection.deferred.Finalized += stats.Finalized
 	for _, warning := range stats.Warnings {
-		if len(state.deferred.Warnings) < maximumDeferredWarnings {
-			state.deferred.Warnings = append(state.deferred.Warnings, warning)
+		if len(state.collection.deferred.Warnings) < maximumDeferredWarnings {
+			state.collection.deferred.Warnings = append(state.collection.deferred.Warnings, warning)
 		}
 	}
 }

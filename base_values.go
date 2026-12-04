@@ -11,7 +11,7 @@ import (
 
 // SetOutput chooses where print writes. A new state writes to the process's standard output;
 // nil discards everything printed.
-func (state *State) SetOutput(writer io.Writer) { state.output = writer }
+func (state *State) SetOutput(writer io.Writer) { state.libraries.output = writer }
 
 // argumentFailure is an error a library function raises about its own arguments. unlike an
 // error from the core, C Lua reports it at the position of the function's caller.
@@ -57,7 +57,7 @@ func (thread *executionThread) calledName() (name string, method bool) {
 		}
 	}
 	if top >= 0 {
-		if installed, known := thread.functionNames[thread.frames[top].function]; known {
+		if installed, known := thread.libraries.functionNames[thread.frames[top].function]; known {
 			return installed, false
 		}
 	}
@@ -165,7 +165,7 @@ func basePrint(call CallContext) (int, error) {
 		}
 		line = append(line, call.thread.strings.at(text.index()).value.text...)
 	}
-	if output := call.thread.output; output != nil {
+	if output := call.thread.libraries.output; output != nil {
 		// a failed write is the host's concern; a script cannot observe it.
 		_, _ = output.Write(append(line, '\n'))
 	}

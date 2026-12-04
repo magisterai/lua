@@ -16,10 +16,11 @@ const (
 // finishes before the heap doubles.
 const minimumThreshold = 64 << 10
 
-// collectionCycle is the state an incremental cycle keeps between steps. outside a cycle every
+// collection is everything the collector keeps: the cycle under way, its pacing, and the tables
+// it treats specially. it belongs to the state, whichever thread reaches it. outside a cycle every
 // slot is unmarked. while marking, a marked slot is live; the work list holds marked objects not
 // yet traversed. while sweeping, arenas are swept in order and sweptKind/position say how far.
-type collectionCycle struct {
+type collection struct {
 	phase     collectionPhase
 	automatic bool
 	// stress makes every allocating instruction run one single-slot step. tests use it to put a
@@ -36,6 +37,18 @@ type collectionCycle struct {
 	stepWork   int
 	// generational is the mode a program asked for. it is a name: there is one collector.
 	generational bool
+	// running is set while a full collection or a finalizer runs, neither of which may start another.
+	running bool
+	// weakTables and finalizerTables are the tables a cycle treats specially. they are handles
+	// the collector does not trace, compacted when a cycle begins.
+	weakTables      []Value
+	finalizerTables []Value
+	finalizerOrder  uint64
+	// finalizeQueue holds tables whose __gc an automatic cycle found pending. they run at the
+	// next point where the interpreter can call lua, and are roots until then.
+	finalizeQueue []Value
+	// deferred holds what automatic finalization did since the last Collect reported it.
+	deferred CollectionStats
 }
 
 // SetAutomaticCollection enables or disables collection during Lua execution. It is enabled by
@@ -45,7 +58,7 @@ func (state *State) SetAutomaticCollection(enabled bool) error {
 	if state.closed {
 		return ErrClosedState
 	}
-	state.cycle.automatic = enabled
+	state.collection.automatic = enabled
 	return nil
 }
 
@@ -55,7 +68,7 @@ func (state *State) SetAutomaticCollection(enabled bool) error {
 // dead registers are cleared, so that a value last held by one is collected, as C Lua does.
 // every other frame is marked whole.
 func (state *State) markStack(thread *executionThread) {
-	tracer := &state.cycle.tracer
+	tracer := &state.collection.tracer
 	limit := thread.stackTop
 	for position := len(thread.frames) - 1; position >= 0; position-- {
 		frame := &thread.frames[position]
@@ -85,7 +98,7 @@ func (state *State) markStack(thread *executionThread) {
 }
 
 func (state *State) markRoots() {
-	tracer := &state.cycle.tracer
+	tracer := &state.collection.tracer
 	for _, value := range state.roots {
 		tracer.mark(value)
 	}
@@ -102,13 +115,13 @@ func (state *State) markRoots() {
 			state.markThread(&slot.value)
 		}
 	}
-	tracer.mark(state.iterators.next)
-	tracer.mark(state.iterators.array)
-	tracer.mark(state.utf8.strict)
-	tracer.mark(state.utf8.lax)
-	tracer.mark(state.globals)
+	tracer.mark(state.libraries.iterators.next)
+	tracer.mark(state.libraries.iterators.array)
+	tracer.mark(state.libraries.utf8.strict)
+	tracer.mark(state.libraries.utf8.lax)
+	tracer.mark(state.libraries.globals)
 	tracer.mark(state.stringMetatable)
-	for _, value := range state.finalizeQueue {
+	for _, value := range state.collection.finalizeQueue {
 		tracer.mark(value)
 	}
 	if state.events != nil {
@@ -121,7 +134,7 @@ func (state *State) markRoots() {
 // markExecution marks what a thread holds: its stack, the functions it is running, the values
 // its host functions hold, and an error on its way to a handler.
 func (state *State) markExecution(thread *executionThread) {
-	tracer := &state.cycle.tracer
+	tracer := &state.collection.tracer
 	state.markStack(thread)
 	for _, frame := range thread.frames {
 		tracer.mark(frame.function)
@@ -135,7 +148,7 @@ func (state *State) markExecution(thread *executionThread) {
 }
 
 func (state *State) markThread(coroutine *coroutineObject) {
-	state.cycle.tracer.mark(coroutine.function)
+	state.collection.tracer.mark(coroutine.function)
 	if coroutine.thread != &state.thread {
 		state.markExecution(coroutine.thread)
 	}
@@ -150,22 +163,22 @@ func (state *State) beginCycle() {
 // finishMarking marks the roots anyway, and nothing can change between the two.
 func (state *State) beginMarking() {
 	state.compactTrackedTables()
-	state.cycle.tracer = collector{state: state, work: state.cycle.tracer.work[:0]}
-	state.cycle.phase = collectionMarking
+	state.collection.tracer = collector{state: state, work: state.collection.tracer.work[:0]}
+	state.collection.phase = collectionMarking
 	state.setMarking(true)
 }
 
 // abandonCycle returns to the unmarked state from any phase.
 func (state *State) abandonCycle() {
-	if state.cycle.phase == collectionPaused {
+	if state.collection.phase == collectionPaused {
 		return
 	}
 	state.strings.clearMarks()
 	state.tables.clearMarks()
 	state.functions.clearMarks()
 	state.coroutines.clearMarks()
-	state.cycle.tracer.work = state.cycle.tracer.work[:0]
-	state.cycle.phase = collectionPaused
+	state.collection.tracer.work = state.collection.tracer.work[:0]
+	state.collection.phase = collectionPaused
 	state.setMarking(false)
 }
 
@@ -174,7 +187,7 @@ func (state *State) abandonCycle() {
 // without finalize, every table that has a finalizer is kept alive and none is run: an emergency
 // cycle can happen inside a callback, where another host callback must not start.
 func (state *State) finishMarking(finalize bool) []finalization {
-	tracer := &state.cycle.tracer
+	tracer := &state.collection.tracer
 	state.markRoots()
 	tracer.converge()
 	tracer.clearWeakValues()
@@ -185,7 +198,7 @@ func (state *State) finishMarking(finalize bool) []finalization {
 			tracer.mark(finalizer.value)
 		}
 	} else {
-		for _, value := range state.finalizerTables {
+		for _, value := range state.collection.finalizerTables {
 			tracer.mark(value)
 		}
 	}
@@ -194,15 +207,15 @@ func (state *State) finishMarking(finalize bool) []finalization {
 	// values too, before those values' handles are swept.
 	tracer.clearWeakValues()
 	tracer.clearWeakKeys()
-	state.cycle.phase = collectionSweeping
+	state.collection.phase = collectionSweeping
 	state.setMarking(false)
-	state.cycle.sweptKind, state.cycle.position = StringKind, 0
+	state.collection.sweptKind, state.collection.position = StringKind, 0
 	return pending
 }
 
 // sweepStep sweeps about budget slots and reports whether the cycle has ended.
 func (state *State) sweepStep(budget int) bool {
-	cycle := &state.cycle
+	cycle := &state.collection
 	for budget > 0 && cycle.sweptKind <= ThreadKind {
 		count, limit := uint32(min(budget, 1<<30)), uint32(0)
 		switch cycle.sweptKind {
@@ -252,7 +265,7 @@ func (state *State) sweepStep(budget int) bool {
 
 // unswept reports whether the current sweep has yet to reach a slot.
 func (state *State) unswept(value Value) bool {
-	cycle := &state.cycle
+	cycle := &state.collection
 	return cycle.phase == collectionSweeping &&
 		(value.Kind() > cycle.sweptKind || value.Kind() == cycle.sweptKind && value.index() >= cycle.position)
 }
@@ -261,29 +274,22 @@ func (state *State) unswept(value Value) bool {
 // traversal, because nothing else would find what it comes to reference. ahead of the sweep it is
 // marked so the sweep keeps it; behind the sweep it stays unmarked like every other survivor.
 func (state *State) born(value Value) {
-	if state.cycle.phase != collectionPaused {
+	if state.collection.phase != collectionPaused {
 		state.color(value)
 	}
 }
 
 func (state *State) color(value Value) {
-	if state.cycle.phase == collectionMarking {
-		state.cycle.tracer.mark(value)
+	if state.collection.phase == collectionMarking {
+		state.collection.tracer.mark(value)
 	} else if state.unswept(value) {
 		state.setMark(value)
 	}
 }
 
 func (state *State) setMark(value Value) {
-	switch value.Kind() {
-	case StringKind:
-		state.strings.at(value.index()).marked = true
-	case TableKind:
-		state.tables.at(value.index()).marked = true
-	case FunctionKind:
-		state.functions.at(value.index()).marked = true
-	case ThreadKind:
-		state.coroutines.at(value.index()).marked = true
+	if marked := state.markOf(value); marked != nil {
+		*marked = true
 	}
 }
 
@@ -294,14 +300,14 @@ func (state *State) setMark(value Value) {
 //
 //go:noinline
 func (state *State) barrier(value Value) {
-	state.cycle.tracer.mark(value)
+	state.collection.tracer.mark(value)
 }
 
 // pace lets the collector work when allocation has reached the next threshold. it is called by
 // allocating instructions before they allocate, when every live value is in a register or
 // reachable from one.
 func (thread *executionThread) pace() {
-	if (thread.memoryUsed >= thread.cycle.threshold || thread.cycle.stress) && thread.cycle.automatic {
+	if (thread.memoryUsed >= thread.collection.threshold || thread.collection.stress) && thread.collection.automatic {
 		thread.repay()
 	}
 }
@@ -313,23 +319,23 @@ const maximumStepsPerPace = 64
 // allocations are small and owe one step; a large one, such as a loaded chunk, owes in proportion.
 func (state *State) repay() {
 	steps := 1
-	debt := state.memoryUsed - min(state.memoryUsed, state.cycle.threshold)
-	if stepBytes := state.cycle.stepBytes; debt >= stepBytes && stepBytes != 0 && !state.cycle.stress {
+	debt := state.memoryUsed - min(state.memoryUsed, state.collection.threshold)
+	if stepBytes := state.collection.stepBytes; debt >= stepBytes && stepBytes != 0 && !state.collection.stress {
 		steps = int(min(debt/stepBytes+1, maximumStepsPerPace))
 	}
-	for ; steps > 0 && !state.collecting; steps-- {
+	for ; steps > 0 && !state.collection.running; steps-- {
 		state.step()
-		if state.cycle.phase == collectionPaused {
+		if state.collection.phase == collectionPaused {
 			return
 		}
 	}
 }
 
 func (state *State) step() {
-	if state.collecting {
+	if state.collection.running {
 		return
 	}
-	cycle := &state.cycle
+	cycle := &state.collection
 	work := cycle.stepWork
 	if cycle.stress {
 		work = 1
@@ -357,7 +363,7 @@ func (state *State) step() {
 
 // completeCycle starts a cycle if none is under way and runs it to its end.
 func (state *State) completeCycle() {
-	cycle := &state.cycle
+	cycle := &state.collection
 	if cycle.phase == collectionPaused {
 		state.beginCycle()
 	}
@@ -380,9 +386,9 @@ func (state *State) finalizeAutomatically(pending []finalization) {
 	}
 	thread := state.current
 	roots := len(thread.hostRoots)
-	state.collecting = true
+	state.collection.running = true
 	defer func() {
-		state.collecting = false
+		state.collection.running = false
 		thread.dropRoots(roots)
 	}()
 	// a __gc handler has to call lua, which cannot happen inside a collector step: it is queued,
@@ -391,20 +397,20 @@ func (state *State) finalizeAutomatically(pending []finalization) {
 	for _, finalizer := range pending {
 		if slot := state.tables.find(finalizer.value); slot.value.scripted {
 			slot.value.finalizer, slot.value.scripted = nil, false
-			state.finalizeQueue = append(state.finalizeQueue, finalizer.value)
+			state.collection.finalizeQueue = append(state.collection.finalizeQueue, finalizer.value)
 		} else {
 			immediate = append(immediate, finalizer)
 		}
 	}
-	state.runFinalizers(immediate, &state.deferred)
-	if len(state.deferred.Warnings) > maximumDeferredWarnings {
-		state.deferred.Warnings = state.deferred.Warnings[:maximumDeferredWarnings]
+	state.runFinalizers(immediate, &state.collection.deferred)
+	if len(state.collection.deferred.Warnings) > maximumDeferredWarnings {
+		state.collection.deferred.Warnings = state.collection.deferred.Warnings[:maximumDeferredWarnings]
 	}
 }
 
 // reclaim finishes a full automatic cycle at once. it reports false when it is not allowed to run.
 func (state *State) reclaim() bool {
-	if !state.cycle.automatic || state.collecting {
+	if !state.collection.automatic || state.collection.running {
 		return false
 	}
 	state.fullCycle(false)
@@ -425,7 +431,7 @@ func (state *State) fullCycle(finalize bool) []finalization {
 // finalizersDue reports that __gc handlers are waiting and none is running. an allocating
 // instruction that finds this after pacing reports errFinalize and runs again after them.
 func (thread *executionThread) finalizersDue() bool {
-	return len(thread.finalizeQueue) != 0 && !thread.collecting
+	return len(thread.collection.finalizeQueue) != 0 && !thread.collection.running
 }
 
 //go:noinline

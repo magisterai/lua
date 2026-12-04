@@ -215,7 +215,7 @@ func (state *State) SetWeakness(tableValue Value, weakKeys, weakValues bool) err
 	}
 	table.weakKeys, table.weakValues = weakKeys, weakValues
 	if (weakKeys || weakValues) && !table.weakTracked {
-		state.weakTables = append(state.weakTables, tableValue)
+		state.collection.weakTables = append(state.collection.weakTables, tableValue)
 		table.weakTracked = true
 	}
 	return nil

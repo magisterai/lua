@@ -151,7 +151,7 @@ func TestBaseLibraryUnderCollection(test *testing.T) {
 			test.Fatal(err)
 		}
 		state := newTestState(test)
-		state.cycle.stress = true
+		state.collection.stress = true
 		values, err := runBaseSource(test, state, source)
 		requireResults(test, values, expected, err)
 		verifyHeap(test, state)
@@ -169,7 +169,7 @@ func TestCollectGarbageControlsTheCollector(test *testing.T) {
 		collectgarbage("stop")
 		return grown > before + 100, after < before + 50, collectgarbage("isrunning")`)
 	requireResults(test, values, []Value{Boolean(true), Boolean(true), Boolean(false)}, err)
-	if state.cycle.automatic {
+	if state.collection.automatic {
 		test.Fatal("collectgarbage('stop') left automatic collection on")
 	}
 	values, err = runBaseSource(test, state, `collectgarbage("restart")

@@ -3,8 +3,8 @@ package lua
 // Tracking lists are weak handles, not roots. Only specialized phases visit these lists;
 // the full collector still marks and sweeps every occupied arena slot.
 func (state *State) compactTrackedTables() {
-	weak := state.weakTables[:0]
-	for _, value := range state.weakTables {
+	weak := state.collection.weakTables[:0]
+	for _, value := range state.collection.weakTables {
 		if slot := state.tables.find(value); slot != nil {
 			if slot.value.weakKeys || slot.value.weakValues {
 				weak = append(weak, value)
@@ -13,9 +13,9 @@ func (state *State) compactTrackedTables() {
 			}
 		}
 	}
-	state.weakTables = weak
-	finalizers := state.finalizerTables[:0]
-	for _, value := range state.finalizerTables {
+	state.collection.weakTables = weak
+	finalizers := state.collection.finalizerTables[:0]
+	for _, value := range state.collection.finalizerTables {
 		if slot := state.tables.find(value); slot != nil {
 			if slot.value.finalizer != nil {
 				finalizers = append(finalizers, value)
@@ -24,5 +24,5 @@ func (state *State) compactTrackedTables() {
 			}
 		}
 	}
-	state.finalizerTables = finalizers
+	state.collection.finalizerTables = finalizers
 }

@@ -15,13 +15,13 @@ func TestTrackedTableChangesAndFinalizerRegistration(test *testing.T) {
 		}
 	}
 	collectTestState(test, state)
-	if len(state.weakTables) != 0 {
+	if len(state.collection.weakTables) != 0 {
 		test.Fatal("disabled weak table remained tracked")
 	}
 	if err := state.SetWeakness(table, true, false); err != nil {
 		test.Fatal(err)
 	}
-	if len(state.weakTables) != 1 {
+	if len(state.collection.weakTables) != 1 {
 		test.Fatal("weak table was not tracked again")
 	}
 	calls := 0
@@ -40,7 +40,7 @@ func TestTrackedTableChangesAndFinalizerRegistration(test *testing.T) {
 		test.Fatalf("finalizer calls: %d", calls)
 	}
 	collectTestState(test, state)
-	if len(state.weakTables) != 0 || len(state.finalizerTables) != 0 {
+	if len(state.collection.weakTables) != 0 || len(state.collection.finalizerTables) != 0 {
 		test.Fatal("dead table remained tracked")
 	}
 }

@@ -123,7 +123,7 @@ func baseLoad(call CallContext) (int, error) {
 	if err != nil {
 		return fail(scriptMessage(err))
 	}
-	environment := thread.globals
+	environment := thread.libraries.globals
 	if call.argumentCount >= 4 {
 		environment = call.Argument(3)
 	}

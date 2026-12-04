@@ -96,7 +96,7 @@ func TestCallbackRootsAreReleasedOnReturn(test *testing.T) {
 // must keep everything the interrupted lua frames and the callback still use.
 func TestExplicitCollectionInsideACallback(test *testing.T) {
 	state := newTestState(test)
-	state.cycle.stress = true
+	state.collection.stress = true
 	collections := 0
 	host, err := state.NewHostFunction(func(call CallContext) (int, error) {
 		held, err := call.State().NewTable(0)
@@ -107,7 +107,7 @@ func TestExplicitCollectionInsideACallback(test *testing.T) {
 			return 0, err
 		}
 		collections++
-		if call.State().cycle.phase != collectionPaused {
+		if call.State().collection.phase != collectionPaused {
 			return 0, errors.New("an explicit collection left a cycle in progress")
 		}
 		return 1, call.SetResult(0, held)

@@ -39,7 +39,7 @@ func (state *randomState) project(value, limit uint64) uint64 {
 }
 
 func mathRandom(call CallContext) (int, error) {
-	state := &call.thread.random
+	state := &call.thread.libraries.random
 	value := state.next()
 	low, high := int64(1), int64(0)
 	switch call.argumentCount {
@@ -71,7 +71,7 @@ func mathRandom(call CallContext) (int, error) {
 }
 
 func mathRandomSeed(call CallContext) (int, error) {
-	state := &call.thread.random
+	state := &call.thread.libraries.random
 	var first, second uint64
 	if call.argumentCount == 0 {
 		first, second = rand.Uint64(), state.next()

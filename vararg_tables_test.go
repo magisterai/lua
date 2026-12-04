@@ -49,7 +49,7 @@ func TestVarargTablesUnderCollection(test *testing.T) {
 	}
 	want, _ := reference.Text(expected[0])
 	state := newTestState(test)
-	state.cycle.stress = true
+	state.collection.stress = true
 	values, err := state.Call(librarySource(test, state, source), nil, nil)
 	if err != nil {
 		test.Fatal(err)

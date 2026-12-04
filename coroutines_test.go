@@ -88,7 +88,7 @@ func TestCoroutinesUnderCollection(test *testing.T) {
 			test.Fatal(err)
 		}
 		state := newTestState(test)
-		state.cycle.stress = true
+		state.collection.stress = true
 		values, err := state.Call(librarySource(test, state, source), nil, nil)
 		if err != nil || len(values) != len(expected) {
 			test.Fatalf("%d results: %v\n%s", len(values), err, source)

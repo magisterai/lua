@@ -103,7 +103,7 @@ func TestLibrariesUnderCollection(test *testing.T) {
 			texts[index], _ = reference.Text(value)
 		}
 		state := newTestState(test)
-		state.cycle.stress = true
+		state.collection.stress = true
 		values, err := state.Call(librarySource(test, state, source), nil, nil)
 		if err != nil || len(values) != len(expected) {
 			test.Fatalf("%d results: %v", len(values), err)
@@ -280,7 +280,7 @@ func TestUTF8WorkIsBudgeted(test *testing.T) {
 // the iterators of utf8.codes belong to the state, not to the library table a program can clear.
 func TestUTF8IteratorsSurviveCollection(test *testing.T) {
 	state := newTestState(test)
-	state.cycle.stress = true
+	state.collection.stress = true
 	function := librarySource(test, state, `local codes = utf8.codes; utf8 = nil; collectgarbage()
 		local total = 0
 		for round = 1, 50 do for _, code in codes("häß€" .. round) do total = total + code end end

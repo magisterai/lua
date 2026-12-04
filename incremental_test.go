@@ -82,7 +82,7 @@ func TestCollectionStepsPreserveResults(test *testing.T) {
 					bindings[name] = value
 				}
 				function := compileControlSource(test, state, example.source, bindings)
-				state.cycle.stress = attempt != 0
+				state.collection.stress = attempt != 0
 				if err := state.SetAutomaticCollection(attempt != 0); err != nil {
 					test.Fatal(err)
 				}
@@ -169,7 +169,7 @@ func TestAutomaticCollectionBoundsGarbage(test *testing.T) {
 				uncollected, _ := reference.MemoryUsage()
 
 				state := newTestState(test)
-				state.cycle.stress = stress
+				state.collection.stress = stress
 				function := compileControlSource(test, state, source, nil)
 				if err := state.SetLimits(1<<40, 10_000); err != nil {
 					test.Fatal(err)
@@ -194,7 +194,7 @@ func TestAutomaticCollectionBoundsGarbage(test *testing.T) {
 
 func TestHostValuesSurviveCollectionDuringTheirCallback(test *testing.T) {
 	state := newTestState(test)
-	state.cycle.stress = true
+	state.collection.stress = true
 	var churn Value
 	host, err := state.NewHostFunction(func(call CallContext) (int, error) {
 		created, err := call.State().NewTable(0)
@@ -251,12 +251,12 @@ func TestCollectAbandonsAnAutomaticCycle(test *testing.T) {
 	}
 	dropped := newTestTable(test, state, 0)
 	for phase := 0; phase < 40; phase++ {
-		state.cycle.stress = true
+		state.collection.stress = true
 		state.step()
 		before := state.Objects().Tables
 		stats := collectTestState(test, state)
 		verifyHeap(test, state)
-		if state.cycle.phase != collectionPaused || state.thread.marking {
+		if state.collection.phase != collectionPaused || state.thread.marking {
 			test.Fatal("an explicit collection left a cycle in progress")
 		}
 		if phase == 0 && (stats.Released != 1 || state.validate(dropped) == nil) {
@@ -276,12 +276,12 @@ func TestCollectAbandonsAnAutomaticCycle(test *testing.T) {
 func midMark(state *State) {
 	state.abandonCycle()
 	state.beginCycle()
-	state.cycle.tracer.drain(1 << 30)
+	state.collection.tracer.drain(1 << 30)
 }
 
 // finishCycle completes the cycle the way automatic collection would.
 func finishCycle(state *State) {
-	if state.cycle.phase == collectionMarking {
+	if state.collection.phase == collectionMarking {
 		state.finishMarking(false)
 	}
 	for !state.sweepStep(1 << 30) {
@@ -381,7 +381,7 @@ func TestClosingACaptureKeepsItsValue(test *testing.T) {
 		requireSet(test, state, ballast, Integer(index), newTestTable(test, state, 0))
 	}
 	white := newTestTable(test, state, 0)
-	state.cycle.stress = true
+	state.collection.stress = true
 	state.abandonCycle()
 	state.beginCycle()
 	// the closure is created and traversed while its variable holds a number. the white table is
@@ -397,7 +397,7 @@ func TestClosingACaptureKeepsItsValue(test *testing.T) {
 		test.Fatal("marking ended before the capture closed")
 	}
 	retainTestValue(test, state, values[0])
-	state.cycle.stress = false
+	state.collection.stress = false
 	finishCycle(state)
 	if err := state.validate(white); err != nil {
 		test.Fatal("the closed capture's value was released")
@@ -418,16 +418,16 @@ func TestObjectsOnTheStackSurviveTheEndOfMarking(test *testing.T) {
 	retainTestValue(test, state, store)
 	white := newTestTable(test, state, 0)
 	midMark(state)
-	state.cycle.stress = true
+	state.collection.stress = true
 	// marking has nothing left to do, so the first allocation finishes it while white is only
 	// an argument; white is stored into the holder once the sweep is under way.
 	if _, err := state.Call(store, []Value{holder, white}, nil); err != nil {
 		test.Fatal(err)
 	}
-	if state.cycle.phase != collectionSweeping {
+	if state.collection.phase != collectionSweeping {
 		test.Fatal("marking did not finish during the call")
 	}
-	state.cycle.stress = false
+	state.collection.stress = false
 	finishCycle(state)
 	if err := state.validate(white); err != nil {
 		test.Fatal("an object that was live on the stack was released")

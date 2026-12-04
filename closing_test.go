@@ -180,7 +180,7 @@ func TestClosingUnderCollection(test *testing.T) {
 			test.Fatal(err)
 		}
 		state := newTestState(test)
-		state.cycle.stress = true
+		state.collection.stress = true
 		values, err := runBaseSource(test, state, source)
 		requireResults(test, values, expected, err)
 		verifyHeap(test, state)
