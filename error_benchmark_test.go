@@ -21,7 +21,7 @@ func BenchmarkErrorBoundary(benchmark *testing.B) {
 			roots := len(state.roots)
 			run := func() {
 				_, err := state.Call(function, nil, nil)
-				failure, ok := err.(*LuaError)
+				failure, ok := err.(*Error)
 				if !ok {
 					benchmark.Fatalf("error boundary: %v", err)
 				}

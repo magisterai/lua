@@ -502,7 +502,7 @@ activation:
 				thread.remaining, frame.instruction = remaining, position
 				// a fallback that completed the instruction, or entered a handler for it, goes on
 				// from the innermost frame without leaving the loop.
-				if err = thread.recover(frame, err); err == errResume {
+				if err = thread.rescue(frame, err); err == errResume {
 					continue activation
 				}
 				return 0, 0, err

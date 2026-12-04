@@ -41,7 +41,7 @@ func TestUncaughtErrorsCloseVariables(test *testing.T) {
 	}
 	function, _ := loaded.Function(0)
 	_, err = state.Call(function, nil, nil)
-	var failure *LuaError
+	var failure *Error
 	if !errors.As(err, &failure) {
 		test.Fatalf("error %v, want the raised failure", err)
 	}
@@ -67,7 +67,7 @@ func TestHostReentryClosesVariables(test *testing.T) {
 		if err == nil {
 			return 0, errors.New("the callee did not fail")
 		}
-		var failure *LuaError
+		var failure *Error
 		if errors.As(err, &failure) {
 			failure.Close()
 		}

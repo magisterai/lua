@@ -18,7 +18,7 @@ func (call CallContext) active() bool {
 }
 
 // Call executes Lua synchronously within this callback, sharing the outer limits.
-// Results are borrowed; retain objects needed across collection. An error's LuaError root
+// Results are borrowed; retain objects needed across collection. An error's Error root
 // must be closed when handled, or transferred by returning the error from the callback.
 func (call CallContext) Call(function Value, arguments, destination []Value) ([]Value, error) {
 	if !call.active() {
@@ -207,14 +207,14 @@ func (thread *executionThread) advanceHost(boundary int) (done bool, start, coun
 func (thread *executionThread) receiveHostError(err error) error {
 	known := err
 	switch err.(type) {
-	case *LuaError, *raisedError:
+	case *Error, *raisedError:
 	default:
 		known = wrappedHostFailure(err)
 	}
-	// A returned LuaError transfers its root. Preserve the value before releasing it;
+	// A returned Error transfers its root. Preserve the value before releasing it;
 	// pendingFailure roots it throughout subsequent unwinding and result delivery.
 	switch failure := known.(type) {
-	case *LuaError:
+	case *Error:
 		if failure == nil {
 			return ErrInvalidValue
 		}
@@ -240,7 +240,7 @@ func (thread *executionThread) receiveHostError(err error) error {
 }
 
 func wrappedHostFailure(err error) error {
-	var owned *LuaError
+	var owned *Error
 	if errors.As(err, &owned) {
 		return owned
 	}

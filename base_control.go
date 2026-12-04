@@ -73,7 +73,7 @@ func baseLoad(call CallContext) (int, error) {
 			pieces, err := call.Call(chunk, nil, nil)
 			if err != nil {
 				// a failing reader fails the load; its error value is the message.
-				var failure *LuaError
+				var failure *Error
 				if executionInterrupted(err) || !errors.As(err, &failure) {
 					return 0, err
 				}

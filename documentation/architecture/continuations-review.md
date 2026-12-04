@@ -10,7 +10,7 @@ allocation, and error paths remain visible alongside arithmetic loops.
 | --- | --- |
 | Call boundaries | Outer calls and callback reentry share one invocation boundary and cleanup path. |
 | Protected calls | Receiver-frame tags drive result delivery; nested pcall does not grow the Go stack. |
-| Error ownership | LuaError owns a root at Go boundaries; returning it through a callback transfers ownership. |
+| Error ownership | Error owns a root at Go boundaries; returning it through a callback transfers ownership. |
 | Diagnostics | Lua payload identity stays separate from Go causes and source information. |
 | Go errors | Ordinary callback errors become Lua strings; Raise preserves arbitrary non-nil values. |
 | Go panics | Panics propagate after cleanup; pcall does not recover Go implementation failures. |

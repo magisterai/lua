@@ -14,7 +14,7 @@ protected calls, and metamethods run on explicit frames, so each limit below is 
 | Nested host callbacks, as in `gsub` or `sort` | 128 | `C stack overflow` | `ErrHostCallLimit` |
 | Nested resumes and nested `coroutine.close` | 190 | `C stack overflow` | none |
 
-An overflow that nothing catches reaches the host as a `LuaError` carrying the message, and `errors.Is` finds the
+An overflow that nothing catches reaches the host as an `Error` carrying the message, and `errors.Is` finds the
 sentinel behind it. The instruction budget and the memory limit are different: they stop the call, and no
 script can catch them.
 

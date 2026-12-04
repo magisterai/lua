@@ -90,7 +90,7 @@ func (state *State) NewHostFunction(function HostFunction) (Value, error) {
 
 // SetLimits configures positive per-call instruction and frame limits. Running out of instructions
 // stops the call. Running out of frames is a stack overflow, a Lua error a script can catch; uncaught,
-// it reaches the host as a LuaError that errors.Is matches with ErrFrameLimit.
+// it reaches the host as an Error that errors.Is matches with ErrFrameLimit.
 func (state *State) SetLimits(instructions uint64, frames int) error {
 	if state.closed {
 		return ErrClosedState
@@ -104,7 +104,7 @@ func (state *State) SetLimits(instructions uint64, frames int) error {
 
 // Call appends all results to destination. Preallocate destination to avoid result allocations.
 // Returned objects are borrowed until collection; Retain them to establish host ownership.
-// Lua execution failures return a LuaError with an owned root; close it when handled or discarded.
+// Lua execution failures return an Error with an owned root; close it when handled or discarded.
 // The function is checked before its arguments.
 func (state *State) Call(function Value, arguments, destination []Value) ([]Value, error) {
 	if state.thread.executing {

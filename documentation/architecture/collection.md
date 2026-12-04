@@ -7,7 +7,7 @@ the experimental Lua collector decides which Lua objects remain logically reacha
 ## Current proof of semantics
 
 Raised values are rooted throughout their host callback, and pending failures are traced during unwinding.
-An error escaping to Go owns an explicit root until its LuaError is closed or returned through a host callback.
+An error escaping to Go owns an explicit root until its Error is closed or returned through a host callback.
 
 `Collect` performs a synchronous full collection. It marks explicit host roots, the live part of the stack,
 and active functions. Inactive high-water storage is not traced. Functions trace loaded constants and captures,

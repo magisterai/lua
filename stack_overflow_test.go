@@ -18,7 +18,7 @@ func TestUncaughtOverflowReachesTheHost(test *testing.T) {
 	before, _ := state.MemoryUsage()
 	for range 3 {
 		_, err := state.Call(function, nil, nil)
-		var failure *LuaError
+		var failure *Error
 		if !errors.Is(err, ErrFrameLimit) || !errors.As(err, &failure) {
 			test.Fatalf("error %v, want the frame limit as a lua error", err)
 		}

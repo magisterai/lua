@@ -67,7 +67,7 @@ func TestReentryErrorsTransferAndPreserveCauses(test *testing.T) {
 		return 0, err
 	})
 	_, err := state.Call(host, nil, nil)
-	var failure *LuaError
+	var failure *Error
 	if !errors.Is(err, original) || !errors.As(err, &failure) {
 		test.Fatalf("lost cause: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestWrappedHostFailuresPreserveValuesAndInterruptions(test *testing.T) {
 		return 0, fmt.Errorf("host context: %w", raised)
 	})
 	_, err := state.Call(host, nil, nil)
-	var failure *LuaError
+	var failure *Error
 	if !errors.As(err, &failure) || !errors.Is(err, raised) {
 		test.Fatalf("wrapped raised error lost its cause: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestHostCannotReturnForeignOrExpiredErrorValues(test *testing.T) {
 		return 0, call.Raise(newTestTable(test, other, 0))
 	})
 	_, foreignError := other.Call(foreign, nil, nil)
-	var owned *LuaError
+	var owned *Error
 	if !errors.As(foreignError, &owned) {
 		test.Fatal(foreignError)
 	}

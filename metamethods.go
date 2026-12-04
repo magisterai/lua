@@ -193,10 +193,10 @@ func (thread *executionThread) enterCallable(callee Value, arguments, count, ret
 // errResume asks run to enter the interpreter again. it never leaves this package.
 var errResume = errors.New("resume execution")
 
-// recover is the interpreter's only exit for a failed instruction. the interpreter returns its
+// rescue is the interpreter's only exit for a failed instruction. the interpreter returns its
 // result directly, so nothing in the instruction loop outlives this call: a recovered instruction
 // publishes its value here and resumes through run.
-func (thread *executionThread) recover(frame *callFrame, cause error) error {
+func (thread *executionThread) rescue(frame *callFrame, cause error) error {
 	// an operand that needs a metamethod is by far the usual reason to be here, and comparing
 	// errors is not free.
 	if cause == errMetamethod || cause == ErrNumberExpected || cause == ErrTableExpected {

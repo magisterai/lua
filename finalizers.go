@@ -45,7 +45,7 @@ func (thread *executionThread) callFinalizer(value Value) (warning, interruption
 	if executing && thread.interrupted != nil {
 		return nil, thread.interrupted
 	}
-	var raised *LuaError
+	var raised *Error
 	if errors.As(err, &raised) {
 		raised.Close()
 	}

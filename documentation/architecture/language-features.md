@@ -56,7 +56,7 @@ metatable. `SetMetatable` and `Metatable` are the host interface, and `__mode` s
 is assigned.
 
 Dispatch never runs inside the instruction loop. Every case first applies its raw rule. When that rule cannot
-finish the operation, the case reports an error, and the interpreter returns through `recover`. `fallback` then
+finish the operation, the case reports an error, and the interpreter returns through `rescue`. `fallback` then
 continues the operation: it produces a value, or enters a handler, or returns the original error when no handler
 applies. Two operations finish raw yet still need a metatable: reading or writing a missing key, and comparing
 two different tables. They report an internal sentinel that never leaves the package. A read follows a chain of

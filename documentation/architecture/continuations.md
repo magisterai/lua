@@ -36,11 +36,11 @@ Their Go causes remain available through `errors.Is` and `errors.As`. This is an
 use `Raise` when the Lua payload should be a number, table, boolean, function, or other non-string value.
 Source diagnostics are separate from the payload, so diagnostic wrapping does not change table identity.
 
-An error escaping to Go is a `*LuaError` with an owned root. `Value()` exposes the Lua payload and `Close()`
+An error escaping to Go is a `*Error` with an owned root. `Value()` exposes the Lua payload and `Close()`
 releases the root. At the Go boundary that handles or discards the error:
 
 ```go
-var failure *lua.LuaError
+var failure *lua.Error
 if errors.As(err, &failure) {
     defer failure.Close()
     value, valueError := failure.Value()
@@ -49,7 +49,7 @@ if errors.As(err, &failure) {
 }
 ```
 
-Inside a callback, either handle and close a nested LuaError, or return it without closing it. Returning it
+Inside a callback, either handle and close a nested Error, or return it without closing it. Returning it
 transfers its root back to the interpreter. The interpreter validates the payload against the receiving state
 before releasing the transferred root. Foreign errors are rejected without closing their original owner's root.
 A pending failure is traced while frames are unwound and results delivered.

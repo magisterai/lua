@@ -145,7 +145,7 @@ func TestLoopErrorsAreIdentifiable(test *testing.T) {
 		if !errors.Is(err, expected) {
 			test.Errorf("%s: %v, want %v", source, err, expected)
 		}
-		var failure *LuaError
+		var failure *Error
 		if errors.As(err, &failure) {
 			failure.Close()
 		}

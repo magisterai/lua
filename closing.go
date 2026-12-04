@@ -108,7 +108,7 @@ func (thread *executionThread) callClose(value Value, failure *executionFailure)
 	if err == errCStackOverflow {
 		return thread.describeFailure(err), nil
 	}
-	var raised *LuaError
+	var raised *Error
 	if !errors.As(err, &raised) {
 		return nil, err
 	}

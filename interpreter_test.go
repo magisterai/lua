@@ -124,7 +124,7 @@ func TestInterpreterMatchesCompleteOperations(test *testing.T) {
 						test.Fatalf("%s with %#v, %#v = %#v, %v; want %#v, %v",
 							source, left, right, values, err, expected, expectedErr)
 					}
-					var failure *LuaError
+					var failure *Error
 					if errors.As(err, &failure) {
 						failure.Close()
 					}

@@ -6,19 +6,19 @@ import (
 	"strconv"
 )
 
-// LuaError owns a root for an arbitrary Lua error value. Close it when handled or discarded.
+// Error owns a root for an arbitrary Lua error value. Close it when handled or discarded.
 // Returning it from a HostFunction transfers that root back to the interpreter.
 // Unwrap preserves Go causes and SourceError diagnostics independently of the Lua payload.
-type LuaError struct {
+type Error struct {
 	root  *Reference
 	cause error
 }
 
 // the text is built only when asked for: an error a host inspects by value never pays for it.
-func (failure *LuaError) Error() string         { return failure.cause.Error() }
-func (failure *LuaError) Unwrap() error         { return failure.cause }
-func (failure *LuaError) Value() (Value, error) { return failure.root.Value() }
-func (failure *LuaError) Close()                { failure.root.Close() }
+func (failure *Error) Error() string         { return failure.cause.Error() }
+func (failure *Error) Unwrap() error         { return failure.cause }
+func (failure *Error) Value() (Value, error) { return failure.root.Value() }
+func (failure *Error) Close()                { failure.root.Close() }
 
 // runtimeError carries the message C Lua gives a failed operation; its cause keeps errors.Is
 // working for the Go sentinel.
@@ -179,7 +179,7 @@ func (thread *executionThread) exportError(err error) error {
 	if raised := failure.raised; raised != nil && raised.value.Kind() == StringKind {
 		raised.describe()
 	}
-	return &LuaError{root: root, cause: failure.describe()}
+	return &Error{root: root, cause: failure.describe()}
 }
 
 // raisedPosition is the frame executionError would name for a raised value: the function that

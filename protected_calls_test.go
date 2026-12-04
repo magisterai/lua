@@ -129,9 +129,9 @@ func TestLuaErrorOwnsItsPayload(test *testing.T) {
 		test.Fatal(err)
 	}
 	_, err = state.Call(host, nil, nil)
-	var failure *LuaError
+	var failure *Error
 	if !errors.As(err, &failure) {
-		test.Fatalf("expected LuaError: %v", err)
+		test.Fatalf("expected Error: %v", err)
 	}
 	collectTestState(test, state)
 	payload, err := failure.Value()
@@ -204,7 +204,7 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 		defer loaded.Close()
 		function, _ := loaded.Function(0)
 		_, err = state.Call(function, nil, nil)
-		var failure *LuaError
+		var failure *Error
 		if errors.As(err, &failure) {
 			collectTestState(test, state)
 			if value, err := failure.Value(); err != nil || state.validate(value) != nil {
@@ -244,9 +244,9 @@ func TestErrorTextOutlivesItsValue(test *testing.T) {
 			}
 			continue
 		}
-		var failure *LuaError
+		var failure *Error
 		if !errors.As(err, &failure) {
-			test.Fatalf("%s: expected LuaError: %v", source, err)
+			test.Fatalf("%s: expected Error: %v", source, err)
 		}
 		failure.Close()
 		collectTestState(test, state)

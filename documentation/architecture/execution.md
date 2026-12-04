@@ -117,7 +117,7 @@ case and its complete operation, not in a parallel fast path.
 
 No value computed per instruction may stay live across a call. The compiler would otherwise store it to the
 stack on every instruction: one such value cost the call benchmarks about 8%. A case that needs an operand after a
-call reads it first. A failed instruction returns through `recover`, which rereads the instruction from the frame,
+call reads it first. A failed instruction returns through `rescue`, which rereads the instruction from the frame,
 continues it through its metamethod where one applies, and asks `run` to enter the interpreter again.
 
 The instruction budget stays exact. One unit is one instruction or one host activation; a fused comparison and
