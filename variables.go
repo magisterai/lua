@@ -60,6 +60,12 @@ func (routine *loadedRoutine) objectName(position, register, depth int) (kind, n
 			name = keyName
 		}
 		return routine.accessKind(setter, instruction.Left(), depth), name
+	case bytecode.VarargIndex:
+		name = "?"
+		if keyKind, keyName := routine.objectName(setter, instruction.Left(), depth+1); keyKind == "constant" {
+			name = keyName
+		}
+		return "field", name
 	}
 	return "", ""
 }

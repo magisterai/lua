@@ -33,11 +33,16 @@ func init() {
 		`local function f(...t) return (function() return t.n end)() end; return f(1, 2, 3, 4)`,
 		`local function f(...t) return table.unpack(t, 1, t.n) end; return f(1, nil, 3)`,
 		`local function f(...t) return (...) end; return f(7, 8)`,
+		`local function f(...t) return t.xx + 1 end; return pcall(f)`,
+		`local function f(...t) return t[1].y end; return pcall(f)`,
+		`local function f(...t) return t.n() end; return pcall(f)`,
+		`local function f(...t) local u = t; return t.xx.y end; return pcall(f)`,
 		`local function f(...t) t.n = 1; do local p, q, r = 7, 8, 9 end; local a, b, c = ...; return a, b, c end
 			return f(1, 2, 3)`,
 		`return (load("return function(...t) t = 10 end"))`, `return (load("return function(...t, a) end"))`,
 		`return (load("local function f(...t) return function() t = nil end end"))`,
-		`return (load("return function(... 5) end"))`, `return type(load("local function f(...t) local t <const> = 1 end"))`,
+		`return (load("return function(... 5) end"))`,
+		`return type(load("local function f(...t) local t <const> = 1 end"))`,
 		`local f = load("local t = ...; return t"); return f(5)`,
 		`local function f(...t) local big = t; return big.n, select("#", ...) end
 			local a = {}; for i = 1, 300 do a[i] = i end; return f(table.unpack(a))`,

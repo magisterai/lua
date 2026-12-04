@@ -71,6 +71,22 @@ func init() {
 		`return load("x = = 1", "=(load)")`, `return load("return 1",
 		"name", "b")`, `return pcall(load, "x = = 1", {})`,
 	)
+	// a metamethod that cannot be called is named in the message
+	for _, body := range []string{
+		`return a + 1`, `return 1 - a`, `return a * a`, `return a / 2`, `return a // 2`, `return a % 2`, `return a ^ 2`,
+		`return -a`, `return a .. "x"`, `return #a`, `return a == b`, `return a < b`, `return a <= b`, `return a > 1`,
+		`return a.field`, `return a[1]`, `a.field = 1`, `a[1] = 2`, `return a & 1`, `return a | 1`, `return a ~ 1`,
+		`return a << 1`, `return a >> 1`, `return ~a`, `return a()`, `if a < b then end`, `if a == b then end`,
+		`local x <close> = a`, `return a ~= b`, `while a <= b do end`,
+	} {
+		chunks = append(chunks, `local events = {}
+			for _, name in ipairs{"add", "sub", "mul", "div", "idiv", "mod", "pow", "unm", "concat", "len", "eq", "lt",
+				"le", "index", "newindex", "band", "bor", "bxor", "shl", "shr", "bnot", "call", "close"} do
+				events["__" .. name] = 34
+			end
+			local a, b = setmetatable({}, events), setmetatable({}, events)
+			return pcall(function() `+body+` end)`)
+	}
 	conformanceSources["syntax"] = chunks
 }
 

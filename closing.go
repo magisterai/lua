@@ -43,7 +43,13 @@ func (thread *executionThread) closeScope(level int) error {
 	thread.closing = thread.closing[:last]
 	thread.frames[len(thread.frames)-1].instruction--
 	// the handler's results are discarded; its return window is the argument area.
-	return thread.callHandler(thread.handler(value, eventClose), thread.stackTop, 0, value, Nil())
+	err := thread.callHandler(thread.handler(value, eventClose), thread.stackTop, 0, value, Nil())
+	if failure, failed := err.(*runtimeError); failed && failure.call {
+		// the instruction was stepped back, so the frame no longer says what was being called.
+		failure.call = false
+		failure.message += " (metamethod 'close')"
+	}
+	return err
 }
 
 // closeOnError runs the __close handlers of every variable at or above a stack index before the
