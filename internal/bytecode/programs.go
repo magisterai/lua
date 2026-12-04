@@ -110,86 +110,55 @@ func validateRoutine(routine Routine, functionCount int) error {
 			return fmt.Errorf("invalid source literal constant")
 		}
 	}
-	register := func(index int) bool { return index >= 0 && index < routine.Registers }
 	for position, instruction := range routine.Instructions {
 		if position > 0 && routine.Instructions[position-1].Operation() == CompareJump {
 			continue
 		}
 		next := position + 1
+		operation := instruction.Operation()
 		destination, left, right := instruction.Destination(), instruction.Left(), instruction.Right()
-		valid := register(destination)
-		displacement, branches := 0, false
+		// the shape checks what each operand may address. the cases add what only one operation
+		// requires: a window of registers, a kind of constant, or the instruction that follows.
+		valid := operation.shape().name != "" && operandsValid(&routine, instruction, functionCount)
+		displacement, branches := instruction.Branch()
 		fallsThrough := true
-		switch instruction.Operation() {
-		case LoadConstant:
-			valid = valid && instruction.Index() < len(routine.Constants)
+		switch operation {
 		case MarkClose, RequireUndefined:
-			valid = valid && instruction.Index() < len(routine.Constants) &&
-				routine.Constants[instruction.Index()].Kind == StringLiteral
-		case LoadFunction, LoadClosure:
-			valid = valid && instruction.Index() < functionCount
-		case Move, Negate, Not, Length, BitNot:
-			valid = valid && register(left)
-		case Add, Subtract, Multiply, Divide, FloorDivide, Modulo, Equal, LessThan, LessEqual,
-			GetTable, SetTable, Concatenate, Power, BitAnd, BitOr, BitXor, ShiftLeft, ShiftRight:
-			valid = valid && register(left) && register(right)
-		case AddConstant, GetTableConstant:
-			valid = valid && register(left) && right < len(routine.Constants)
-		case SetTableConstant:
-			valid = valid && left < len(routine.Constants) && register(right)
+			valid = valid && routine.Constants[instruction.Index()].Kind == StringLiteral
 		case CompareJump:
 			if next >= len(routine.Instructions) || routine.Instructions[next].Operation() != Jump {
 				return fmt.Errorf("comparison at %d requires a jump extension", position)
 			}
-			valid = destination&3 <= CompareLessEqual && destination < 16 && register(left)
-			if destination&CompareConstant != 0 {
-				valid = valid && right < len(routine.Constants)
-			} else {
-				valid = valid && register(right)
-			}
+			valid = valid && destination&3 <= CompareLessEqual && destination < 16
+			displacement, branches = routine.Instructions[next].Displacement(), true
 			next++
-			displacement, branches = routine.Instructions[position+1].Displacement(), true
 		case Jump:
-			valid, fallsThrough = true, false
-			displacement, branches = instruction.Displacement(), true
-		case JumpIfFalse, JumpIfTrue, ConsumeJumpIfFalse, ConsumeJumpIfTrue:
-			displacement, branches = instruction.ConditionalDisplacement(), true
+			fallsThrough = false
 		case NumericForPrepare, NumericForLoop, GenericForLoop:
-			valid = destination+2 < routine.Registers
-			displacement, branches = instruction.ConditionalDisplacement(), true
+			valid = valid && destination+2 < routine.Registers
 		case GenericForCall:
-			valid = destination+4 < routine.Registers && left >= 1 && destination+2+left <= routine.Registers
+			valid = valid && destination+4 < routine.Registers && left >= 1 && destination+2+left <= routine.Registers
 		case Call:
 			valid = valid && destination+left < routine.Registers && destination+right <= routine.Registers
 		case CallAll:
 			valid = valid && destination+left < routine.Registers
 		case CallWithTailArguments:
 			valid = valid && destination+right <= routine.Registers
-		case CallAllWithTailArguments:
-		case TailCallWithTailArguments:
-			valid = valid && returnsAll(routine, next, destination)
-		case ReturnAll:
-			fallsThrough = false
-		case LoadVarargs:
-			valid = valid && routine.Variadic && destination+left <= routine.Registers
-		case LoadAllVarargs, PackVarargs:
-			valid = valid && routine.Variadic
-		case VarargIndex, UnpackAllVarargs:
-			valid = valid && routine.Variadic && left < routine.Registers
-		case UnpackVarargs:
-			valid = valid && routine.Variadic && destination+left <= routine.Registers && right < routine.Registers
-		case GetUpvalue, SetUpvalue:
-			valid = valid && left < len(routine.Captures)
-		case CloseUpvalues, CreateTable, CloseScope:
-		case SetListAll:
-			valid = valid && register(left) && right > 0
 		case TailCall:
 			valid = valid && destination+left < routine.Registers && returnsAll(routine, next, destination)
+		case TailCallWithTailArguments:
+			valid = valid && returnsAll(routine, next, destination)
 		case Return:
 			valid = valid && destination+left <= routine.Registers
 			fallsThrough = false
-		default:
-			valid = false
+		case ReturnAll:
+			fallsThrough = false
+		case LoadVarargs, UnpackVarargs:
+			valid = valid && routine.Variadic && destination+left <= routine.Registers
+		case LoadAllVarargs, PackVarargs, VarargIndex, UnpackAllVarargs:
+			valid = valid && routine.Variadic
+		case SetListAll:
+			valid = valid && right > 0
 		}
 		if branches {
 			target := next + displacement
@@ -201,4 +170,36 @@ func validateRoutine(routine Routine, functionCount int) error {
 		}
 	}
 	return nil
+}
+
+// operandsValid checks each operand against what its kind may address.
+func operandsValid(routine *Routine, instruction Instruction, functionCount int) bool {
+	shape := instruction.Operation().shape()
+	addresses := func(kind operandKind, operand int) bool {
+		switch kind {
+		case result, register:
+			return operand < routine.Registers
+		case constant:
+			return operand < len(routine.Constants)
+		case function:
+			return operand < functionCount
+		case upvalue:
+			return operand < len(routine.Captures)
+		}
+		return true
+	}
+	switch shape.encoding {
+	case jumping:
+		return true
+	case branching:
+		return addresses(shape.operands[0], instruction.Destination())
+	case indexed:
+		return addresses(shape.operands[0], instruction.Destination()) && addresses(shape.operands[1], instruction.Index())
+	}
+	right := shape.operands[2]
+	if instruction.RightConstant() {
+		right = constant
+	}
+	return addresses(shape.operands[0], instruction.Destination()) && addresses(shape.operands[1], instruction.Left()) &&
+		addresses(right, instruction.Right())
 }

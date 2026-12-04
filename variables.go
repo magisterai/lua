@@ -97,37 +97,12 @@ func (routine *loadedRoutine) lastWrite(position, register int) int {
 	setter, jumpTarget := -1, 0
 	for index := 0; index < position; index++ {
 		instruction := routine.Instructions[index]
-		destination, writes := instruction.Destination(), false
-		switch instruction.Operation() {
-		case bytecode.Jump:
-			if target := index + 1 + instruction.Displacement(); target <= position && target > jumpTarget {
+		if displacement, branches := instruction.Branch(); branches {
+			if target := index + 1 + displacement; target <= position && target > jumpTarget {
 				jumpTarget = target
 			}
-			continue
-		case bytecode.JumpIfFalse, bytecode.JumpIfTrue, bytecode.ConsumeJumpIfFalse, bytecode.ConsumeJumpIfTrue,
-			bytecode.GenericForLoop:
-			if target := index + 1 + instruction.ConditionalDisplacement(); target <= position && target > jumpTarget {
-				jumpTarget = target
-			}
-			continue
-		case bytecode.NumericForPrepare, bytecode.NumericForLoop:
-			if target := index + 1 + instruction.ConditionalDisplacement(); target <= position && target > jumpTarget {
-				jumpTarget = target
-			}
-			writes = register >= destination && register <= destination+2
-		case bytecode.CompareJump, bytecode.SetTable, bytecode.SetTableConstant, bytecode.SetUpvalue,
-			bytecode.CloseUpvalues, bytecode.CloseScope, bytecode.MarkClose, bytecode.RequireUndefined,
-			bytecode.Return, bytecode.ReturnAll, bytecode.SetListAll:
-		case bytecode.Call, bytecode.CallAll, bytecode.CallWithTailArguments, bytecode.CallAllWithTailArguments,
-			bytecode.TailCall, bytecode.TailCallWithTailArguments, bytecode.LoadVarargs, bytecode.LoadAllVarargs,
-			bytecode.UnpackVarargs, bytecode.UnpackAllVarargs:
-			writes = register >= destination
-		case bytecode.GenericForCall:
-			writes = register >= destination+2
-		default:
-			writes = register == destination
 		}
-		if writes {
+		if instruction.Writes(register) {
 			setter = index
 			if index < jumpTarget {
 				setter = -1

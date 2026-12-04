@@ -77,10 +77,10 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	destination := frame.base + instruction.Destination()
 	left, right := register(instruction.Left()), Nil()
 	operation := instruction.Operation()
-	if operation != bytecode.AddConstant && operation != bytecode.GetTableConstant {
-		right = register(instruction.Right())
-	} else {
+	if instruction.RightConstant() {
 		right = frame.routine.constants[instruction.Right()]
+	} else {
+		right = register(instruction.Right())
 	}
 	switch operation {
 	case bytecode.GetTable, bytecode.GetTableConstant:
@@ -93,12 +93,7 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 		return Nil(), true, thread.assignFallback(frame, instruction.Destination(),
 			register(instruction.Destination()), key, right, cause)
 	case bytecode.Length, bytecode.Negate, bytecode.BitNot:
-		event := eventLength
-		if operation == bytecode.Negate {
-			event = eventNegate
-		} else if operation == bytecode.BitNot {
-			event = eventBitNot
-		}
+		event := operationEvents[operation]
 		handler := thread.handler(left, event)
 		builtin := thread.builtinArithmetic(handler, event)
 		if handler.Kind() == NilKind || builtin {
@@ -116,7 +111,7 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	case bytecode.Equal, bytecode.LessThan, bytecode.LessEqual, bytecode.CompareJump:
 		return thread.compareFallback(frame, instruction, cause)
 	}
-	event := arithmeticEventTable[operation]
+	event := operationEvents[operation]
 	if event == eventCount || cause == errMetamethod {
 		return Nil(), false, operandError(cause)
 	}
@@ -143,29 +138,44 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	return Nil(), true, thread.callHandler(handler, destination, 1, left, right)
 }
 
-// arithmeticEventTable is arithmeticEvents by operation, for the fallback: eventCount where an
-// operation has no arithmetic metamethod.
-var arithmeticEventTable = func() (table [256]metaEvent) {
-	for operation := range table {
-		table[operation] = eventCount
+// operationEvents is the metamethod each operation falls back to, and eventCount for an operation
+// that has none. a fused comparison's depends on its descriptor: instructionEvent decides that.
+var operationEvents = func() (events [bytecode.OperationCount]metaEvent) {
+	for operation := range events {
+		events[operation] = eventCount
 	}
-	for operation, event := range arithmeticEvents {
-		table[operation] = event
+	for operation, event := range map[bytecode.Operation]metaEvent{
+		bytecode.GetTable: eventIndex, bytecode.GetTableConstant: eventIndex,
+		bytecode.SetTable: eventNewIndex, bytecode.SetTableConstant: eventNewIndex,
+		bytecode.Add: eventAdd, bytecode.AddConstant: eventAdd, bytecode.Subtract: eventSubtract,
+		bytecode.Multiply: eventMultiply, bytecode.Divide: eventDivide, bytecode.FloorDivide: eventFloorDivide,
+		bytecode.Modulo: eventModulo, bytecode.Power: eventPower, bytecode.Negate: eventNegate,
+		bytecode.BitAnd: eventBitAnd, bytecode.BitOr: eventBitOr, bytecode.BitXor: eventBitXor,
+		bytecode.ShiftLeft: eventShiftLeft, bytecode.ShiftRight: eventShiftRight, bytecode.BitNot: eventBitNot,
+		bytecode.Concatenate: eventConcatenate, bytecode.Length: eventLength, bytecode.Equal: eventEqual,
+		bytecode.LessThan: eventLessThan, bytecode.LessEqual: eventLessEqual,
+	} {
+		events[operation] = event
 	}
-	return table
+	return events
 }()
 
-var arithmeticEvents = map[bytecode.Operation]metaEvent{
-	bytecode.Add: eventAdd, bytecode.AddConstant: eventAdd, bytecode.Subtract: eventSubtract,
-	bytecode.Multiply: eventMultiply, bytecode.Divide: eventDivide, bytecode.FloorDivide: eventFloorDivide,
-	bytecode.Modulo: eventModulo, bytecode.Concatenate: eventConcatenate, bytecode.Power: eventPower,
-	bytecode.BitAnd: eventBitAnd, bytecode.BitOr: eventBitOr, bytecode.BitXor: eventBitXor,
-	bytecode.ShiftLeft: eventShiftLeft, bytecode.ShiftRight: eventShiftRight,
+// instructionEvent is the metamethod an instruction may invoke, or eventCount.
+func instructionEvent(instruction bytecode.Instruction) metaEvent {
+	if instruction.Operation() == bytecode.CompareJump {
+		return [...]metaEvent{eventEqual, eventLessThan, eventLessEqual, eventEqual}[instruction.Destination()&3]
+	}
+	return operationEvents[instruction.Operation()]
 }
 
-var arithmeticNames = map[metaEvent]string{
-	eventAdd: "add", eventSubtract: "sub", eventMultiply: "mul", eventDivide: "div", eventFloorDivide: "idiv",
-	eventModulo: "mod", eventPower: "pow", eventNegate: "unm",
+// plainArithmetic reports an arithmetic event, which a string operand may take part in, as
+// against a bitwise one or concatenation.
+func plainArithmetic(event metaEvent) bool {
+	switch event {
+	case eventAdd, eventSubtract, eventMultiply, eventDivide, eventFloorDivide, eventModulo, eventPower, eventNegate:
+		return true
+	}
+	return false
 }
 
 // indexFallback and assignFallback take the frame and register of the indexed value so that a
@@ -230,18 +240,11 @@ func (thread *executionThread) compareFallback(frame *callFrame, instruction byt
 	cause error) (Value, bool, error) {
 	left := thread.stack[frame.base+instruction.Left()]
 	var right Value
-	event, fused := eventEqual, instruction.Operation() == bytecode.CompareJump
-	switch {
-	case fused && instruction.Destination()&bytecode.CompareConstant != 0:
+	event, fused := instructionEvent(instruction), instruction.Operation() == bytecode.CompareJump
+	if instruction.RightConstant() {
 		right = frame.routine.constants[instruction.Right()]
-	default:
+	} else {
 		right = thread.stack[frame.base+instruction.Right()]
-	}
-	switch comparison := instruction.Operation(); {
-	case comparison == bytecode.LessThan, fused && instruction.Destination()&3 == bytecode.CompareLess:
-		event = eventLessThan
-	case comparison == bytecode.LessEqual, fused && instruction.Destination()&3 == bytecode.CompareLessEqual:
-		event = eventLessEqual
 	}
 	handler := thread.eitherHandler(left, right, event)
 	if handler.Kind() == NilKind {

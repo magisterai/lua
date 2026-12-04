@@ -49,7 +49,7 @@ func (thread *executionThread) calledName() (name string, method bool) {
 			if instruction.Operation() == bytecode.GenericForCall {
 				return "for iterator", false
 			}
-			if callOperation(instruction.Operation()) {
+			if instruction.Operation().Calls() {
 				if kind, found := caller.routine.objectName(position, instruction.Destination(), 0); kind != "" {
 					return found, kind == "method"
 				}

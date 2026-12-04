@@ -9,7 +9,7 @@ func (thread *executionThread) binaryError(frame *callFrame, instruction bytecod
 	numeric := func(value Value) bool { return value.Kind() == IntegerKind || value.Kind() == FloatKind }
 	// the operand at fault is the left one unless only the right one is unusable.
 	culprit, leftAtFault := right, false
-	_, plain := arithmeticNames[event]
+	plain := plainArithmetic(event)
 	switch {
 	case event == eventConcatenate:
 		leftAtFault = left.Kind() != StringKind && !numeric(left)
@@ -51,7 +51,7 @@ func (thread *executionThread) operandInfo(frame *callFrame, instruction bytecod
 	if left {
 		return thread.variableInfo(frame, instruction.Left())
 	}
-	if instruction.Operation() != bytecode.AddConstant {
+	if !instruction.RightConstant() {
 		return thread.variableInfo(frame, instruction.Right())
 	}
 	if constant := frame.routine.Constants[instruction.Right()]; constant.Kind == bytecode.StringLiteral {

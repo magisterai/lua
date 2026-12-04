@@ -18,3 +18,7 @@ func Compile(name, source string) (*Program, error) {
 	}
 	return &Program{code: code}, nil
 }
+
+// Listing describes the compiled instructions for a person debugging a chunk. Its form is not
+// stable and nothing reads it back.
+func (program *Program) Listing() string { return program.code.Listing() }

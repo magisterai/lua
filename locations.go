@@ -18,40 +18,13 @@ func (thread *executionThread) nameCalledValue(frame *callFrame, err error) {
 	switch {
 	case instruction.Operation() == bytecode.GenericForCall:
 		failure.message += " (for iterator 'for iterator')"
-	case callOperation(instruction.Operation()):
+	case instruction.Operation().Calls():
 		failure.message += thread.variableInfo(frame, instruction.Destination())
 	default:
 		// any other instruction calls only a metamethod.
-		if event, calls := metamethodOf(instruction); calls {
+		if event := instructionEvent(instruction); event != eventCount {
 			failure.message += " (metamethod '" + eventNames[event][2:] + "')"
 		}
-	}
-}
-
-// metamethodOf is the metamethod an instruction that is not a call may invoke.
-func metamethodOf(instruction bytecode.Instruction) (metaEvent, bool) {
-	switch operation := instruction.Operation(); operation {
-	case bytecode.GetTable, bytecode.GetTableConstant:
-		return eventIndex, true
-	case bytecode.SetTable, bytecode.SetTableConstant:
-		return eventNewIndex, true
-	case bytecode.Negate:
-		return eventNegate, true
-	case bytecode.BitNot:
-		return eventBitNot, true
-	case bytecode.Length:
-		return eventLength, true
-	case bytecode.Equal:
-		return eventEqual, true
-	case bytecode.LessThan:
-		return eventLessThan, true
-	case bytecode.LessEqual:
-		return eventLessEqual, true
-	case bytecode.CompareJump:
-		return [...]metaEvent{eventEqual, eventLessThan, eventLessEqual, eventEqual}[instruction.Destination()&3], true
-	default:
-		event, arithmetic := arithmeticEvents[operation]
-		return event, arithmetic
 	}
 }
 

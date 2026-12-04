@@ -45,7 +45,7 @@ func (state *State) otherHandler(right Value, event metaEvent) Value {
 
 func stringArithmeticError(event metaEvent, left, right Value) error {
 	return &runtimeError{
-		message: "attempt to " + arithmeticNames[event] + " a '" + typeName(left) + "' with a '" +
+		message: "attempt to " + eventNames[event][2:] + " a '" + typeName(left) + "' with a '" +
 			typeName(right) + "'",
 		cause: ErrNumberExpected,
 	}

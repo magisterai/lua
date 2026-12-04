@@ -1,10 +1,6 @@
 package lua
 
-import (
-	"math"
-
-	"magisterai/lua/internal/bytecode"
-)
+import "math"
 
 type collectionPhase uint8
 
@@ -73,7 +69,7 @@ func (state *State) markStack(thread *executionThread) {
 			function := frame.base + call.Destination()
 			// a frame resumed for a metamethod or a finalizer is not waiting at a call, whatever
 			// instruction precedes the one it will run next: its callee returns elsewhere.
-			if callOperation(call.Operation()) && thread.frames[position+1].returnBase == function {
+			if call.Operation().Calls() && thread.frames[position+1].returnBase == function {
 				live = min(limit, function+1)
 			}
 		}
@@ -86,15 +82,6 @@ func (state *State) markStack(thread *executionThread) {
 	for _, value := range thread.stack[:limit] {
 		tracer.mark(value)
 	}
-}
-
-func callOperation(operation bytecode.Operation) bool {
-	switch operation {
-	case bytecode.Call, bytecode.CallAll, bytecode.CallWithTailArguments, bytecode.CallAllWithTailArguments,
-		bytecode.TailCall, bytecode.TailCallWithTailArguments:
-		return true
-	}
-	return false
 }
 
 func (state *State) markRoots() {
