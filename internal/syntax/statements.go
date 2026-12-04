@@ -35,21 +35,26 @@ func Parse(source string) (body []Statement, err error) {
 		return nil, &Error{At: Position{Line: 1, Column: 1}, Message: "source exceeds 1 MiB limit"}
 	}
 	reader := parser{scanner: lexer{source: source, line: 1, column: 1}}
+	// one allocation for the tokens of most chunks. they are kept because a statement that
+	// begins like an assignment is read twice.
+	reader.tokens = make([]token, 0, len(source)/5+8)
 	body = reader.block()
 	reader.expect("eof")
 	return body, nil
 }
 
-func (reader *parser) token(index int) token {
+// token scans as far as index. the result points into storage that later scanning may replace,
+// but never changes: a token is not written again once scanned.
+func (reader *parser) token(index int) *token {
 	for len(reader.tokens) <= index {
 		reader.tokens = append(reader.tokens, reader.scanner.next())
 	}
-	return reader.tokens[index]
+	return &reader.tokens[index]
 }
 
-func (reader *parser) current() token { return reader.token(reader.index) }
+func (reader *parser) current() *token { return reader.token(reader.index) }
 
-func (reader *parser) take() token {
+func (reader *parser) take() *token {
 	current := reader.current()
 	if current.kind != "eof" {
 		reader.index++
@@ -68,15 +73,15 @@ func (reader *parser) accept(kind string) bool {
 // fail reports a syntax error at the current token, which the message names.
 func (reader *parser) fail(message string) {
 	current := reader.current()
-	panic(&Error{At: Position{Offset: current.at.Offset, Line: current.line, Column: current.at.Column},
-		Message: message + " near " + current.near()})
+	panic(&Error{At: Position{Offset: current.at.Offset, Line: int(current.line), Column: current.at.Column},
+		Message: message + " near " + current.near(reader.scanner.source)})
 }
 
 // reject reports an error about what the program says rather than how it is written. such a
 // message names no token.
 func (reader *parser) reject(message string) {
 	current := reader.current()
-	panic(&Error{At: Position{Offset: current.at.Offset, Line: current.line, Column: current.at.Column},
+	panic(&Error{At: Position{Offset: current.at.Offset, Line: int(current.line), Column: current.at.Column},
 		Message: message})
 }
 
@@ -90,7 +95,7 @@ func expected(kind string) string {
 	return "'" + kind + "' expected"
 }
 
-func (reader *parser) expect(kind string) token {
+func (reader *parser) expect(kind string) *token {
 	if reader.current().kind != kind {
 		reader.fail(expected(kind))
 	}
@@ -99,7 +104,7 @@ func (reader *parser) expect(kind string) token {
 
 // closing expects the token that ends a construct, and says which construct when it began on
 // another line.
-func (reader *parser) closing(kind string, opener token) {
+func (reader *parser) closing(kind string, opener *token) {
 	if reader.current().kind == kind {
 		reader.take()
 		return
@@ -334,7 +339,7 @@ func (reader *parser) global(node StatementNode) Statement {
 	return statement
 }
 
-func (reader *parser) forLoop(node StatementNode, opener token) Statement {
+func (reader *parser) forLoop(node StatementNode, opener *token) Statement {
 	names := []string{reader.expect("name").text}
 	if reader.accept("=") {
 		loop := &NumericFor{StatementNode: node, Variable: names[0], Start: reader.expression(0)}

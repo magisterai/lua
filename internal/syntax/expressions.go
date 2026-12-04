@@ -147,7 +147,7 @@ func (reader *parser) arguments() []Expression {
 }
 
 // function reads a function body; opener is the function keyword that began it.
-func (reader *parser) function(opener token) *Function {
+func (reader *parser) function(opener *token) *Function {
 	reader.expect("(")
 	function := &Function{ExpressionNode: ExpressionNode{At: opener.at}}
 	if !reader.accept(")") {
@@ -178,7 +178,7 @@ func (reader *parser) function(opener token) *Function {
 	return function
 }
 
-func (reader *parser) table(opener token) *Table {
+func (reader *parser) table(opener *token) *Table {
 	table := &Table{ExpressionNode: ExpressionNode{At: opener.at}}
 	for reader.current().kind != "}" {
 		var field Field

@@ -11,20 +11,24 @@ type token struct {
 	text string
 	at   Position
 	// line is where the token ends, which is the line the reference reports an error at.
-	line int
-	// shown is how a string appears in an error message: with its delimiters.
-	shown string
+	line int32
+	// end is the offset just past the token in the source.
+	end int32
 }
 
-// near is the text that follows "near" in an error message about this token.
-func (current token) near() string {
+// near is the text that follows "near" in an error message about this token. a string is shown
+// with its delimiters: a quoted one as its value between them, a long one as it was written.
+func (current *token) near(source string) string {
 	switch current.kind {
 	case "eof":
 		return "<eof>"
 	case "name", "number":
 		return "'" + current.text + "'"
 	case "string":
-		return quoteNear(current.shown)
+		if quote := source[current.at.Offset]; quote != '[' {
+			return quoteNear(string(quote) + current.text + string(quote))
+		}
+		return quoteNear(source[current.at.Offset:current.end])
 	}
 	if len(current.kind) == 1 && (current.kind[0] < ' ' || current.kind[0] > '~') {
 		return fmt.Sprintf("'<\\%d>'", current.kind[0])
@@ -160,7 +164,7 @@ func malformedNumber(text string) bool {
 // next scans a token and records the line it ends on.
 func (scanner *lexer) next() token {
 	scanned := scanner.scan()
-	scanned.line = scanner.line
+	scanned.line, scanned.end = int32(scanner.line), int32(scanner.offset)
 	return scanned
 }
 
@@ -195,8 +199,9 @@ func (scanner *lexer) scan() token {
 		}
 		text := scanner.source[at.Offset:scanner.offset]
 		kind := "name"
-		if strings.Contains("|and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|"+
-			"repeat|return|then|true|until|while|", "|"+text+"|") {
+		switch text {
+		case "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in",
+			"local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while":
 			kind = text
 		}
 		return token{kind: kind, text: text, at: at}
@@ -222,12 +227,10 @@ func (scanner *lexer) scan() token {
 		return token{kind: "number", text: text, at: at}
 	}
 	if character == '\'' || character == '"' {
-		text := scanner.quotedString()
-		return token{kind: "string", text: text, at: at, shown: string(character) + text + string(character)}
+		return token{kind: "string", text: scanner.quotedString(), at: at}
 	}
 	if level, long := scanner.longDelimiter(); long {
-		text := scanner.longString(level, at, "string")
-		return token{kind: "string", text: text, at: at, shown: scanner.source[at.Offset:scanner.offset]}
+		return token{kind: "string", text: scanner.longString(level, at, "string"), at: at}
 	} else if level > 0 {
 		scanner.fail("invalid long string delimiter", "'["+strings.Repeat("=", level)+"'")
 	}
