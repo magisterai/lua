@@ -222,3 +222,47 @@ func FuzzProtectedExecution(fuzz *testing.F) {
 		}
 	})
 }
+
+// an error's text is read after the error is closed and its value collected, as a host that
+// closes first and logs later does. the description is made late, but not that late.
+func TestErrorTextOutlivesItsValue(test *testing.T) {
+	for source, expected := range map[string]string{
+		`error("made " .. "here")`:                 "control.lua:1:6: made here",
+		`error("at level " .. 2, 2)`:               "control.lua:1:6: at level 2",
+		`error("no position: " .. 1, 0)`:           "control.lua:1:6: no position: 1",
+		`error(42)`:                                "control.lua:1:6: Lua error: 42",
+		`error({})`:                                "control.lua:1:6: Lua error: non-string value",
+		`local t = nil; return t.x`:                "control.lua:1:24: attempt to index a nil value (local 't')",
+		`return select(2, pcall(error, "a" .. 1))`: "",
+	} {
+		state := newTestState(test)
+		function := compileControlSource(test, state, source, nil)
+		_, err := state.Call(function, nil, nil)
+		if expected == "" {
+			if err != nil {
+				test.Fatalf("%s: %v", source, err)
+			}
+			continue
+		}
+		var failure *LuaError
+		if !errors.As(err, &failure) {
+			test.Fatalf("%s: expected LuaError: %v", source, err)
+		}
+		failure.Close()
+		collectTestState(test, state)
+		// reuse the freed string slots, so a late read of the value would find other text.
+		filler := compileControlSource(test, state, `local t = {}
+			for index = 1, 64 do t[index] = "filler " .. index end; return #t`, nil)
+		if _, err := state.Call(filler, nil, nil); err != nil {
+			test.Fatal(err)
+		}
+		if text := err.Error(); text != expected {
+			test.Errorf("%s: error text %q, want %q", source, text, expected)
+			continue
+		}
+		var located *SourceError
+		if positioned := errors.As(err, &located); positioned != (expected[0] == 'c') {
+			test.Fatalf("%s: position found %v", source, positioned)
+		}
+	}
+}

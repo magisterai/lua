@@ -67,7 +67,7 @@ func (call CallContext) Raise(value Value) error {
 		value = call.thread.intern("<no error object>")
 	}
 	call.thread.root(value)
-	return &raisedError{value: value, cause: errors.New(call.thread.errorMessage(value))}
+	return &raisedError{value: value, state: call.thread.State}
 }
 
 func (thread *executionThread) invokeHost(position int) (int, error) {

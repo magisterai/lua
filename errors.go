@@ -58,21 +58,63 @@ func scriptMessage(cause error) string {
 	return cause.Error()
 }
 
+// raisedError is a lua value on its way up as an error. most are caught by a script, which
+// wants only the value, so the go error that describes one is made when something asks. the
+// state and a position are what making it takes. a string that error gave a position has it in
+// its text, prefix bytes long; any other value gets the position it was raised at when it is
+// described as a failure.
 type raisedError struct {
-	value Value
-	cause error
+	value       Value
+	cause       error
+	state       *State
+	routine     *loadedRoutine
+	instruction int32
+	prefix      int32
 }
 
-func (failure *raisedError) Error() string { return failure.cause.Error() }
-func (failure *raisedError) Unwrap() error { return failure.cause }
+func (failure *raisedError) describe() error {
+	if failure.cause == nil && failure.state != nil {
+		// a raised error is borrowed for one callback. kept longer, its string may be gone.
+		if failure.value.Kind() == StringKind && failure.state.strings.find(failure.value) == nil {
+			failure.cause = errors.New("Lua error: the value no longer exists")
+			return failure.cause
+		}
+		text := failure.state.errorMessage(failure.value)
+		if failure.prefix == 0 {
+			failure.cause = errors.New(text)
+		} else {
+			failure.cause = &SourceError{
+				Location: failure.routine.Location(int(failure.instruction) - 1),
+				Cause:    errors.New(text[min(int(failure.prefix), len(text)):]),
+			}
+		}
+	}
+	return failure.cause
+}
 
+func (failure *raisedError) Error() string { return failure.describe().Error() }
+func (failure *raisedError) Unwrap() error { return failure.describe() }
+
+// executionFailure is an error with the position it happened at. for a raised value that
+// position stays in the raised error until a description is asked for.
 type executionFailure struct {
-	value Value
-	cause error
+	value  Value
+	cause  error
+	raised *raisedError
 }
 
-func (failure *executionFailure) Error() string { return failure.cause.Error() }
-func (failure *executionFailure) Unwrap() error { return failure.cause }
+func (failure *executionFailure) describe() error {
+	if raised := failure.raised; failure.cause == nil && raised != nil {
+		failure.cause = raised
+		if raised.prefix == 0 && raised.routine != nil {
+			failure.cause = &SourceError{Location: raised.routine.Location(int(raised.instruction) - 1), Cause: raised}
+		}
+	}
+	return failure.cause
+}
+
+func (failure *executionFailure) Error() string { return failure.describe().Error() }
+func (failure *executionFailure) Unwrap() error { return failure.describe() }
 
 func executionInterrupted(err error) bool {
 	// Raise creates a Lua payload, never a resource-limit or embedding interruption.
@@ -88,6 +130,12 @@ func (thread *executionThread) describeFailure(err error) *executionFailure {
 	case *executionFailure:
 		return failure
 	case *raisedError:
+		if failure.cause == nil {
+			if failure.prefix == 0 {
+				failure.routine, failure.instruction = thread.raisedPosition()
+			}
+			return &executionFailure{value: failure.value, raised: failure}
+		}
 		cause := err
 		if _, located := failure.cause.(*SourceError); !located {
 			cause = thread.executionError(cause)
@@ -126,7 +174,28 @@ func (thread *executionThread) exportError(err error) error {
 	if err != nil {
 		return err
 	}
-	return &LuaError{root: root, cause: failure.cause}
+	// a string is described while it is certainly alive: a host may read the text after closing
+	// the error. any other value describes itself without the state.
+	if raised := failure.raised; raised != nil && raised.value.Kind() == StringKind {
+		raised.describe()
+	}
+	return &LuaError{root: root, cause: failure.describe()}
+}
+
+// raisedPosition is the frame executionError would name for a raised value: the function that
+// raised it, or for a host function its caller.
+func (thread *executionThread) raisedPosition() (*loadedRoutine, int32) {
+	index := len(thread.frames) - 1
+	if index > 0 && thread.frames[index].routine == nil {
+		index--
+	}
+	if index >= 0 {
+		frame := &thread.frames[index]
+		if frame.routine != nil && len(frame.routine.Positions) != 0 && frame.instruction > 0 {
+			return frame.routine, int32(frame.instruction)
+		}
+	}
+	return nil, 0
 }
 
 func (state *State) errorMessage(value Value) string {

@@ -2,7 +2,7 @@ package lua
 
 import (
 	"errors"
-	"fmt"
+	"strconv"
 )
 
 // baseIterators are the functions pairs and ipairs hand to generic loops. they are created once
@@ -186,12 +186,15 @@ func (call CallContext) raiseAt(value Value, level int64) error {
 	if value.Kind() == StringKind && level > 0 && level < int64(len(call.thread.frames)) {
 		frame := &call.thread.frames[len(call.thread.frames)-1-int(level)]
 		if frame.routine != nil && len(frame.routine.Positions) != 0 && frame.instruction > 0 {
-			location := frame.routine.Location(frame.instruction - 1)
+			position := frame.routine.Positions[frame.instruction-1]
 			text := call.thread.errorMessage(value)
-			value = call.thread.intern(fmt.Sprintf("%s:%d: %s", location.Source, location.Line, text))
-			failure := call.Raise(value).(*raisedError)
-			failure.cause = &SourceError{Location: location, Cause: errors.New(text)}
-			return failure
+			located := frame.routine.Source + ":" + strconv.Itoa(int(position.Line)) + ": " + text
+			raised := call.Raise(call.thread.intern(located))
+			if failure, ok := raised.(*raisedError); ok {
+				failure.routine, failure.instruction = frame.routine, int32(frame.instruction)
+				failure.prefix = int32(len(located) - len(text))
+			}
+			return raised
 		}
 	}
 	return call.Raise(value)
