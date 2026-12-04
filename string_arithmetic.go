@@ -21,15 +21,15 @@ func (state *State) SetStringMethods(methods Value) error {
 	if _, err := state.table(methods); err != nil {
 		return err
 	}
-	if state.stringMetatable.Kind() == NilKind {
+	if state.sharedMetatables[StringKind].Kind() == NilKind {
 		metatable, err := state.NewTable(0)
 		if err != nil {
 			return err
 		}
-		state.stringMetatable = metatable
+		state.sharedMetatables[StringKind] = metatable
 	}
 	state.internEvents()
-	metatable := &state.tables.at(state.stringMetatable.index()).value
+	metatable := &state.tables.at(state.sharedMetatables[StringKind].index()).value
 	if err := state.installStringArithmetic(metatable); err != nil {
 		return err
 	}

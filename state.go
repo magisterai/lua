@@ -62,9 +62,11 @@ type State struct {
 
 	// events are the names of the metamethods, interned once a metatable is first assigned.
 	events *[eventCount]Value
-	// stringMetatable is the metatable every string shares once the string library is open.
-	stringMetatable Value
-	libraries       libraryState
+	// sharedMetatables are the metatables that all values of one kind share, by kind: strings
+	// have one once the string library is open, and the debug library can give one to any other
+	// type. a table has its own, so that slot is unused. the two kinds of number have the same.
+	sharedMetatables [ThreadKind + 1]Value
+	libraries        libraryState
 }
 
 func NewState() *State {

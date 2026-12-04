@@ -10,8 +10,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **Coroutines from the host.** A Go program cannot create or resume a coroutine; only Lua code can. Inside
   Lua they are complete, with one difference: a coroutine cannot close itself from inside a host callback.
 - **Userdata.** No full or light userdata, so a host cannot hand Lua an opaque object with a metatable.
-- **Metatables for other types.** Tables have their own and strings share one. Numbers, booleans, functions, and
-  nil have no way to receive one (`debug.setmetatable`).
 - **Depth of recursion.** Stack overflow is the error it is in C Lua, but comes at a different depth: 200,000
   frames by default against about a million for a small function there. Metamethods that recurse report
   `stack overflow` at that depth, where C Lua reports `C stack overflow` near 200.

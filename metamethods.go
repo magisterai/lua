@@ -68,13 +68,10 @@ func (state *State) internEvents() {
 }
 
 func (state *State) metatable(value Value) Value {
-	switch value.Kind() {
-	case TableKind:
+	if value.Kind() == TableKind {
 		return state.tables.at(value.index()).value.metatable
-	case StringKind:
-		return state.stringMetatable
 	}
-	return Nil()
+	return state.sharedMetatables[value.Kind()]
 }
 
 func (state *State) handler(value Value, event metaEvent) Value {
@@ -92,9 +89,14 @@ func (state *State) eitherHandler(left, right Value, event metaEvent) Value {
 	return state.handler(right, event)
 }
 
-// SetMetatable assigns or, with nil, removes a table's metatable. it ignores __metatable
-// protection, which applies to Lua code, and applies the metatable's __mode.
-func (state *State) SetMetatable(tableValue, metatable Value) error {
+// SetMetatable assigns or, with nil, removes a metatable. a table gets its own; for a value of
+// any other type the metatable becomes that of every value of the type. it ignores __metatable
+// protection, which applies to Lua code, and applies a table's __mode.
+func (state *State) SetMetatable(value, metatable Value) error {
+	if value.Kind() != TableKind {
+		return state.setSharedMetatable(value, metatable)
+	}
+	tableValue := value
 	table, err := state.table(tableValue)
 	if err != nil {
 		return err
@@ -120,6 +122,30 @@ func (state *State) SetMetatable(tableValue, metatable Value) error {
 		state.markForFinalization(tableValue, table, &state.tables.at(metatable.index()).value)
 	}
 	return state.SetWeakness(tableValue, weakKeys, weakValues)
+}
+
+func (state *State) setSharedMetatable(value, metatable Value) error {
+	if err := state.validate(value); err != nil {
+		return err
+	}
+	if metatable.Kind() != NilKind {
+		if _, err := state.table(metatable); err != nil {
+			return err
+		}
+	}
+	state.internEvents()
+	kind := value.Kind()
+	state.sharedMetatables[kind] = metatable
+	switch kind {
+	case IntegerKind:
+		state.sharedMetatables[FloatKind] = metatable
+	case FloatKind:
+		state.sharedMetatables[IntegerKind] = metatable
+	}
+	if state.thread.marking {
+		state.barrier(metatable)
+	}
+	return nil
 }
 
 func (state *State) Metatable(value Value) (Value, error) {

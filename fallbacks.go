@@ -65,10 +65,13 @@ func (thread *executionThread) completeInstruction(frame *callFrame, cause error
 // with no applicable handler the original failure stands.
 func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.Instruction,
 	cause error) (result Value, restart bool, err error) {
-	if cause != errMetamethod {
-		if cause == ErrIntegerRepresentation {
-			return Nil(), false, thread.representationError(frame, instruction)
-		}
+	// a float with no integer value fails a bitwise operator unless numbers have a metatable,
+	// whose handler for the operator is then asked first.
+	unrepresentable := cause == ErrIntegerRepresentation
+	if unrepresentable && thread.sharedMetatables[IntegerKind].Kind() == NilKind {
+		return Nil(), false, thread.representationError(frame, instruction)
+	}
+	if cause != errMetamethod && !unrepresentable {
 		if cause != ErrNumberExpected && cause != ErrTableExpected && cause != ErrConcatenateOperands {
 			return Nil(), false, cause
 		}
@@ -96,6 +99,9 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 		event := operationEvents[operation]
 		handler := thread.handler(left, event)
 		builtin := thread.builtinArithmetic(handler, event)
+		if handler.Kind() == NilKind && unrepresentable {
+			return Nil(), false, thread.representationError(frame, instruction)
+		}
 		if handler.Kind() == NilKind || builtin {
 			if operation == bytecode.Length && left.Kind() == TableKind {
 				return Integer(thread.tables.at(left.index()).value.length()), false, nil
@@ -133,6 +139,9 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 		handler = thread.otherHandler(right, event)
 	}
 	if handler.Kind() == NilKind {
+		if unrepresentable {
+			return Nil(), false, thread.representationError(frame, instruction)
+		}
 		return Nil(), false, thread.binaryError(frame, instruction, event, left, right, cause, builtin)
 	}
 	return Nil(), true, thread.callHandler(handler, destination, 1, left, right)

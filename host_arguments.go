@@ -37,7 +37,7 @@ func (call CallContext) argumentTypeName(index int) string {
 	if !call.active() || index >= call.argumentCount {
 		return "no value"
 	}
-	return call.thread.objectTypeName(call.argument(index))
+	return call.thread.namedType(call.argument(index))
 }
 
 // RequireArgument is the error for an argument that was not passed at all, or nil when it was.

@@ -54,7 +54,7 @@ func (thread *executionThread) calledName() (name string, method bool) {
 // requireTable is the check for an argument that must be a table.
 func (call CallContext) requireTable(index int) error {
 	if call.Argument(index).Kind() != TableKind {
-		failure := call.ArgumentError(index, "table expected, got "+suppliedType(call, index))
+		failure := call.ArgumentError(index, "table expected, got "+call.argumentTypeName(index))
 		failure.(*argumentFailure).cause = ErrTableExpected
 		return failure
 	}

@@ -7,7 +7,7 @@ import (
 
 func baseHandledCall(call CallContext) (int, error) {
 	if call.argumentCount < 2 || call.Argument(1).Kind() != FunctionKind {
-		return 0, call.ArgumentError(1, "function expected, got "+suppliedType(call, 1))
+		return 0, call.ArgumentError(1, "function expected, got "+call.argumentTypeName(1))
 	}
 	// the handler stays in the frame's second slot: the callee's results are delivered there
 	// only when it returns, and a failure reads the handler before overwriting it.
@@ -21,13 +21,6 @@ func baseHandledCall(call CallContext) (int, error) {
 		return 0, err
 	}
 	return 0, errContinueCall
-}
-
-func suppliedType(call CallContext, index int) string {
-	if index >= call.argumentCount {
-		return "no value"
-	}
-	return call.Argument(index).TypeName()
 }
 
 // chunkDisplayName follows C Lua: "=name" and "@file" name themselves, and anything else is
@@ -100,7 +93,7 @@ func baseLoad(call CallContext) (int, error) {
 			source.WriteString(piece)
 		}
 	default:
-		return 0, call.ArgumentError(0, "function expected, got "+suppliedType(call, 0))
+		return 0, call.ArgumentError(0, "function expected, got "+call.argumentTypeName(0))
 	}
 	name, err := call.OptionalString(1, name)
 	if err != nil {

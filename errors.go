@@ -41,8 +41,18 @@ func (state *State) typeError(cause error, operation string, culprit Value, orig
 	}
 }
 
-// objectTypeName prefers a metatable's __name, as C Lua's error messages do.
+// objectTypeName prefers the __name of a table's metatable, as C Lua's error messages do. a
+// value of another type is named by its type there, whatever metatable the type has.
 func (state *State) objectTypeName(value Value) string {
+	if value.Kind() != TableKind {
+		return value.TypeName()
+	}
+	return state.namedType(value)
+}
+
+// namedType is the name an argument error gives a value's type: the __name of its metatable,
+// which any value may have.
+func (state *State) namedType(value Value) string {
 	if named := state.handler(value, eventName); named.Kind() == StringKind {
 		return state.strings.at(named.index()).value.text
 	}

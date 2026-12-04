@@ -6,7 +6,7 @@ func baseSetMetatable(call CallContext) (int, error) {
 		return 0, err
 	}
 	if call.argumentCount < 2 || metatable.Kind() != NilKind && metatable.Kind() != TableKind {
-		return 0, call.ArgumentError(1, "nil or table expected, got "+suppliedType(call, 1))
+		return 0, call.ArgumentError(1, "nil or table expected, got "+call.argumentTypeName(1))
 	}
 	if call.thread.handler(table, eventMetatable).Kind() != NilKind {
 		return 0, ErrProtectedMetatable
@@ -71,6 +71,6 @@ func baseRawLength(call CallContext) (int, error) {
 	case StringKind:
 		return call.setResults(Integer(int64(len(call.thread.strings.at(value.index()).value.text))))
 	default:
-		return 0, call.ArgumentError(0, "table or string expected, got "+suppliedType(call, 0))
+		return 0, call.ArgumentError(0, "table or string expected, got "+call.argumentTypeName(0))
 	}
 }

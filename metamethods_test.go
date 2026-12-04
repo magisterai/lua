@@ -243,15 +243,38 @@ func TestMetatableHostInterface(test *testing.T) {
 	if value, err := state.Metatable(table); err != nil || !value.Equal(metatable) {
 		test.Fatalf("assigned metatable: %v, %v", value, err)
 	}
-	if err := state.SetMetatable(Integer(1), metatable); !errors.Is(err, ErrTableExpected) {
-		test.Fatalf("non-table target: %v", err)
+	// a value that is no table shares its metatable with every value of its type.
+	shared := newTestTable(test, state, 0)
+	if err := state.SetMetatable(Integer(1), shared); err != nil {
+		test.Fatal(err)
+	}
+	if value, err := state.Metatable(Float(2.5)); err != nil || !value.Equal(shared) {
+		test.Fatalf("the metatable of numbers: %v, %v", value, err)
+	}
+	if value, err := state.Metatable(Boolean(true)); err != nil || value.Kind() != NilKind {
+		test.Fatalf("the metatable of numbers reached booleans: %v, %v", value, err)
+	}
+	if err := state.SetMetatable(Float(0), Nil()); err != nil {
+		test.Fatal(err)
+	}
+	if value, err := state.Metatable(Integer(7)); err != nil || value.Kind() != NilKind {
+		test.Fatalf("a removed metatable of numbers: %v, %v", value, err)
+	}
+	if err := state.SetMetatable(Integer(1), Integer(1)); !errors.Is(err, ErrTableExpected) {
+		test.Fatalf("non-table metatable for a number: %v", err)
 	}
 	if err := state.SetMetatable(table, Integer(1)); !errors.Is(err, ErrTableExpected) {
 		test.Fatalf("non-table metatable: %v", err)
 	}
-	// the table is the only path to its metatable.
+	// the table is the only path to its metatable, and the state the only one to a shared one.
 	retainTestValue(test, state, table)
+	if err := state.SetMetatable(Boolean(false), shared); err != nil {
+		test.Fatal(err)
+	}
 	collectTestState(test, state)
+	if err := state.validate(shared); err != nil {
+		test.Fatalf("the state did not keep a shared metatable alive: %v", err)
+	}
 	if err := state.validate(metatable); err != nil {
 		test.Fatalf("a table did not keep its metatable alive: %v", err)
 	}

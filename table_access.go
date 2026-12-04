@@ -127,10 +127,10 @@ func (state *State) readOther(value, key Value, raw bool) (Value, error) {
 // case, a library function in the table that the string metatable's __index names, is answered
 // here; anything else takes the general fallback.
 func (state *State) stringField(key Value) (Value, error) {
-	if state.stringMetatable.Kind() == NilKind {
+	if state.sharedMetatables[StringKind].Kind() == NilKind {
 		return Nil(), ErrTableExpected
 	}
-	handler := state.indexHandler(&state.tables.at(state.stringMetatable.index()).value)
+	handler := state.indexHandler(&state.tables.at(state.sharedMetatables[StringKind].index()).value)
 	if handler.Kind() != TableKind || !plainKey(key) {
 		return Nil(), errMetamethod
 	}
