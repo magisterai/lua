@@ -183,6 +183,7 @@ func (reader *parser) function(opener *token) *Function {
 	reader.loops = 0
 	function.Body = reader.block()
 	reader.loops = loops
+	function.End = reader.current().at
 	reader.closing(keywordEnd, opener)
 	return function
 }

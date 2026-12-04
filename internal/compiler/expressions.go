@@ -76,8 +76,10 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 			compiler.operation(bytecode.GetTable, destination, table, key, at)
 		}
 	case *syntax.Function:
-		child := compiler.nested(expression, at)
-		compiler.emit(bytecode.EncodeIndexed(bytecode.LoadClosure, uint8(destination), uint16(child.index)), at)
+		// the function is made where its body ends, which is the line the reference gives it.
+		child := compiler.nested(expression)
+		compiler.emit(bytecode.EncodeIndexed(bytecode.LoadClosure, uint8(destination), uint16(child.index)),
+			expression.End)
 	case *syntax.Table:
 		compiler.table(expression, destination)
 	default:

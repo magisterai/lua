@@ -119,7 +119,7 @@ func baseLoad(call CallContext) (int, error) {
 	} else {
 		thread.remaining -= cost
 	}
-	program, err := Compile(chunkDisplayName(name), source.String())
+	program, err := compileChunk(chunkDisplayName(name), name, source.String())
 	if err != nil {
 		return fail(scriptMessage(err))
 	}

@@ -42,11 +42,14 @@ func (compiler *functionCompiler) numericFor(statement *syntax.NumericFor) {
 	loop := compiler.beginLoop()
 	prepare := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForPrepare, uint8(state), 0), at)
 	start := len(compiler.routine.Instructions)
+	firstLocal := len(compiler.locals)
+	compiler.declareLoopState(state, 2)
 	compiler.loopBody([]string{statement.Variable}, state+2, statement.Body, at)
 	back := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForLoop, uint8(state), 0), at)
 	compiler.patch(back, start)
 	compiler.patch(prepare, len(compiler.routine.Instructions))
 	compiler.endLoop(loop)
+	compiler.release(firstLocal)
 	compiler.next = saved
 }
 
@@ -77,6 +80,7 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	loop := compiler.beginLoop()
 	entry := compiler.emit(bytecode.EncodeJump(0), at)
 	start := len(compiler.routine.Instructions)
+	compiler.declareLoopState(state, 2)
 	compiler.loopBody(statement.Names, state+2, statement.Body, at)
 	compiler.patch(entry, len(compiler.routine.Instructions))
 	compiler.operation(bytecode.GenericForCall, state, len(statement.Names), 0, at)
@@ -89,4 +93,12 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	}
 	compiler.release(firstLocal)
 	compiler.next = saved
+}
+
+// declareLoopState names the hidden registers of a loop as C Lua names its own, for a debugger
+// that lists the variables of a function.
+func (compiler *functionCompiler) declareLoopState(first, count int) {
+	for register := first; register < first+count; register++ {
+		compiler.declare(localBinding{name: "(for state)", register: register})
+	}
 }

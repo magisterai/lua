@@ -12,10 +12,17 @@ type Program struct{ code *bytecode.Program }
 // Compile compiles a chunk of Lua 5.5 source. name is the chunk name its error messages carry. A syntax
 // error is a SourceError.
 func Compile(name, source string) (*Program, error) {
-	code, err := compiler.Compile(name, source)
+	return compileChunk(name, "@"+name, source)
+}
+
+// compileChunk compiles source under the name its messages show, and keeps the chunk name that
+// name was made from for a debugger to report.
+func compileChunk(display, chunkName, source string) (*Program, error) {
+	code, err := compiler.Compile(display, source)
 	if err != nil {
 		return nil, err
 	}
+	code.ChunkName = chunkName
 	return &Program{code: code}, nil
 }
 

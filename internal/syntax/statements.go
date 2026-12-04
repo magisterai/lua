@@ -20,12 +20,13 @@ func (reader *parser) loop() []Statement {
 	return reader.block()
 }
 
-// Parse returns a bounded syntax tree. Only deliberate syntax failures are recovered.
-func Parse(source string) (body []Statement, err error) {
+// Parse returns a bounded syntax tree: the chunk as the variadic function it is. Only deliberate
+// syntax failures are recovered.
+func Parse(source string) (chunk *Function, err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			if syntaxError, ok := failure.(*Error); ok {
-				body, err = nil, syntaxError
+				chunk, err = nil, syntaxError
 			} else {
 				panic(failure)
 			}
@@ -38,9 +39,15 @@ func Parse(source string) (body []Statement, err error) {
 	// one allocation for the tokens of most chunks. they are kept because a statement that
 	// begins like an assignment is read twice.
 	reader.tokens = make([]token, 0, len(source)/5+8)
-	body = reader.block()
+	chunk = &Function{Variadic: true}
+	chunk.Body = reader.block()
+	// a chunk ends at its last token, not after the lines that may follow it.
+	chunk.End = Position{Line: 1, Column: 1}
+	if reader.index > 0 {
+		chunk.End = reader.token(reader.index - 1).at
+	}
 	reader.expect(tokenEnd)
-	return body, nil
+	return chunk, nil
 }
 
 // token scans as far as index. the result points into storage that later scanning may replace,

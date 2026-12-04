@@ -117,6 +117,8 @@ type Function struct {
 	// VarargName names the vararg table, as in function f(...t), or is empty.
 	VarargName string
 	Body       []Statement
+	// End is where the function's closing end stands, or for a chunk its last token.
+	End Position
 }
 
 type Field struct {

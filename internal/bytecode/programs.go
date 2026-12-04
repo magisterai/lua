@@ -3,11 +3,17 @@ package bytecode
 import "fmt"
 
 type Routine struct {
-	Registers    int
-	Parameters   int
-	Variadic     bool
-	Captures     []Capture
-	Source       string
+	Registers  int
+	Parameters int
+	Variadic   bool
+	Captures   []Capture
+	Source     string
+	// LineDefined and LastLineDefined are the lines of the function's opening and closing
+	// keywords. both are zero for a chunk.
+	LineDefined     int
+	LastLineDefined int
+	// NamedVarargs says the function names its vararg table, as in f(...t).
+	NamedVarargs bool
 	Positions    []Position
 	Constants    []Constant
 	Instructions []Instruction
@@ -27,7 +33,12 @@ type LocalVariable struct {
 }
 
 // Program is an immutable, validated collection of routines, shareable across states.
-type Program struct{ Routines []Routine }
+type Program struct {
+	Routines []Routine
+	// ChunkName is the chunk's name as load was given it: "@file", "=name", or the source text
+	// itself. the routines carry the form of it that messages show.
+	ChunkName string
+}
 
 func NewProgram(routines []Routine) (*Program, error) {
 	if len(routines) == 0 || len(routines) > 1<<16 {

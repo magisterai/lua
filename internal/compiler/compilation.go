@@ -63,7 +63,7 @@ var errRegisterLimit = errors.New("function exceeds 256 registers")
 
 // Compile builds an immutable, state-independent program from Lua source.
 func Compile(name, source string) (program *bytecode.Program, err error) {
-	body, err := syntax.Parse(source)
+	chunk, err := syntax.Parse(source)
 	if err != nil {
 		var failure *syntax.Error
 		if errors.As(err, &failure) {
@@ -74,10 +74,10 @@ func Compile(name, source string) (program *bytecode.Program, err error) {
 		}
 		return nil, err
 	}
-	return compileBody(name, body)
+	return compileChunk(name, chunk)
 }
 
-func compileBody(name string, body []syntax.Statement) (program *bytecode.Program, err error) {
+func compileChunk(name string, chunk *syntax.Function) (program *bytecode.Program, err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			if sourceError, ok := failure.(*bytecode.SourceError); ok {
@@ -88,12 +88,12 @@ func compileBody(name string, body []syntax.Statement) (program *bytecode.Progra
 		}
 	}()
 	compilation := &sourceCompilation{name: name}
-	compiler := compilation.function(nil, &syntax.Function{Variadic: true}, false)
+	compiler := compilation.function(nil, chunk, false)
 	compiler.routine.Captures = []bytecode.Capture{{Index: 0, Name: "_ENV"}}
 	compiler.captureNames["_ENV"] = 0
 	compiler.captureConstants = []bool{false}
-	compiler.body(body)
-	compiler.finish(syntax.Position{Line: 1, Column: 1})
+	compiler.body(chunk.Body)
+	compiler.finish(chunk.End)
 	return bytecode.NewProgram(compilation.routines)
 }
 
@@ -106,8 +106,12 @@ func (compilation *sourceCompilation) function(parent *functionCompiler, declare
 		source: compilation, parent: parent, index: len(compilation.routines), varargTable: -1,
 		routine: bytecode.Routine{
 			Source: compilation.name, Parameters: len(parameters), Variadic: declared.Variadic,
+			NamedVarargs: declared.VarargName != "",
 		},
 		captureNames: make(map[string]int), constants: make(map[bytecode.Constant]int),
+	}
+	if parent != nil {
+		compiler.routine.LineDefined, compiler.routine.LastLineDefined = declared.At.Line, declared.End.Line
 	}
 	compilation.routines = append(compilation.routines, bytecode.Routine{})
 	if len(compilation.routines) > 1<<16 {
@@ -135,19 +139,19 @@ type varargRetry struct{ function *functionCompiler }
 // nested compiles a function expression. a function that names its vararg table is first
 // compiled as if the table were never needed, which costs nothing at run time; a use of the
 // name other than indexing it abandons that attempt.
-func (compiler *functionCompiler) nested(expression *syntax.Function, at syntax.Position) *functionCompiler {
+func (compiler *functionCompiler) nested(expression *syntax.Function) *functionCompiler {
 	if expression.VarargName != "" {
-		if child := compiler.attempt(expression, at); child != nil {
+		if child := compiler.attempt(expression); child != nil {
 			return child
 		}
 	}
 	child := compiler.source.function(compiler, expression, false)
 	child.body(expression.Body)
-	child.finish(at)
+	child.finish(expression.End)
 	return child
 }
 
-func (compiler *functionCompiler) attempt(expression *syntax.Function, at syntax.Position) (child *functionCompiler) {
+func (compiler *functionCompiler) attempt(expression *syntax.Function) (child *functionCompiler) {
 	routines := len(compiler.source.routines)
 	var attempted *functionCompiler
 	defer func() {
@@ -162,7 +166,7 @@ func (compiler *functionCompiler) attempt(expression *syntax.Function, at syntax
 	}()
 	attempted = compiler.source.function(compiler, expression, true)
 	attempted.body(expression.Body)
-	attempted.finish(at)
+	attempted.finish(expression.End)
 	return attempted
 }
 
