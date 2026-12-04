@@ -35,15 +35,16 @@ the standard library. Run commands from this directory.
 go test ./...
 go test -race ./...
 go vet ./...
-go test -run '^$' -bench . -benchmem -count 9 -cpu 1 .
+go test -run '^$' -bench . -benchmem -count 9 -cpu 1 . ./library
 ```
 
 Normal tests include zero-allocation contracts for scalar/table operations, five warmed kernel/source workloads,
 ten additional source workloads, successful protected calls, and host reentry.
 Allocation assertions are excluded under race instrumentation, which changes allocation behavior. Race runs
 still exercise the functional tests. Timing regression checks use the separate matching-machine baseline tool.
-The default performance suite now has 87 cases, including a table-density/insertion-order matrix and retained
-backing-storage checks. See [table partitioning](performance/table-partitioning.md) for the current comparison.
+The performance suite has 122 cases in the root package, including a table-density/insertion-order matrix and
+retained backing-storage checks, and 13 in `library` for the table, math and utf8 functions. See
+[table partitioning](performance/table-partitioning.md) for the comparison of table layouts.
 
 The runtime is a Go library, without a command-line Lua interpreter. Use `Compile(name, source)` and `State.Load`,
 or `State.LoadWithEnvironment` to supply a global environment; `example_test.go` shows the whole path.

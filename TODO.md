@@ -95,9 +95,11 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 
 - **The base and coroutine libraries are part of the runtime's package**, because they are written with its
   internals: a protected call is a continuation of a frame, and a coroutine is a thread.
-- **The libraries of package `library` go through checked calls**: a table read or write, a comparison and each
-  result checks that its values belong to the state and are alive. Nothing of this has been measured yet. If it
-  costs too much, the candidates are a table read and write for a table already checked, and results in bulk.
+- **The libraries of package `library` cost more than they did inside the runtime**, because each element read
+  or written, each comparison and each result is a checked call across the package boundary. Against the
+  libraries as they were, the table functions are 5 to 20% slower, the math functions 9 to 16%, and the string
+  functions that do least up to 9%; see [the measurements](performance/restructuring.md). A table checked once
+  and then read and written without further checks would remove most of what the table functions pay, and
   `CallContext.Spend` is eight units of the compiler's cost over what inlines into a library function.
 - **Some tests of the libraries remain in the root package**: those that look inside the runtime while a
   library function runs, at its frames, the values it holds and the collector under stress. They reach the
@@ -109,8 +111,6 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.
 - The compiler emits a jump to the next instruction after the body of an `if` without `else`, and a final
   return that nothing reaches. `Program.Listing` shows both.
-- The revisions that typed the syntax tree, introduced the operation table, regrouped `State` and moved four
-  libraries to their own package were checked by tests and by the compiler's inlining report, not by benchmarks.
 
 ## Limits that are deliberate
 

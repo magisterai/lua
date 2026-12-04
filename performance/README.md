@@ -4,9 +4,16 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Restructuring
+
+The current [results](restructuring.md) measure revisions that rearranged the code without changing what it
+does. Renumbering the operations had made interpreter loops 5 to 10% slower, and they are back where they were.
+Moving four libraries onto the exported interface had made the table functions up to 93% slower; they are now 5
+to 20% slower, and a host's own table reads and writes are about 40% faster. Compiling is 5 to 8% faster.
+
 ## Fast paths
 
-The current [results](fast-paths.md) remove work from paths found by comparing 57 small programs with C Lua.
+The earlier [results](fast-paths.md) remove work from paths found by comparing 57 small programs with C Lua.
 Compiling is 42% faster, a failed protected call 39%, a method call through `__index` 20%, and a callback into
 Lua 10%; bitwise operators, floor division, appends, and loop conditions that the shared workloads do not
 exercise are 24 to 64% faster. Against C Lua 5.5.1 the median over the 30 shared workloads goes from 2.04 times
