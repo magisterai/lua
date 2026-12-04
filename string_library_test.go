@@ -9,12 +9,7 @@ import (
 func stringSource(test testing.TB, state *State, source string, bindings map[string]Value) Value {
 	test.Helper()
 	environment := newTestTable(test, state, 0)
-	if err := state.OpenBase(environment); err != nil {
-		test.Fatal(err)
-	}
-	if err := state.OpenString(environment); err != nil {
-		test.Fatal(err)
-	}
+	openLibraries(test, state, environment)
 	for name, value := range bindings {
 		key, _ := state.String(name)
 		requireSet(test, state, environment, key, value)

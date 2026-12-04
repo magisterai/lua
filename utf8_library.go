@@ -13,28 +13,40 @@ const (
 
 // OpenUTF8 installs the utf8 library in environment as the table "utf8". like C Lua it accepts
 // the original utf-8 scheme of up to six bytes, for values below 2^31, unless asked to be strict.
-func (state *State) OpenUTF8(environment Value) error {
-	library, err := state.openLibrary(environment, "utf8", []libraryFunction{
-		{"char", utf8Char}, {"codepoint", utf8Codepoint}, {"len", utf8Length}, {"offset", utf8Offset},
-		{"codes", utf8Codes},
-	})
+func OpenUTF8(state *State, environment Value) error {
+	// the iterators are made once and kept for as long as the state lives: utf8.codes hands
+	// one out on every call.
+	strict, err := retainedFunction(state, utf8Next(true))
 	if err != nil {
 		return err
 	}
-	functions := &state.tables.at(library.index()).value
-	if state.libraries.utf8.strict.Kind() == NilKind {
-		if state.libraries.utf8.strict, err = state.NewHostFunction(utf8Next(true)); err != nil {
-			return err
-		}
-		if state.libraries.utf8.lax, err = state.NewHostFunction(utf8Next(false)); err != nil {
-			return err
-		}
+	lax, err := retainedFunction(state, utf8Next(false))
+	if err != nil {
+		return err
+	}
+	iterators := &utf8Iterators{strict: strict, lax: lax}
+	library, err := state.OpenLibrary(environment, "utf8", []LibraryFunction{
+		{"char", utf8Char}, {"codepoint", utf8Codepoint}, {"len", utf8Length}, {"offset", utf8Offset},
+		{"codes", iterators.codes},
+	})
+	if err != nil {
+		return err
 	}
 	pattern, err := state.String(utf8CharacterMatch)
 	if err != nil {
 		return err
 	}
-	return state.store(functions, state.intern("charpattern"), pattern)
+	return setFields(state, library, map[string]Value{"charpattern": pattern})
+}
+
+// retainedFunction is a host function the state keeps alive until it is closed.
+func retainedFunction(state *State, function HostFunction) (Value, error) {
+	value, err := state.NewHostFunction(function)
+	if err != nil {
+		return Nil(), err
+	}
+	_, err = state.Retain(value)
+	return value, err
 }
 
 // byteAt reads past the end as C reads a string's terminating zero.
@@ -111,74 +123,74 @@ func relativePosition(position int64, length int) int64 {
 }
 
 func utf8Length(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	first, err := call.optionalInteger(1, 1)
+	first, err := call.OptionalInteger(1, 1)
 	if err != nil {
 		return 0, err
 	}
-	last, err := call.optionalInteger(2, -1)
+	last, err := call.OptionalInteger(2, -1)
 	if err != nil {
 		return 0, err
 	}
 	first, last = relativePosition(first, len(text)), relativePosition(last, len(text))
 	if first < 1 || first-1 > int64(len(text)) {
-		return 0, call.argumentError(2, "initial position out of bounds")
+		return 0, call.ArgumentError(1, "initial position out of bounds")
 	}
 	if last-1 >= int64(len(text)) {
-		return 0, call.argumentError(3, "final position out of bounds")
+		return 0, call.ArgumentError(2, "final position out of bounds")
 	}
-	if err := call.thread.spend(len(text)); err != nil {
+	if err := spend(call, len(text)); err != nil {
 		return 0, err
 	}
-	strict, count := !call.argument(3).Truth(), int64(0)
+	strict, count := !call.Argument(3).Truth(), int64(0)
 	for position := first - 1; position <= last-1; count++ {
 		_, next, valid := decodeUTF8(text, position, strict)
 		if !valid {
-			return call.setResults(Nil(), Integer(position+1))
+			return call.Return(Nil(), Integer(position+1))
 		}
 		position = next
 	}
-	return call.setResults(Integer(count))
+	return call.Return(Integer(count))
 }
 
 func utf8Codepoint(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	first, err := call.optionalInteger(1, 1)
+	first, err := call.OptionalInteger(1, 1)
 	if err != nil {
 		return 0, err
 	}
 	first = relativePosition(first, len(text))
-	last, err := call.optionalInteger(2, first)
+	last, err := call.OptionalInteger(2, first)
 	if err != nil {
 		return 0, err
 	}
 	last = relativePosition(last, len(text))
 	if first < 1 {
-		return 0, call.argumentError(2, "out of bounds")
+		return 0, call.ArgumentError(1, "out of bounds")
 	}
 	if last > int64(len(text)) {
-		return 0, call.argumentError(3, "out of bounds")
+		return 0, call.ArgumentError(2, "out of bounds")
 	}
 	if first > last {
 		return 0, nil
 	}
-	if last-first >= maximumCallValues {
-		return 0, call.thread.raiseText("string slice too long")
+	if last-first >= MaximumCallValues {
+		return 0, call.RaiseString("string slice too long")
 	}
-	if err := call.thread.spend(int(last-first+1) * 8); err != nil {
+	if err := spend(call, int(last-first+1)*8); err != nil {
 		return 0, err
 	}
-	strict, results := !call.argument(3).Truth(), 0
+	strict, results := !call.Argument(3).Truth(), 0
 	for position := first - 1; position < last; results++ {
 		code, next, valid := decodeUTF8(text, position, strict)
 		if !valid {
-			return 0, call.thread.raiseText(invalidUTF8)
+			return 0, call.RaiseString(invalidUTF8)
 		}
 		if err := call.SetResult(results, Integer(int64(code))); err != nil {
 			return 0, err
@@ -191,28 +203,28 @@ func utf8Codepoint(call CallContext) (int, error) {
 func utf8Char(call CallContext) (int, error) {
 	var storage [64]byte
 	buffer := storage[:0]
-	for index := range call.argumentCount {
-		code, err := call.requiredInteger(index)
+	for index := range call.ArgumentCount() {
+		code, err := call.IntegerArgument(index)
 		if err != nil {
 			return 0, err
 		}
 		if uint64(code) > maximumUTF8 {
-			return 0, call.argumentError(index+1, "value out of range")
+			return 0, call.ArgumentError(index, "value out of range")
 		}
 		buffer = appendExtendedUTF8(buffer, uint32(code))
 	}
-	if call.argumentCount == 0 {
-		return call.returnText("")
+	if call.ArgumentCount() == 0 {
+		return call.ReturnString("")
 	}
-	return call.returnBytes(buffer)
+	return call.ReturnBytes(buffer)
 }
 
 func utf8Offset(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	count, err := call.requiredInteger(1)
+	count, err := call.IntegerArgument(1)
 	if err != nil {
 		return 0, err
 	}
@@ -221,16 +233,16 @@ func utf8Offset(call CallContext) (int, error) {
 	if count < 0 {
 		fallback = length + 1
 	}
-	position, err := call.optionalInteger(2, fallback)
+	position, err := call.OptionalInteger(2, fallback)
 	if err != nil {
 		return 0, err
 	}
 	position = relativePosition(position, len(text))
 	if position < 1 || position-1 > length {
-		return 0, call.argumentError(3, "position out of bounds")
+		return 0, call.ArgumentError(2, "position out of bounds")
 	}
 	position--
-	if err := call.thread.spend(len(text)); err != nil {
+	if err := spend(call, len(text)); err != nil {
 		return 0, err
 	}
 	continues := func(index int64) bool { return continuation(byteAt(text, index)) }
@@ -240,7 +252,7 @@ func utf8Offset(call CallContext) (int, error) {
 			position--
 		}
 	case continues(position):
-		return 0, call.thread.raiseText("initial position is a continuation byte")
+		return 0, call.RaiseString("initial position is a continuation byte")
 	case count < 0:
 		for ; count < 0 && position > 0; count++ {
 			for position--; position > 0 && continues(position); position-- {
@@ -253,27 +265,27 @@ func utf8Offset(call CallContext) (int, error) {
 		}
 	}
 	if count != 0 {
-		return call.setResults(Nil())
+		return call.Return(Nil())
 	}
 	start := position
 	if byteAt(text, position)&0x80 != 0 {
 		if continues(position) {
-			return 0, call.thread.raiseText("initial position is a continuation byte")
+			return 0, call.RaiseString("initial position is a continuation byte")
 		}
 		for continues(position + 1) {
 			position++
 		}
 	}
-	return call.setResults(Integer(start+1), Integer(position+1))
+	return call.Return(Integer(start+1), Integer(position+1))
 }
 
 func utf8Next(strict bool) HostFunction {
 	return func(call CallContext) (int, error) {
-		text, err := call.stringArgument(0)
+		text, err := call.StringArgument(0)
 		if err != nil {
 			return 0, err
 		}
-		control, _ := call.argument(1).Integer()
+		control, _ := call.Argument(1).Integer()
 		position := uint64(control)
 		if position < uint64(len(text)) {
 			for continuation(byteAt(text, int64(position))) {
@@ -285,23 +297,23 @@ func utf8Next(strict bool) HostFunction {
 		}
 		code, next, valid := decodeUTF8(text, int64(position), strict)
 		if !valid || continuation(byteAt(text, next)) {
-			return 0, call.thread.raiseText(invalidUTF8)
+			return 0, call.RaiseString(invalidUTF8)
 		}
-		return call.setResults(Integer(int64(position)+1), Integer(int64(code)))
+		return call.Return(Integer(int64(position)+1), Integer(int64(code)))
 	}
 }
 
-func utf8Codes(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+func (iterators *utf8Iterators) codes(call CallContext) (int, error) {
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
 	if continuation(byteAt(text, 0)) {
-		return 0, call.argumentError(1, invalidUTF8)
+		return 0, call.ArgumentError(0, invalidUTF8)
 	}
-	iterator := call.thread.libraries.utf8.strict
-	if call.argument(1).Truth() {
-		iterator = call.thread.libraries.utf8.lax
+	iterator := iterators.strict
+	if call.Argument(1).Truth() {
+		iterator = iterators.lax
 	}
-	return call.setResults(iterator, call.argument(0), Integer(0))
+	return call.Return(iterator, call.Argument(0), Integer(0))
 }

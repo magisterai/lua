@@ -3,11 +3,12 @@ package lua
 import (
 	"errors"
 	"math"
+	"strconv"
 )
 
 // OpenTable installs the table library in environment as the table "table".
-func (state *State) OpenTable(environment Value) error {
-	_, err := state.openLibrary(environment, "table", []libraryFunction{
+func OpenTable(state *State, environment Value) error {
+	_, err := state.OpenLibrary(environment, "table", []LibraryFunction{
 		{"concat", tableConcat}, {"create", tableCreate}, {"insert", tableInsert}, {"move", tableMove},
 		{"pack", tablePack}, {"remove", tableRemove}, {"sort", tableSort}, {"unpack", tableUnpack},
 	})
@@ -25,27 +26,30 @@ const (
 // needs. a table without a metatable, the usual case, is accessed directly.
 type sequence struct {
 	call  CallContext
+	state *State
 	value Value
 	plain bool
-	// roots is where the callback's roots stood when the sequence was taken. values a
-	// metamethod returns are rooted only until the library has stored them.
-	roots      int
+	// mark is where the values this function holds stood when the sequence was taken. what a
+	// metamethod returns is held only until the library has stored it.
+	mark       int
 	operations int
 }
 
-func (call CallContext) sequence(index, needs int) (sequence, error) {
-	value, thread := call.argument(index), call.thread
-	result := sequence{call: call, value: value, roots: len(thread.hostRoots)}
+func newSequence(call CallContext, index, needs int) (sequence, error) {
+	value, state := call.Argument(index), call.State()
+	result := sequence{call: call, state: state, value: value, mark: call.Mark()}
+	metatable, _ := state.Metatable(value)
 	if value.Kind() == TableKind {
-		result.plain = thread.tables.at(value.index()).value.metatable.Kind() == NilKind
+		result.plain = metatable.Kind() == NilKind
 		return result, nil
 	}
-	suitable := thread.metatable(value).Kind() != NilKind &&
-		(needs&sequenceRead == 0 || thread.handler(value, eventIndex).Kind() != NilKind) &&
-		(needs&sequenceWrite == 0 || thread.handler(value, eventNewIndex).Kind() != NilKind) &&
-		(needs&sequenceLength == 0 || value.Kind() == StringKind || thread.handler(value, eventLength).Kind() != NilKind)
+	provides := func(metamethod string) bool { return state.Metamethod(value, metamethod).Kind() != NilKind }
+	suitable := metatable.Kind() != NilKind &&
+		(needs&sequenceRead == 0 || provides("__index")) &&
+		(needs&sequenceWrite == 0 || provides("__newindex")) &&
+		(needs&sequenceLength == 0 || value.Kind() == StringKind || provides("__len"))
 	if !suitable {
-		return result, call.typeMismatch(index, "table")
+		return result, call.ArgumentTypeError(index, "table")
 	}
 	return result, nil
 }
@@ -55,45 +59,15 @@ func (items *sequence) step() error {
 	if items.operations++; items.operations&63 != 0 {
 		return nil
 	}
-	items.call.thread.dropRoots(items.roots)
-	return items.call.thread.spend(8 * bytesPerUnit)
+	items.call.Release(items.mark)
+	return items.call.Spend(8)
 }
 
 func (items *sequence) length() (int64, error) {
-	thread := items.call.thread
 	if items.plain {
-		return thread.tables.at(items.value.index()).value.length(), nil
+		return items.state.TableLength(items.value)
 	}
-	handler := thread.handler(items.value, eventLength)
-	if handler.Kind() == NilKind {
-		if items.value.Kind() == StringKind {
-			return int64(len(thread.strings.at(items.value.index()).value.text)), nil
-		}
-		return thread.tables.at(items.value.index()).value.length(), nil
-	}
-	arguments, destination := [2]Value{items.value, items.value}, [1]Value{}
-	results, err := items.call.Call(handler, arguments[:], destination[:0])
-	if err != nil {
-		return 0, err
-	}
-	if len(results) != 0 {
-		if length, valid := items.call.thread.exactIntegerValue(results[0]); valid {
-			return length, nil
-		}
-	}
-	return 0, thread.raiseText("object length is not an integer")
-}
-
-// exactIntegerValue is an integer, or a float or numeric string with an integer value.
-func (state *State) exactIntegerValue(value Value) (int64, bool) {
-	number, valid := state.coerced(value)
-	if !valid {
-		return 0, false
-	}
-	if number.Kind() == IntegerKind {
-		return int64(number.payload), true
-	}
-	return exactInteger(math.Float64frombits(number.payload))
+	return items.call.Length(items.value)
 }
 
 func (items *sequence) get(index int64) (Value, error) {
@@ -101,34 +75,20 @@ func (items *sequence) get(index int64) (Value, error) {
 		return Nil(), err
 	}
 	if items.plain {
-		return items.call.thread.rawGet(items.value, Integer(index))
+		return items.state.Get(items.value, Integer(index))
 	}
-	return items.call.index(items.value, Integer(index))
+	return items.call.Index(items.value, Integer(index))
 }
 
 func (items *sequence) set(index int64, value Value) error {
 	if items.plain {
-		return items.call.thread.rawSet(items.value, Integer(index), value)
+		return items.state.Set(items.value, Integer(index), value)
 	}
-	return items.call.assign(items.value, Integer(index), value)
-}
-
-// assign writes through __newindex from a host function, as index reads through __index.
-func (call CallContext) assign(container, key, value Value) error {
-	end, err := call.thread.assignChain(container, key, value)
-	if err == errNotIndexable {
-		return call.thread.typeError(ErrTableExpected, "index", end.holder, "")
-	}
-	if err != nil || end.handler.Kind() == NilKind {
-		return err
-	}
-	arguments, destination := [3]Value{end.holder, key, value}, [1]Value{}
-	_, err = call.Call(end.handler, arguments[:], destination[:0])
-	return err
+	return items.call.Assign(items.value, Integer(index), value)
 }
 
 func tableConcat(call CallContext) (int, error) {
-	items, err := call.sequence(0, sequenceRead|sequenceLength)
+	items, err := newSequence(call, 0, sequenceRead|sequenceLength)
 	if err != nil {
 		return 0, err
 	}
@@ -136,15 +96,15 @@ func tableConcat(call CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	separator, err := call.optionalString(1, "")
+	separator, err := call.OptionalString(1, "")
 	if err != nil {
 		return 0, err
 	}
-	first, err := call.optionalInteger(2, 1)
+	first, err := call.OptionalInteger(2, 1)
 	if err != nil {
 		return 0, err
 	}
-	last, err := call.optionalInteger(3, length)
+	last, err := call.OptionalInteger(3, length)
 	if err != nil {
 		return 0, err
 	}
@@ -155,70 +115,49 @@ func tableConcat(call CallContext) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		text, valid := call.thread.stringOrNumber(value)
+		text, valid := call.State().ToText(value)
 		if !valid {
-			return 0, call.thread.raiseText("invalid value (" + typeName(value) + ") at index " +
-				call.thread.integerText(index) + " in table for 'concat'")
+			return 0, call.RaiseString("invalid value (" + value.TypeName() + ") at index " +
+				strconv.FormatInt(index, 10) + " in table for 'concat'")
 		}
 		result = append(result, text...)
 		if index != last {
 			result = append(result, separator...)
 		}
-		if len(result) > maximumStringBytes {
-			return 0, errNotEnoughMemory
+		if len(result) > MaximumStringBytes {
+			return 0, ErrTooLarge
 		}
 		if index == math.MaxInt64 {
 			break
 		}
 	}
-	return call.returnBytes(result)
-}
-
-func (state *State) integerText(value int64) string {
-	text, _ := numberText(Integer(value))
-	return text
+	return call.ReturnBytes(result)
 }
 
 func tableCreate(call CallContext) (int, error) {
-	array, err := call.requiredInteger(0)
+	array, err := call.IntegerArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	hashed, err := call.optionalInteger(1, 0)
+	hashed, err := call.OptionalInteger(1, 0)
 	if err != nil {
 		return 0, err
 	}
 	if array < 0 || array > math.MaxInt32 {
-		return 0, call.argumentError(1, "out of range")
+		return 0, call.ArgumentError(0, "out of range")
 	}
 	if hashed < 0 || hashed > math.MaxInt32 {
-		return 0, call.argumentError(2, "out of range")
+		return 0, call.ArgumentError(1, "out of range")
 	}
-	if hashed > 1<<30 {
-		return 0, &runtimeError{message: "table overflow", cause: ErrStringTooLarge}
-	}
-	if array > maximumArraySlots || hashed > maximumArraySlots {
-		return 0, errNotEnoughMemory
-	}
-	state := call.thread.State
-	table, err := state.NewTable(int(array))
+	table, err := call.State().NewTableWithCapacity(int(array), int(hashed))
 	if err != nil {
 		return 0, err
 	}
-	if hashed != 0 {
-		// room for that many entries without a rebuild, charged like any hash storage.
-		size := hashCapacity(int(hashed))
-		if err := state.reserveForHost(size * tableEntryBytes); err != nil {
-			return 0, err
-		}
-		state.tables.at(table.index()).value.entries = makeTableEntries(size, 0)
-		state.charge(size * tableEntryBytes)
-	}
-	return call.setResults(table)
+	return call.Return(table)
 }
 
 func tableInsert(call CallContext) (int, error) {
-	items, err := call.sequence(0, sequenceRead|sequenceWrite|sequenceLength)
+	items, err := newSequence(call, 0, sequenceRead|sequenceWrite|sequenceLength)
 	if err != nil {
 		return 0, err
 	}
@@ -228,14 +167,14 @@ func tableInsert(call CallContext) (int, error) {
 	}
 	end := int64(uint64(length) + 1)
 	position := end
-	switch call.argumentCount {
+	switch call.ArgumentCount() {
 	case 2:
 	case 3:
-		if position, err = call.requiredInteger(1); err != nil {
+		if position, err = call.IntegerArgument(1); err != nil {
 			return 0, err
 		}
 		if uint64(position)-1 >= uint64(end) {
-			return 0, call.argumentError(2, "position out of bounds")
+			return 0, call.ArgumentError(1, "position out of bounds")
 		}
 		for index := end; index > position; index-- {
 			value, err := items.get(index - 1)
@@ -247,13 +186,13 @@ func tableInsert(call CallContext) (int, error) {
 			}
 		}
 	default:
-		return 0, call.thread.raiseText("wrong number of arguments to 'insert'")
+		return 0, call.RaiseString("wrong number of arguments to 'insert'")
 	}
-	return 0, items.set(position, call.argument(call.argumentCount-1))
+	return 0, items.set(position, call.Argument(call.ArgumentCount()-1))
 }
 
 func tableRemove(call CallContext) (int, error) {
-	items, err := call.sequence(0, sequenceRead|sequenceWrite|sequenceLength)
+	items, err := newSequence(call, 0, sequenceRead|sequenceWrite|sequenceLength)
 	if err != nil {
 		return 0, err
 	}
@@ -261,20 +200,22 @@ func tableRemove(call CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	position, err := call.optionalInteger(1, length)
+	position, err := call.OptionalInteger(1, length)
 	if err != nil {
 		return 0, err
 	}
 	if position != length && uint64(position)-1 > uint64(length) {
-		return 0, call.argumentError(2, "position out of bounds")
+		return 0, call.ArgumentError(1, "position out of bounds")
 	}
 	removed, err := items.get(position)
 	if err != nil {
 		return 0, err
 	}
 	// the removed value has to outlive the writes below, which may call metamethods.
-	call.thread.root(removed)
-	items.roots = len(call.thread.hostRoots)
+	if err := call.Hold(removed); err != nil {
+		return 0, err
+	}
+	items.mark = call.Mark()
 	for ; position < length; position++ {
 		value, err := items.get(position + 1)
 		if err != nil {
@@ -287,41 +228,41 @@ func tableRemove(call CallContext) (int, error) {
 	if err := items.set(position, Nil()); err != nil {
 		return 0, err
 	}
-	return call.setResults(removed)
+	return call.Return(removed)
 }
 
 func tableMove(call CallContext) (int, error) {
-	first, err := call.requiredInteger(1)
+	first, err := call.IntegerArgument(1)
 	if err != nil {
 		return 0, err
 	}
-	last, err := call.requiredInteger(2)
+	last, err := call.IntegerArgument(2)
 	if err != nil {
 		return 0, err
 	}
-	target, err := call.requiredInteger(3)
+	target, err := call.IntegerArgument(3)
 	if err != nil {
 		return 0, err
 	}
 	destinationIndex := 0
-	if call.argument(4).Kind() != NilKind {
+	if call.Argument(4).Kind() != NilKind {
 		destinationIndex = 4
 	}
-	source, err := call.sequence(0, sequenceRead)
+	source, err := newSequence(call, 0, sequenceRead)
 	if err != nil {
 		return 0, err
 	}
-	destination, err := call.sequence(destinationIndex, sequenceWrite)
+	destination, err := newSequence(call, destinationIndex, sequenceWrite)
 	if err != nil {
 		return 0, err
 	}
 	if last >= first {
 		if first <= 0 && last >= math.MaxInt64+first {
-			return 0, call.argumentError(3, "too many elements to move")
+			return 0, call.ArgumentError(2, "too many elements to move")
 		}
 		count := last - first + 1
 		if target > math.MaxInt64-count+1 {
-			return 0, call.argumentError(4, "destination wrap around")
+			return 0, call.ArgumentError(3, "destination wrap around")
 		}
 		forward := target > last || target <= first || destinationIndex != 0 && source.value != destination.value
 		for offset := int64(0); offset < count; offset++ {
@@ -338,41 +279,44 @@ func tableMove(call CallContext) (int, error) {
 			}
 		}
 	}
-	return call.setResults(destination.value)
+	return call.Return(destination.value)
 }
 
 func tablePack(call CallContext) (int, error) {
-	thread := call.thread
-	count := call.argumentCount
-	table, err := thread.State.NewTable(count)
+	state, count := call.State(), call.ArgumentCount()
+	table, err := state.NewTable(count)
 	if err != nil {
 		return 0, err
 	}
 	for index := range count {
-		if err := thread.rawSet(table, Integer(int64(index+1)), call.argument(index)); err != nil {
+		if err := state.Set(table, Integer(int64(index+1)), call.Argument(index)); err != nil {
 			return 0, err
 		}
 	}
-	if err := thread.rawSet(table, thread.intern("n"), Integer(int64(count))); err != nil {
+	key, err := state.String("n")
+	if err != nil {
 		return 0, err
 	}
-	return call.setResults(table)
+	if err := state.Set(table, key, Integer(int64(count))); err != nil {
+		return 0, err
+	}
+	return call.Return(table)
 }
 
 var errTooManyResults = errors.New("too many results to unpack")
 
 func tableUnpack(call CallContext) (int, error) {
-	items, err := call.sequence(0, sequenceRead|sequenceLength)
+	items, err := newSequence(call, 0, sequenceRead|sequenceLength)
 	if err != nil {
 		return 0, err
 	}
-	first, err := call.optionalInteger(1, 1)
+	first, err := call.OptionalInteger(1, 1)
 	if err != nil {
 		return 0, err
 	}
 	last := int64(0)
-	if call.argument(2).Kind() != NilKind {
-		last, err = call.requiredInteger(2)
+	if call.Argument(2).Kind() != NilKind {
+		last, err = call.IntegerArgument(2)
 	} else {
 		last, err = items.length()
 	}
@@ -383,8 +327,8 @@ func tableUnpack(call CallContext) (int, error) {
 		return 0, nil
 	}
 	count := uint64(last) - uint64(first)
-	if count >= maximumCallValues {
-		return 0, call.thread.raiseText(errTooManyResults.Error())
+	if count >= MaximumCallValues {
+		return 0, call.RaiseString(errTooManyResults.Error())
 	}
 	// the results overwrite the arguments, the table among them. it needs no root: a collection
 	// can only run inside a metamethod, and the table is an argument of every one called here.

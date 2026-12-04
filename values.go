@@ -68,6 +68,46 @@ func (value Value) Boolean() (bool, bool) {
 	return value.payload != 0, value.Kind() == BooleanKind
 }
 
+// Identity is a number that tells an object from every other object alive in its state, as the
+// address does that tostring and %p print. A scalar has none and reports zero.
+func (value Value) Identity() uint64 {
+	if !value.isObject() {
+		return 0
+	}
+	return value.payload
+}
+
+// ToInteger is the value as an integer: an integer, or a float that has an integer value.
+func (value Value) ToInteger() (int64, bool) {
+	switch value.Kind() {
+	case IntegerKind:
+		return int64(value.payload), true
+	case FloatKind:
+		return exactInteger(math.Float64frombits(value.payload))
+	}
+	return 0, false
+}
+
+// TypeName is what the type function of Lua calls the value: both kinds of number are "number".
+func (value Value) TypeName() string {
+	switch value.Kind() {
+	case NilKind:
+		return "nil"
+	case BooleanKind:
+		return "boolean"
+	case IntegerKind, FloatKind:
+		return "number"
+	case StringKind:
+		return "string"
+	case TableKind:
+		return "table"
+	case ThreadKind:
+		return "thread"
+	default:
+		return "function"
+	}
+}
+
 func (value Value) Truth() bool {
 	return value.Kind() != NilKind && (value.Kind() != BooleanKind || value.payload != 0)
 }

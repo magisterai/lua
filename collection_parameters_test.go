@@ -1,6 +1,7 @@
 package lua
 
 import (
+	"strconv"
 	"testing"
 )
 
@@ -23,7 +24,7 @@ func TestCollectionParametersPaceTheCollector(test *testing.T) {
 		test.Fatal(err)
 	}
 	for _, pause := range []int64{100, 200, 400} {
-		source := `collectgarbage("param", "pause", ` + state.integerText(pause) + `); collectgarbage()`
+		source := `collectgarbage("param", "pause", ` + strconv.FormatInt(pause, 10) + `); collectgarbage()`
 		if _, err := state.Call(compileControlSource(test, state, source, bindings), nil, nil); err != nil {
 			test.Fatal(err)
 		}

@@ -12,7 +12,7 @@ var (
 
 func loopOperandError(role string, value Value) error {
 	return &runtimeError{
-		message: "bad 'for' " + role + " (number expected, got " + typeName(value) + ")", cause: ErrLoopNumberExpected,
+		message: "bad 'for' " + role + " (number expected, got " + value.TypeName() + ")", cause: ErrLoopNumberExpected,
 	}
 }
 

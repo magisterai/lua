@@ -104,7 +104,7 @@ func (specification *formatSpecification) goFormat(verb byte) string {
 }
 
 func stringFormat(call CallContext) (int, error) {
-	format, err := call.stringArgument(0)
+	format, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
@@ -122,46 +122,46 @@ func stringFormat(call CallContext) (int, error) {
 			continue
 		}
 		argument++
-		if argument >= call.argumentCount {
-			return 0, call.argumentError(argument+1, "no value")
+		if argument >= call.ArgumentCount() {
+			return 0, call.ArgumentError(argument, "no value")
 		}
 		specification, length, err := parseSpecification(format[position:])
 		if err != nil {
-			return 0, call.thread.raiseText(err.Error())
+			return 0, call.RaiseString(err.Error())
 		}
 		position += length - 1
-		if result, err = call.formatItem(result, &specification, argument); err != nil {
+		if result, err = formatItem(call, result, &specification, argument); err != nil {
 			return 0, err
 		}
-		if len(result) > maximumStringBytes {
-			return 0, errNotEnoughMemory
+		if len(result) > MaximumStringBytes {
+			return 0, ErrTooLarge
 		}
 	}
-	return call.returnBytes(result)
+	return call.ReturnBytes(result)
 }
 
 // formatItem appends one converted argument. the two commonest conversions, a plain %d and a
 // plain %s, are written without go's fmt.
-func (call CallContext) formatItem(result []byte, specification *formatSpecification, argument int) ([]byte, error) {
+func formatItem(call CallContext, result []byte, specification *formatSpecification, argument int) ([]byte, error) {
 	plain := len(specification.body) == 1
 	if plain && (specification.verb == 'd' || specification.verb == 'i') {
-		integer, err := call.requiredInteger(argument)
+		integer, err := call.IntegerArgument(argument)
 		return strconv.AppendInt(result, integer, 10), err
 	}
 	if plain && specification.verb == 's' {
-		if value := call.argument(argument); value.Kind() == StringKind {
-			return append(result, call.thread.strings.at(value.index()).value.text...), nil
+		if text, err := call.State().Text(call.Argument(argument)); err == nil {
+			return append(result, text...), nil
 		}
 	}
-	text, err := call.formatted(specification, argument)
+	text, err := formatted(call, specification, argument)
 	return append(result, text...), err
 }
 
-func (call CallContext) formatted(specification *formatSpecification, argument int) (string, error) {
-	fail := func(err error) (string, error) { return "", call.thread.raiseText(err.Error()) }
+func formatted(call CallContext, specification *formatSpecification, argument int) (string, error) {
+	fail := func(err error) (string, error) { return "", call.RaiseString(err.Error()) }
 	switch verb := specification.verb; verb {
 	case 'c':
-		code, err := call.requiredInteger(argument)
+		code, err := call.IntegerArgument(argument)
 		if err != nil {
 			return "", err
 		}
@@ -170,7 +170,7 @@ func (call CallContext) formatted(specification *formatSpecification, argument i
 		}
 		return specification.pad(string([]byte{byte(code)})), nil
 	case 'd', 'i':
-		integer, err := call.requiredInteger(argument)
+		integer, err := call.IntegerArgument(argument)
 		if err != nil {
 			return "", err
 		}
@@ -179,7 +179,7 @@ func (call CallContext) formatted(specification *formatSpecification, argument i
 		}
 		return fmt.Sprintf(specification.goFormat('d'), integer), nil
 	case 'u', 'o', 'x', 'X':
-		integer, err := call.requiredInteger(argument)
+		integer, err := call.IntegerArgument(argument)
 		if err != nil {
 			return "", err
 		}
@@ -196,7 +196,7 @@ func (call CallContext) formatted(specification *formatSpecification, argument i
 		}
 		return fmt.Sprintf(specification.goFormat(verb), uint64(integer)), nil
 	case 'a', 'A', 'e', 'E', 'f', 'F', 'g', 'G':
-		number, err := call.numberArgument(argument)
+		number, err := call.NumberArgument(argument)
 		if err != nil {
 			return "", err
 		}
@@ -210,25 +210,24 @@ func (call CallContext) formatted(specification *formatSpecification, argument i
 			return fail(err)
 		}
 		if value := call.Argument(argument); value.Kind() >= TableKind {
-			return specification.pad(fmt.Sprintf("0x%014x", value.payload)), nil
+			return specification.pad(fmt.Sprintf("0x%014x", value.Identity())), nil
 		}
 		return specification.pad("(null)"), nil
 	case 'q':
 		if len(specification.body) != 1 {
 			return fail(fmt.Errorf("specifier '%%q' cannot have modifiers"))
 		}
-		return call.literal(argument)
+		return literal(call, argument)
 	case 's':
-		value, err := call.text(call.Argument(argument))
+		text, err := call.ToString(call.Argument(argument))
 		if err != nil {
 			return "", err
 		}
-		text := call.thread.strings.at(value.index()).value.text
 		if len(specification.body) == 1 {
 			return text, nil
 		}
 		if strings.IndexByte(text, 0) >= 0 {
-			return "", call.argumentError(argument+1, "string contains zeros")
+			return "", call.ArgumentError(argument, "string contains zeros")
 		}
 		if err := specification.check(minimalFlags, true); err != nil {
 			return fail(err)
@@ -306,11 +305,11 @@ func (specification *formatSpecification) hexadecimalFloat(value float64, upper 
 }
 
 // literal writes a value so that the lua lexer reads it back: %q.
-func (call CallContext) literal(argument int) (string, error) {
+func literal(call CallContext, argument int) (string, error) {
 	value := call.Argument(argument)
 	switch value.Kind() {
 	case StringKind:
-		text := call.thread.strings.at(value.index()).value.text
+		text, _ := call.State().Text(value)
 		var quoted strings.Builder
 		quoted.WriteByte('"')
 		for index := 0; index < len(text); index++ {
@@ -333,12 +332,13 @@ func (call CallContext) literal(argument int) (string, error) {
 		quoted.WriteByte('"')
 		return quoted.String(), nil
 	case IntegerKind:
-		if integer := int64(value.payload); integer == math.MinInt64 {
+		integer, _ := value.Integer()
+		if integer == math.MinInt64 {
 			return "0x8000000000000000", nil
 		}
-		return strconv.FormatInt(int64(value.payload), 10), nil
+		return strconv.FormatInt(integer, 10), nil
 	case FloatKind:
-		number := math.Float64frombits(value.payload)
+		number, _ := value.Float()
 		switch {
 		case math.IsInf(number, 1):
 			return "1e9999", nil
@@ -354,5 +354,5 @@ func (call CallContext) literal(argument int) (string, error) {
 	case BooleanKind:
 		return fmt.Sprint(value.Truth()), nil
 	}
-	return "", call.argumentError(argument+1, "value has no literal form")
+	return "", call.ArgumentError(argument, "value has no literal form")
 }

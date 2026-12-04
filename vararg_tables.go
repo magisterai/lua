@@ -63,7 +63,7 @@ func (thread *executionThread) tableVarargs(frame *callFrame, destination, count
 		return err
 	}
 	stored := table.get(thread.intern("n"))
-	if stored.Kind() != IntegerKind || stored.payload > maximumCallValues {
+	if stored.Kind() != IntegerKind || stored.payload > MaximumCallValues {
 		return errVarargCount
 	}
 	available := int(stored.payload)

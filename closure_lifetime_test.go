@@ -145,7 +145,7 @@ func TestOpenResultsBeyondRegisterWindow(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	for _, count := range []int{600, maximumCallValues - 1} {
+	for _, count := range []int{600, MaximumCallValues - 1} {
 		arguments := make([]Value, count)
 		for index := range arguments {
 			arguments[index] = Integer(int64(index))
@@ -154,7 +154,7 @@ func TestOpenResultsBeyondRegisterWindow(test *testing.T) {
 		actual, err := state.Call(functions[0], arguments, nil)
 		requireResults(test, actual, expected, err)
 	}
-	if _, err := state.Call(functions[0], make([]Value, maximumCallValues), nil); err == nil {
+	if _, err := state.Call(functions[0], make([]Value, MaximumCallValues), nil); err == nil {
 		test.Fatal("open return exceeded the dynamic value limit")
 	}
 }

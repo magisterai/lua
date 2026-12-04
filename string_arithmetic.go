@@ -14,6 +14,28 @@ var stringArithmeticEvents = [...]struct {
 	{eventFloorDivide, bytecode.FloorDivide}, {eventNegate, bytecode.Negate},
 }
 
+// SetStringMethods makes a table the place where a method called on a string is found, so that
+// with the string library's table s:upper() works, and installs arithmetic on strings that
+// spell numbers. Opening the string library does this.
+func (state *State) SetStringMethods(methods Value) error {
+	if _, err := state.table(methods); err != nil {
+		return err
+	}
+	if state.stringMetatable.Kind() == NilKind {
+		metatable, err := state.NewTable(0)
+		if err != nil {
+			return err
+		}
+		state.stringMetatable = metatable
+	}
+	state.internEvents()
+	metatable := &state.tables.at(state.stringMetatable.index()).value
+	if err := state.installStringArithmetic(metatable); err != nil {
+		return err
+	}
+	return state.store(metatable, state.events[eventIndex], methods)
+}
+
 func (state *State) installStringArithmetic(metatable *tableObject) error {
 	for _, entry := range stringArithmeticEvents {
 		function, err := state.NewHostFunction(stringArithmetic(entry.event, entry.operation))
@@ -45,8 +67,8 @@ func (state *State) otherHandler(right Value, event metaEvent) Value {
 
 func stringArithmeticError(event metaEvent, left, right Value) error {
 	return &runtimeError{
-		message: "attempt to " + eventNames[event][2:] + " a '" + typeName(left) + "' with a '" +
-			typeName(right) + "'",
+		message: "attempt to " + eventNames[event][2:] + " a '" + left.TypeName() + "' with a '" +
+			right.TypeName() + "'",
 		cause: ErrNumberExpected,
 	}
 }

@@ -26,24 +26,7 @@ func conformanceResult(test *testing.T, source string) string {
 		return "error\n"
 	}
 	environment := newTestTable(test, state, 0)
-	if err := state.OpenBase(environment); err != nil {
-		test.Fatal(err)
-	}
-	if err := state.OpenString(environment); err != nil {
-		test.Fatal(err)
-	}
-	if err := state.OpenMath(environment); err != nil {
-		test.Fatal(err)
-	}
-	if err := state.OpenTable(environment); err != nil {
-		test.Fatal(err)
-	}
-	if err := state.OpenUTF8(environment); err != nil {
-		test.Fatal(err)
-	}
-	if err := state.OpenCoroutine(environment); err != nil {
-		test.Fatal(err)
-	}
+	openLibraries(test, state, environment)
 	loaded, err := state.LoadWithEnvironment(program, environment)
 	if err != nil {
 		test.Fatal(err)

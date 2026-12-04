@@ -84,7 +84,7 @@ func officialModule(test *testing.T, state *State, environment Value, path strin
 func officialRequire(test *testing.T, state *State, environment Value, directory string) HostFunction {
 	modules := map[string]Value{}
 	return func(call CallContext) (int, error) {
-		name, err := call.stringArgument(0)
+		name, err := call.StringArgument(0)
 		if err != nil {
 			return 0, err
 		}
@@ -136,13 +136,7 @@ func runOfficialFile(test *testing.T, directory, name string) officialOutcome {
 		test.Fatal(err)
 	}
 	environment := newTestTable(test, state, 0)
-	for _, open := range []func(Value) error{
-		state.OpenBase, state.OpenString, state.OpenMath, state.OpenTable, state.OpenUTF8, state.OpenCoroutine,
-	} {
-		if err := open(environment); err != nil {
-			test.Fatal(err)
-		}
-	}
+	openLibraries(test, state, environment)
 	// the suite's own switches: no tests that depend on the platform, and none that run long.
 	for _, flag := range []string{"_port", "_soft", "_nomsg"} {
 		key, _ := state.String(flag)

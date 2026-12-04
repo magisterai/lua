@@ -19,12 +19,12 @@ func (state *State) SetWarningHandler(handler func(message string)) {
 
 func baseWarn(call CallContext) (int, error) {
 	thread := call.thread
-	if _, err := call.stringArgument(0); err != nil {
+	if _, err := call.StringArgument(0); err != nil {
 		return 0, err
 	}
 	total := 0
 	for index := 0; index < call.argumentCount; index++ {
-		piece, err := call.stringArgument(index)
+		piece, err := call.StringArgument(index)
 		if err != nil {
 			return 0, err
 		}
@@ -44,8 +44,8 @@ func baseWarn(call CallContext) (int, error) {
 	if !thread.libraries.warnings.on || thread.libraries.warnings.handler == nil {
 		return 0, nil
 	}
-	if total > maximumStringBytes {
-		return 0, errNotEnoughMemory
+	if total > MaximumStringBytes {
+		return 0, ErrTooLarge
 	}
 	// the message is the host's memory, but a script must not be able to make it without limit.
 	if err := thread.reserveForHost(total); err != nil {

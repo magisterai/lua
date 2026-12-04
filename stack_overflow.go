@@ -10,7 +10,7 @@ import (
 // limit bounds the stack of a recursion whose frames are large; it is above the reference's own,
 // because a call here copies its arguments where the reference's frames overlap.
 const (
-	maximumStackValues = 4 * maximumCallValues
+	maximumStackValues = 4 * MaximumCallValues
 	// the reference keeps this much of its stack back for whatever handles the overflow:
 	// message handlers and __close methods, which run while the stack is still full.
 	overflowFrames = 200

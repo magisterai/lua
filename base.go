@@ -25,7 +25,7 @@ func (state *State) OpenBase(environment Value) error {
 			return err
 		}
 	}
-	if err := state.install(table, "", []libraryFunction{
+	if err := state.install(table, "", []LibraryFunction{
 		{"error", baseError}, {"pcall", baseProtectedCall}, {"pairs", basePairs}, {"ipairs", baseArrayPairs},
 		{"setmetatable", baseSetMetatable}, {"getmetatable", baseGetMetatable}, {"rawget", baseRawGet},
 		{"rawset", baseRawSet}, {"rawequal", baseRawEqual}, {"rawlen", baseRawLength}, {"type", baseType},
@@ -45,13 +45,16 @@ func (state *State) OpenBase(environment Value) error {
 	return state.store(table, state.intern("next"), state.libraries.iterators.next)
 }
 
-type libraryFunction struct {
-	name     string
-	function HostFunction
+// LibraryFunction is a host function and the name a library gives it.
+type LibraryFunction struct {
+	Name     string
+	Function HostFunction
 }
 
-// openLibrary creates a library's table, with its functions, as a field of environment.
-func (state *State) openLibrary(environment Value, name string, functions []libraryFunction) (Value, error) {
+// OpenLibrary creates a table of functions and stores it in environment under name, as each
+// standard library is installed. A function's error messages then name it as "name.function".
+// It returns the library's table, for the constants a library adds.
+func (state *State) OpenLibrary(environment Value, name string, functions []LibraryFunction) (Value, error) {
 	table, err := state.table(environment)
 	if err != nil {
 		return Nil(), err
@@ -67,19 +70,19 @@ func (state *State) openLibrary(environment Value, name string, functions []libr
 }
 
 // install creates a library's functions in a table and records the name each is known by.
-func (state *State) install(table *tableObject, prefix string, functions []libraryFunction) error {
+func (state *State) install(table *tableObject, prefix string, functions []LibraryFunction) error {
 	if state.libraries.functionNames == nil {
 		state.libraries.functionNames = make(map[Value]string)
 	}
 	for _, entry := range functions {
-		function, err := state.NewHostFunction(entry.function)
+		function, err := state.NewHostFunction(entry.Function)
 		if err != nil {
 			return err
 		}
-		if err := state.store(table, state.intern(entry.name), function); err != nil {
+		if err := state.store(table, state.intern(entry.Name), function); err != nil {
 			return err
 		}
-		state.libraries.functionNames[function] = prefix + entry.name
+		state.libraries.functionNames[function] = prefix + entry.Name
 	}
 	return nil
 }
@@ -113,7 +116,7 @@ func basePairs(call CallContext) (int, error) {
 		return call.setResults(destination[:]...)
 	}
 	if call.argumentCount == 0 {
-		return 0, call.argumentError(1, "value expected")
+		return 0, call.ArgumentError(0, "value expected")
 	}
 	// like C Lua, pairs does not look at what it was given: next reports a value that is no table.
 	return call.setResults(call.thread.libraries.iterators.next, table, Nil())
@@ -121,7 +124,7 @@ func basePairs(call CallContext) (int, error) {
 
 func baseArrayPairs(call CallContext) (int, error) {
 	if call.argumentCount == 0 {
-		return 0, call.argumentError(1, "value expected")
+		return 0, call.ArgumentError(0, "value expected")
 	}
 	return call.setResults(call.thread.libraries.iterators.array, call.Argument(0), Integer(0))
 }

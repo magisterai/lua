@@ -48,6 +48,28 @@ func (state *State) NewTable(arrayCapacity int) (Value, error) {
 	return state.hold(state.newTable(arrayCapacity)), nil
 }
 
+// NewTableWithCapacity is NewTable for a table that will also hold about entryCapacity keys
+// outside its array part: they are stored without the table being rebuilt on the way.
+func (state *State) NewTableWithCapacity(arrayCapacity, entryCapacity int) (Value, error) {
+	if entryCapacity < 0 || entryCapacity > 1<<30 {
+		return Nil(), errTableOverflow
+	}
+	if arrayCapacity > maximumArraySlots || entryCapacity > maximumArraySlots {
+		return Nil(), ErrTooLarge
+	}
+	table, err := state.NewTable(arrayCapacity)
+	if err != nil || entryCapacity == 0 {
+		return table, err
+	}
+	size := hashCapacity(entryCapacity)
+	if err := state.reserveForHost(size * tableEntryBytes); err != nil {
+		return Nil(), err
+	}
+	state.tables.at(table.index()).value.entries = makeTableEntries(size, 0)
+	state.charge(size * tableEntryBytes)
+	return table, nil
+}
+
 func (state *State) newTable(arrayCapacity int) Value {
 	table := tableObject{}
 	if arrayCapacity != 0 {

@@ -128,3 +128,20 @@ func (state *State) coerced(value Value) (Value, bool) {
 	}
 	return Nil(), false
 }
+
+// ToNumber is the number a value stands for in arithmetic: a number, or a string that spells one.
+func (state *State) ToNumber(value Value) (Value, bool) {
+	if state.validate(value) != nil {
+		return Nil(), false
+	}
+	return state.coerced(value)
+}
+
+// ToText is the text of a value Lua accepts wherever it wants a string: a string, or a number
+// as tostring writes it.
+func (state *State) ToText(value Value) (string, bool) {
+	if state.validate(value) != nil {
+		return "", false
+	}
+	return state.stringOrNumber(value)
+}

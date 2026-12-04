@@ -5,7 +5,7 @@ package lua
 // collection: that is what a program can observe of the reference's young collections.
 func baseCollectGarbage(call CallContext) (int, error) {
 	state := call.thread.State
-	option, err := call.optionalString(0, "collect")
+	option, err := call.OptionalString(0, "collect")
 	if err != nil {
 		return 0, err
 	}
@@ -24,7 +24,7 @@ func baseCollectGarbage(call CallContext) (int, error) {
 		}
 		return call.setResults(Float(float64(state.memoryUsed) / 1024))
 	case "step":
-		size, err := call.optionalInteger(1, 0)
+		size, err := call.OptionalInteger(1, 0)
 		if err != nil {
 			return 0, err
 		}
@@ -58,15 +58,15 @@ func baseCollectGarbage(call CallContext) (int, error) {
 		state.collection.generational = option == "generational"
 		return call.setResults(state.intern(previous))
 	case "param":
-		name, err := call.stringArgument(1)
+		name, err := call.StringArgument(1)
 		if err != nil {
 			return 0, err
 		}
 		parameter, known := collectionParameterNames[name]
 		if !known {
-			return 0, call.argumentError(2, "invalid option '"+name+"'")
+			return 0, call.ArgumentError(1, "invalid option '"+name+"'")
 		}
-		value, err := call.optionalInteger(2, -1)
+		value, err := call.OptionalInteger(2, -1)
 		if err != nil {
 			return 0, err
 		}
@@ -80,7 +80,7 @@ func baseCollectGarbage(call CallContext) (int, error) {
 		}
 		return call.setResults(Integer(previous))
 	default:
-		return 0, call.argumentError(1, "invalid option '"+option+"'")
+		return 0, call.ArgumentError(0, "invalid option '"+option+"'")
 	}
 	return call.setResults(Nil())
 }

@@ -19,7 +19,7 @@ type callFrame struct {
 	base        int
 	instruction int
 	returnBase  int
-	// Counts and relative offsets fit within maximumCallValues plus 256 fixed registers.
+	// Counts and relative offsets fit within MaximumCallValues plus 256 fixed registers.
 	// top is relative to base; stack indices themselves remain full-width integers.
 	variableCount   int32
 	top             int32
@@ -57,7 +57,7 @@ func (call CallContext) SetResult(index int, value Value) error {
 	if !call.active() {
 		return ErrInactiveCallContext
 	}
-	if index < 0 || index >= maximumCallValues {
+	if index < 0 || index >= MaximumCallValues {
 		return fmt.Errorf("host result index exceeds the result limit")
 	}
 	if err := call.thread.validate(value); err != nil {
@@ -123,7 +123,7 @@ func (state *State) Call(function Value, arguments, destination []Value) ([]Valu
 }
 
 func (state *State) checkArguments(arguments []Value) error {
-	if len(arguments) > maximumCallValues {
+	if len(arguments) > MaximumCallValues {
 		return fmt.Errorf("argument count exceeds the limit")
 	}
 	for _, argument := range arguments {
@@ -256,7 +256,7 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 	if !reuse && len(thread.frames) >= thread.frameLimit {
 		return thread.overflow()
 	}
-	if count < 0 || count > maximumCallValues || arguments < 0 || arguments+count > thread.stackTop {
+	if count < 0 || count > MaximumCallValues || arguments < 0 || arguments+count > thread.stackTop {
 		return fmt.Errorf("argument range outside stack")
 	}
 	registers, parameters := max(count, expected, 1), count
@@ -323,13 +323,13 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 	return nil
 }
 
-// maximumCallValues is the most values one call may pass or return. it is C Lua's limit on the
+// MaximumCallValues is the most values one call may pass or return. it is C Lua's limit on the
 // size of its stack, so that a program which unpacks a large table behaves the same in both.
-const maximumCallValues = 1_000_000
+const MaximumCallValues = 1_000_000
 
 func (thread *executionThread) openCount(frame *callFrame, start int) (int, error) {
 	count := int(frame.top) - (start - frame.base)
-	if count < 0 || count > maximumCallValues || frame.base+int(frame.top) > thread.stackTop {
+	if count < 0 || count > MaximumCallValues || frame.base+int(frame.top) > thread.stackTop {
 		return 0, fmt.Errorf("open result range outside stack")
 	}
 	return count, nil

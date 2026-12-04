@@ -1,6 +1,9 @@
 package lua
 
-import "math"
+import (
+	"math"
+	"math/rand/v2"
+)
 
 // the sort is the reference implementation's quicksort, step for step, so that elements that
 // compare equal end up in the same order there and here, and an inconsistent comparison
@@ -9,7 +12,7 @@ import "math"
 type sorter struct {
 	items      sequence
 	comparator Value
-	// scratch is the stack index of three slots that keep the values in hand reachable while
+	// scratch is the result index of three slots that keep the values in hand reachable while
 	// a comparison function or a metamethod runs.
 	scratch int
 }
@@ -17,7 +20,7 @@ type sorter struct {
 const sortRandomizeAbove = 100
 
 func tableSort(call CallContext) (int, error) {
-	items, err := call.sequence(0, sequenceRead|sequenceWrite|sequenceLength)
+	items, err := newSequence(call, 0, sequenceRead|sequenceWrite|sequenceLength)
 	if err != nil {
 		return 0, err
 	}
@@ -29,30 +32,25 @@ func tableSort(call CallContext) (int, error) {
 		return 0, nil
 	}
 	if length >= math.MaxInt32 {
-		return 0, call.argumentError(1, "array too big")
+		return 0, call.ArgumentError(0, "array too big")
 	}
-	comparator := call.argument(1)
+	comparator := call.Argument(1)
 	if comparator.Kind() != NilKind && comparator.Kind() != FunctionKind {
-		return 0, call.typeMismatch(1, "function")
+		return 0, call.ArgumentTypeError(1, "function")
 	}
-	thread := call.thread
-	sorting := sorter{items: items, comparator: comparator, scratch: call.base + max(call.argumentCount, 2)}
-	if required := sorting.scratch + 3; required > thread.stackTop {
-		previous := thread.stackTop
-		thread.resizeStack(required)
-		clear(thread.stack[previous:required])
-	}
-	// a collection can only run inside a comparison function or a metamethod, whose frame lies
-	// above these slots; they are then part of this function's frame and are marked with it.
-	clear(thread.stack[sorting.scratch : sorting.scratch+3])
+	// the three values being compared live in result slots past the arguments, where the
+	// collector finds them: a collection can run inside a comparison function or a metamethod.
+	sorting := sorter{items: items, comparator: comparator, scratch: max(call.ArgumentCount(), 2)}
 	return 0, sorting.sort(1, length, 0)
 }
 
 // get reads an element into a scratch slot.
 func (sorting *sorter) get(index int64, slot int) (Value, error) {
 	value, err := sorting.items.get(index)
-	sorting.items.call.thread.stack[sorting.scratch+slot] = value
-	return value, err
+	if err != nil {
+		return value, err
+	}
+	return value, sorting.items.call.SetResult(sorting.scratch+slot, value)
 }
 
 // set2 writes two elements, as the reference's helper of that name does.
@@ -66,19 +64,19 @@ func (sorting *sorter) set2(first int64, firstValue Value, second int64, secondV
 func (sorting *sorter) less(left, right Value) (bool, error) {
 	call := sorting.items.call
 	if sorting.comparator.Kind() == NilKind {
-		return call.lessThan(left, right)
+		return call.LessThan(left, right)
 	}
 	arguments, destination := [2]Value{left, right}, [1]Value{}
 	results, err := call.Call(sorting.comparator, arguments[:], destination[:0])
 	if err != nil {
 		return false, err
 	}
-	call.thread.dropRoots(sorting.items.roots)
+	call.Release(sorting.items.mark)
 	return len(results) != 0 && results[0].Truth(), nil
 }
 
 func (sorting *sorter) invalidOrder() error {
-	return sorting.items.call.thread.raiseText("invalid order function for sorting")
+	return sorting.items.call.RaiseString("invalid order function for sorting")
 }
 
 // partition arranges the elements between lower and upper around the pivot, which the caller
@@ -216,7 +214,7 @@ func (sorting *sorter) sort(lower, upper int64, random uint64) error {
 		}
 		if (upper-lower)/128 > smaller {
 			// the partitions are badly unbalanced; choose pivots a script cannot predict.
-			random = sorting.items.call.thread.libraries.random.next() | 1
+			random = rand.Uint64() | 1
 		}
 	}
 	return nil

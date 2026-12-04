@@ -59,7 +59,7 @@ func (format *packFormat) number(fallback int64) int64 {
 func (format *packFormat) limitedNumber(fallback int64) (int64, error) {
 	size := format.number(fallback)
 	if size < 1 || size > packMaximumIntegerSize {
-		return 0, format.call.thread.raiseText(fmt.Sprintf("integral size (%d) out of limits [1,%d]",
+		return 0, format.call.RaiseString(fmt.Sprintf("integral size (%d) out of limits [1,%d]",
 			int32(size), packMaximumIntegerSize))
 	}
 	return size, nil
@@ -96,7 +96,7 @@ func (format *packFormat) option() (kind packKind, size int64, err error) {
 		return packCountedString, size, err
 	case 'c':
 		if size = format.number(-1); size == -1 {
-			return 0, 0, format.call.thread.raiseText("missing size for format option 'c'")
+			return 0, 0, format.call.RaiseString("missing size for format option 'c'")
 		}
 		return packFixedString, size, nil
 	case 'z':
@@ -114,7 +114,7 @@ func (format *packFormat) option() (kind packKind, size int64, err error) {
 		format.maximumAlign, err = format.limitedNumber(packNativeAlignment)
 		return packNothing, 0, err
 	default:
-		return 0, 0, format.call.thread.raiseText(fmt.Sprintf("invalid format option '%c'", option))
+		return 0, 0, format.call.RaiseString(fmt.Sprintf("invalid format option '%c'", option))
 	}
 	return packNothing, 0, nil
 }
@@ -134,7 +134,7 @@ func (format *packFormat) next(total int64) (kind packKind, size, padding int64,
 			return
 		}
 		if format.done() && align == 0 || aligned == packFixedString || align == 0 {
-			return 0, 0, 0, format.call.argumentError(1, "invalid next option for option 'X'")
+			return 0, 0, 0, format.call.ArgumentError(0, "invalid next option for option 'X'")
 		}
 	}
 	if align <= 1 || kind == packFixedString {
@@ -142,7 +142,7 @@ func (format *packFormat) next(total int64) (kind packKind, size, padding int64,
 	}
 	align = min(align, format.maximumAlign)
 	if align&(align-1) != 0 {
-		return 0, 0, 0, format.call.argumentError(1, "format asks for alignment not power of 2")
+		return 0, 0, 0, format.call.ArgumentError(0, "format asks for alignment not power of 2")
 	}
 	return kind, size, (align - total&(align-1)) & (align - 1), nil
 }
@@ -192,25 +192,23 @@ func (format *packFormat) unpackInteger(data string, size int, signed bool) (int
 	}
 	for index := 8; index < size; index++ {
 		if at(index) != extension {
-			return 0, format.call.thread.raiseText(fmt.Sprintf("%d-byte integer does not fit into Lua Integer", size))
+			return 0, format.call.RaiseString(fmt.Sprintf("%d-byte integer does not fit into Lua Integer", size))
 		}
 	}
 	return int64(value), nil
 }
 
-func (call CallContext) floatArgument(index int) (float64, error) {
-	number, err := call.numberArgument(index)
+func floatArgument(call CallContext, index int) (float64, error) {
+	number, err := call.NumberArgument(index)
 	if err != nil {
 		return 0, err
 	}
-	if number.Kind() == IntegerKind {
-		return float64(int64(number.payload)), nil
-	}
-	return math.Float64frombits(number.payload), nil
+	float, _ := number.Number()
+	return float, nil
 }
 
 func stringPack(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
@@ -223,46 +221,46 @@ func stringPack(call CallContext) (int, error) {
 			return 0, err
 		}
 		if size+padding > packMaximumSize-total {
-			return 0, call.argumentError(argument+1, "result too long")
+			return 0, call.ArgumentError(argument, "result too long")
 		}
-		if total += padding + size; total > maximumStringBytes {
-			return 0, errNotEnoughMemory
+		if total += padding + size; total > MaximumStringBytes {
+			return 0, ErrTooLarge
 		}
-		if err := call.thread.spend(int(padding+size) + bytesPerUnit); err != nil {
+		if err := spend(call, int(padding+size)+BytesPerInstruction); err != nil {
 			return 0, err
 		}
 		// the buffer is go's memory until the result exists; it may not outgrow the state's limit.
-		if err := call.thread.reserveForHost(int(total)); err != nil {
+		if err := call.Reserve(int(total)); err != nil {
 			return 0, err
 		}
 		buffer = append(buffer, make([]byte, padding)...)
 		argument++
-		if argument >= call.argumentCount && kind < packPadding {
+		if argument >= call.ArgumentCount() && kind < packPadding {
 			// the reference keeps a nil above the arguments, which is what a missing one reads.
 			expected := "number"
 			if kind >= packFixedString {
 				expected = "string"
 			}
-			return 0, call.argumentError(argument+1, expected+" expected, got nil")
+			return 0, call.ArgumentError(argument, expected+" expected, got nil")
 		}
 		switch kind {
 		case packSigned, packUnsigned:
-			value, err := call.requiredInteger(argument)
+			value, err := call.IntegerArgument(argument)
 			if err != nil {
 				return 0, err
 			}
 			if kind == packSigned && size < 8 {
 				if limit := int64(1) << (size*8 - 1); value < -limit || value >= limit {
-					return 0, call.argumentError(argument+1, "integer overflow")
+					return 0, call.ArgumentError(argument, "integer overflow")
 				}
 			}
 			if kind == packUnsigned && size < 8 && uint64(value) >= uint64(1)<<(size*8) {
-				return 0, call.argumentError(argument+1, "unsigned overflow")
+				return 0, call.ArgumentError(argument, "unsigned overflow")
 			}
 			buffer = appendPackedInteger(buffer, uint64(value), format.littleEndian, int(size),
 				kind == packSigned && value < 0)
 		case packFloat, packDouble:
-			value, err := call.floatArgument(argument)
+			value, err := floatArgument(call, argument)
 			if err != nil {
 				return 0, err
 			}
@@ -272,32 +270,32 @@ func stringPack(call CallContext) (int, error) {
 			}
 			buffer = appendPackedInteger(buffer, bits, format.littleEndian, int(size), false)
 		case packFixedString:
-			value, err := call.stringArgument(argument)
+			value, err := call.StringArgument(argument)
 			if err != nil {
 				return 0, err
 			}
 			if int64(len(value)) > size {
-				return 0, call.argumentError(argument+1, "string longer than given size")
+				return 0, call.ArgumentError(argument, "string longer than given size")
 			}
 			buffer = append(append(buffer, value...), make([]byte, int(size)-len(value))...)
 		case packCountedString:
-			value, err := call.stringArgument(argument)
+			value, err := call.StringArgument(argument)
 			if err != nil {
 				return 0, err
 			}
 			if size < 8 && uint64(len(value)) >= uint64(1)<<(size*8) {
-				return 0, call.argumentError(argument+1, "string length does not fit in given size")
+				return 0, call.ArgumentError(argument, "string length does not fit in given size")
 			}
 			buffer = appendPackedInteger(buffer, uint64(len(value)), format.littleEndian, int(size), false)
 			buffer = append(buffer, value...)
 			total += int64(len(value))
 		case packZeroString:
-			value, err := call.stringArgument(argument)
+			value, err := call.StringArgument(argument)
 			if err != nil {
 				return 0, err
 			}
 			if strings.IndexByte(value, 0) >= 0 {
-				return 0, call.argumentError(argument+1, "string contains zeros")
+				return 0, call.ArgumentError(argument, "string contains zeros")
 			}
 			buffer = append(append(buffer, value...), 0)
 			total += int64(len(value)) + 1
@@ -307,15 +305,15 @@ func stringPack(call CallContext) (int, error) {
 		default:
 			argument--
 		}
-		if total > maximumStringBytes {
-			return 0, errNotEnoughMemory
+		if total > MaximumStringBytes {
+			return 0, ErrTooLarge
 		}
 	}
-	return call.returnBytes(buffer)
+	return call.ReturnBytes(buffer)
 }
 
 func stringPackSize(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
@@ -327,51 +325,51 @@ func stringPackSize(call CallContext) (int, error) {
 			return 0, err
 		}
 		if kind == packCountedString || kind == packZeroString {
-			return 0, call.argumentError(1, "variable-length format")
+			return 0, call.ArgumentError(0, "variable-length format")
 		}
 		if size += padding; total > packMaximumSize-size {
-			return 0, call.argumentError(1, "format result too large")
+			return 0, call.ArgumentError(0, "format result too large")
 		}
 		total += size
 	}
-	if err := call.thread.spend(len(text)); err != nil {
+	if err := spend(call, len(text)); err != nil {
 		return 0, err
 	}
-	return call.setResults(Integer(total))
+	return call.Return(Integer(total))
 }
 
 func stringUnpack(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	data, err := call.stringArgument(1)
+	data, err := call.StringArgument(1)
 	if err != nil {
 		return 0, err
 	}
-	start, err := call.optionalInteger(2, 1)
+	start, err := call.OptionalInteger(2, 1)
 	if err != nil {
 		return 0, err
 	}
 	position, length := startPosition(start, len(data))-1, int64(len(data))
 	if position > length {
-		return 0, call.argumentError(3, "initial position out of string")
+		return 0, call.ArgumentError(2, "initial position out of string")
 	}
 	format := packFormat{call: call, text: text, littleEndian: true, maximumAlign: 1}
-	state, results := call.thread.State, 0
+	state, results := call.State(), 0
 	for !format.done() {
 		kind, size, padding, err := format.next(position)
 		if err != nil {
 			return 0, err
 		}
 		if padding+size > length-position {
-			return 0, call.argumentError(2, "data string too short")
+			return 0, call.ArgumentError(1, "data string too short")
 		}
 		position += padding
-		if results >= maximumCallValues-1 {
-			return 0, call.thread.raiseText("stack overflow (too many results)")
+		if results >= MaximumCallValues-1 {
+			return 0, call.RaiseString("stack overflow (too many results)")
 		}
-		if err := call.thread.spend(int(size) + bytesPerUnit); err != nil {
+		if err := spend(call, int(size)+BytesPerInstruction); err != nil {
 			return 0, err
 		}
 		result, produced := Nil(), true
@@ -384,10 +382,10 @@ func stringUnpack(call CallContext) (int, error) {
 			result = Integer(value)
 		case packFloat:
 			bits, _ := format.unpackInteger(data[position:position+4], 4, false)
-			result = canonicalFloat(float64(math.Float32frombits(uint32(bits))))
+			result = CanonicalFloat(float64(math.Float32frombits(uint32(bits))))
 		case packDouble:
 			bits, _ := format.unpackInteger(data[position:position+8], 8, false)
-			result = canonicalFloat(math.Float64frombits(uint64(bits)))
+			result = CanonicalFloat(math.Float64frombits(uint64(bits)))
 		case packFixedString:
 			if result, err = state.String(data[position : position+size]); err != nil {
 				return 0, err
@@ -398,9 +396,9 @@ func stringUnpack(call CallContext) (int, error) {
 				return 0, err
 			}
 			if uint64(count) > uint64(length-position-size) {
-				return 0, call.argumentError(2, "data string too short")
+				return 0, call.ArgumentError(1, "data string too short")
 			}
-			if err := call.thread.spend(int(count)); err != nil {
+			if err := spend(call, int(count)); err != nil {
 				return 0, err
 			}
 			if result, err = state.String(data[position+size : position+size+count]); err != nil {
@@ -410,9 +408,9 @@ func stringUnpack(call CallContext) (int, error) {
 		case packZeroString:
 			end := strings.IndexByte(data[position:], 0)
 			if end < 0 {
-				return 0, call.argumentError(2, "unfinished string for format 'z'")
+				return 0, call.ArgumentError(1, "unfinished string for format 'z'")
 			}
-			if err := call.thread.spend(end); err != nil {
+			if err := spend(call, end); err != nil {
 				return 0, err
 			}
 			if result, err = state.String(data[position : position+int64(end)]); err != nil {

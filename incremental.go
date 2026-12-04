@@ -117,8 +117,6 @@ func (state *State) markRoots() {
 	}
 	tracer.mark(state.libraries.iterators.next)
 	tracer.mark(state.libraries.iterators.array)
-	tracer.mark(state.libraries.utf8.strict)
-	tracer.mark(state.libraries.utf8.lax)
 	tracer.mark(state.libraries.globals)
 	tracer.mark(state.stringMetatable)
 	for _, value := range state.collection.finalizeQueue {

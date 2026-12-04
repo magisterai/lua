@@ -4,7 +4,7 @@ import "errors"
 
 // OpenCoroutine installs the coroutine library in environment as the table "coroutine".
 func (state *State) OpenCoroutine(environment Value) error {
-	_, err := state.openLibrary(environment, "coroutine", []libraryFunction{
+	_, err := state.OpenLibrary(environment, "coroutine", []LibraryFunction{
 		{"create", coroutineCreate}, {"resume", coroutineResume}, {"yield", coroutineYield},
 		{"status", coroutineStatusName}, {"wrap", coroutineWrap}, {"isyieldable", coroutineYieldable},
 		{"running", coroutineRunningThread}, {"close", coroutineClose},
@@ -16,14 +16,14 @@ func (call CallContext) coroutineArgument(index int) (Value, *coroutineObject, e
 	value := call.argument(index)
 	coroutine := call.thread.coroutine(value)
 	if coroutine == nil {
-		return Nil(), nil, call.typeMismatch(index, "thread")
+		return Nil(), nil, call.ArgumentTypeError(index, "thread")
 	}
 	return value, coroutine, nil
 }
 
 func coroutineCreate(call CallContext) (int, error) {
 	if call.argument(0).Kind() != FunctionKind {
-		return 0, call.typeMismatch(0, "function")
+		return 0, call.ArgumentTypeError(0, "function")
 	}
 	if err := call.thread.reserveForHost(coroutineOverheadBytes); err != nil {
 		return 0, err
@@ -34,7 +34,7 @@ func coroutineCreate(call CallContext) (int, error) {
 // receive copies values a coroutine passed out into this function's results, after offset.
 func (call CallContext) receive(child *executionThread, start, count, offset int) (int, error) {
 	thread := call.thread
-	if offset+count > maximumCallValues {
+	if offset+count > MaximumCallValues {
 		return 0, errors.New("too many results to resume")
 	}
 	required := call.base + offset + count
@@ -101,7 +101,7 @@ func coroutineYield(call CallContext) (int, error) { return call.yield() }
 
 func coroutineWrap(call CallContext) (int, error) {
 	if call.argument(0).Kind() != FunctionKind {
-		return 0, call.typeMismatch(0, "function")
+		return 0, call.ArgumentTypeError(0, "function")
 	}
 	state := call.thread.State
 	if err := state.reserveForHost(coroutineOverheadBytes + functionBytes + captureBytes); err != nil {
@@ -184,9 +184,9 @@ func coroutineClose(call CallContext) (int, error) {
 	}
 	switch status := thread.statusOf(coroutine); {
 	case status == "normal":
-		return 0, thread.raiseText("cannot close a normal coroutine")
+		return 0, call.RaiseString("cannot close a normal coroutine")
 	case status == "running" && coroutine.thread == &thread.State.thread:
-		return 0, thread.raiseText("cannot close main thread")
+		return 0, call.RaiseString("cannot close main thread")
 	case status == "running" && (thread.boundary != 0 || thread.hostDepth != 0):
 		return 0, errCloseAcrossHost
 	case status == "running":

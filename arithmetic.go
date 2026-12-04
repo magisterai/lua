@@ -14,12 +14,12 @@ func PowerValues(left, right Value) (Value, error) {
 	if !valid {
 		return Nil(), ErrNumberExpected
 	}
-	return canonicalFloat(math.Pow(leftNumber, rightNumber)), nil
+	return CanonicalFloat(math.Pow(leftNumber, rightNumber)), nil
 }
 
-// canonicalFloat gives every not-a-number produced by a library routine the bits the hardware
-// produces for one, so a program cannot tell which routine made it.
-func canonicalFloat(number float64) Value {
+// CanonicalFloat is Float for the result of a library routine. it gives every not-a-number the
+// bits the hardware produces for one, so a program cannot tell which routine made it.
+func CanonicalFloat(number float64) Value {
 	if number != number {
 		return Value{payload: 0x7ff8000000000000, descriptor: uint64(FloatKind)}
 	}

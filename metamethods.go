@@ -129,6 +129,23 @@ func (state *State) Metatable(value Value) (Value, error) {
 	return state.metatable(value), nil
 }
 
+// Metamethod is the field of a value's metatable that a metamethod name such as "__index" names,
+// or nil when the value has no metatable or the metatable no such field.
+func (state *State) Metamethod(value Value, name string) Value {
+	if state.validate(value) != nil {
+		return Nil()
+	}
+	metatable := state.metatable(value)
+	if metatable.Kind() == NilKind {
+		return Nil()
+	}
+	key, known := state.interned[name]
+	if !known {
+		return Nil()
+	}
+	return state.tables.at(metatable.index()).value.get(key)
+}
+
 // settles reports that an array slot decides a read or write without consulting a metatable:
 // the slot holds a value, or the table has no metatable. it inlines into the interpreter.
 func (table *tableObject) settles(slot *Value) bool {
@@ -166,7 +183,7 @@ func (thread *executionThread) enterCallable(callee Value, arguments, count, ret
 	reuse bool) error {
 	for range maximumHandlerChain {
 		handler := thread.handler(callee, eventCall)
-		if handler.Kind() == NilKind || count >= maximumCallValues {
+		if handler.Kind() == NilKind || count >= MaximumCallValues {
 			failure := thread.typeError(ErrFunctionExpected, "call", callee, "").(*runtimeError)
 			failure.call = true
 			return failure

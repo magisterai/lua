@@ -6,7 +6,7 @@ func baseSetMetatable(call CallContext) (int, error) {
 		return 0, err
 	}
 	if call.argumentCount < 2 || metatable.Kind() != NilKind && metatable.Kind() != TableKind {
-		return 0, call.argumentError(2, "nil or table expected, got "+suppliedType(call, 1))
+		return 0, call.ArgumentError(1, "nil or table expected, got "+suppliedType(call, 1))
 	}
 	if call.thread.handler(table, eventMetatable).Kind() != NilKind {
 		return 0, ErrProtectedMetatable
@@ -18,7 +18,7 @@ func baseSetMetatable(call CallContext) (int, error) {
 }
 
 func baseGetMetatable(call CallContext) (int, error) {
-	if err := call.requireValue(0); err != nil {
+	if err := call.RequireArgument(0); err != nil {
 		return 0, err
 	}
 	value := call.Argument(0)
@@ -32,7 +32,7 @@ func baseRawGet(call CallContext) (int, error) {
 	if err := call.requireTable(0); err != nil {
 		return 0, err
 	}
-	if err := call.requireValue(1); err != nil {
+	if err := call.RequireArgument(1); err != nil {
 		return 0, err
 	}
 	value, err := call.thread.Get(call.Argument(0), call.Argument(1))
@@ -47,7 +47,7 @@ func baseRawSet(call CallContext) (int, error) {
 	if err := call.requireTable(0); err != nil {
 		return 0, err
 	}
-	if err := call.requireValue(2); err != nil {
+	if err := call.RequireArgument(2); err != nil {
 		return 0, err
 	}
 	if err := call.thread.Set(table, call.Argument(1), call.Argument(2)); err != nil {
@@ -57,7 +57,7 @@ func baseRawSet(call CallContext) (int, error) {
 }
 
 func baseRawEqual(call CallContext) (int, error) {
-	if err := call.requireValue(1); err != nil {
+	if err := call.RequireArgument(1); err != nil {
 		return 0, err
 	}
 	return call.setResults(Boolean(call.Argument(0).Equal(call.Argument(1))))
@@ -71,24 +71,6 @@ func baseRawLength(call CallContext) (int, error) {
 	case StringKind:
 		return call.setResults(Integer(int64(len(call.thread.strings.at(value.index()).value.text))))
 	default:
-		return 0, call.argumentError(1, "table or string expected, got "+suppliedType(call, 0))
+		return 0, call.ArgumentError(0, "table or string expected, got "+suppliedType(call, 0))
 	}
-}
-
-// index reads through __index from a host function. a function handler runs by synchronous
-// reentry, so it cannot yield and counts against the host call depth.
-func (call CallContext) index(container, key Value) (Value, error) {
-	value, end, err := call.thread.indexChain(container, key)
-	if err == errNotIndexable {
-		return Nil(), call.thread.typeError(ErrTableExpected, "index", end.holder, "")
-	}
-	if err != nil || end.handler.Kind() == NilKind {
-		return value, err
-	}
-	arguments, destination := [2]Value{end.holder, key}, [1]Value{}
-	results, err := call.Call(end.handler, arguments[:], destination[:0])
-	if err != nil || len(results) == 0 {
-		return Nil(), err
-	}
-	return results[0], nil
 }

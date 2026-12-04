@@ -1,43 +1,21 @@
 package lua
 
-import (
-	"errors"
-	"strings"
-)
-
-// maximumStringBytes bounds one string a library function builds. a larger request fails as an
-// allocation fails in C Lua, whatever the memory limit, before go is asked for the memory.
-const maximumStringBytes = 1 << 30
-
-// ErrStringTooLarge is an ordinary error, which pcall catches, unlike the memory limit.
-var (
-	ErrStringTooLarge  = errors.New("string exceeds the size limit")
-	errNotEnoughMemory = &runtimeError{message: "not enough memory", cause: ErrStringTooLarge}
-)
+import "strings"
 
 // OpenString installs the string library in environment as the table "string" and makes that
 // table the __index of every string, so that s:upper() works.
-func (state *State) OpenString(environment Value) error {
-	library, err := state.openLibrary(environment, "string", []libraryFunction{
+func OpenString(state *State, environment Value) error {
+	pool := new(matchers)
+	library, err := state.OpenLibrary(environment, "string", []LibraryFunction{
 		{"len", stringLength}, {"sub", stringSub}, {"upper", stringUpper}, {"lower", stringLower},
 		{"rep", stringRepeat}, {"reverse", stringReverse}, {"byte", stringByte}, {"char", stringChar},
-		{"format", stringFormat}, {"find", stringFind}, {"match", stringMatch}, {"gmatch", stringGlobalMatch},
-		{"gsub", stringSubstitute}, {"pack", stringPack}, {"unpack", stringUnpack}, {"packsize", stringPackSize},
+		{"format", stringFormat}, {"find", pool.find}, {"match", pool.match}, {"gmatch", pool.globalMatch},
+		{"gsub", pool.substitute}, {"pack", stringPack}, {"unpack", stringUnpack}, {"packsize", stringPackSize},
 	})
 	if err != nil {
 		return err
 	}
-	if state.stringMetatable.Kind() == NilKind {
-		if state.stringMetatable, err = state.NewTable(0); err != nil {
-			return err
-		}
-	}
-	state.internEvents()
-	metatable := &state.tables.at(state.stringMetatable.index()).value
-	if err := state.installStringArithmetic(metatable); err != nil {
-		return err
-	}
-	return state.store(metatable, state.events[eventIndex], library)
+	return state.SetStringMethods(library)
 }
 
 // startPosition and endPosition turn Lua's string positions, where negative counts from the
@@ -65,35 +43,35 @@ func endPosition(position int64, length int) int64 {
 }
 
 func stringLength(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	return call.setResults(Integer(int64(len(text))))
+	return call.Return(Integer(int64(len(text))))
 }
 
 func stringSub(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	first, err := call.requiredInteger(1)
+	first, err := call.IntegerArgument(1)
 	if err != nil {
 		return 0, err
 	}
-	last, err := call.optionalInteger(2, -1)
+	last, err := call.OptionalInteger(2, -1)
 	if err != nil {
 		return 0, err
 	}
 	first, last = startPosition(first, len(text)), endPosition(last, len(text))
 	if first > last {
-		return call.returnText("")
+		return call.ReturnString("")
 	}
-	return call.returnText(text[first-1 : last])
+	return call.ReturnString(text[first-1 : last])
 }
 
 func mapBytes(call CallContext, convert func(byte) byte) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
@@ -102,7 +80,7 @@ func mapBytes(call CallContext, convert func(byte) byte) (int, error) {
 	for index, character := range converted {
 		converted[index] = convert(character)
 	}
-	return call.returnBytes(converted)
+	return call.ReturnBytes(converted)
 }
 
 func stringUpper(call CallContext) (int, error) {
@@ -124,7 +102,7 @@ func stringLower(call CallContext) (int, error) {
 }
 
 func stringReverse(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
@@ -133,38 +111,38 @@ func stringReverse(call CallContext) (int, error) {
 	for index := range len(text) {
 		reversed[len(text)-1-index] = text[index]
 	}
-	return call.returnBytes(reversed)
+	return call.ReturnBytes(reversed)
 }
 
 func stringRepeat(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	count, err := call.requiredInteger(1)
+	count, err := call.IntegerArgument(1)
 	if err != nil {
 		return 0, err
 	}
-	separator, err := call.optionalString(2, "")
+	separator, err := call.OptionalString(2, "")
 	if err != nil {
 		return 0, err
 	}
 	if count <= 0 {
-		return call.returnText("")
+		return call.ReturnString("")
 	}
 	piece := int64(len(text) + len(separator))
 	if piece != 0 && count > (1<<62)/piece {
-		return 0, call.thread.raiseText("resulting string too large")
+		return 0, call.RaiseString("resulting string too large")
 	}
 	total := count*piece - int64(len(separator))
 	if total == 0 {
 		// repeating nothing must not take time in proportion to the count.
-		return call.returnText("")
+		return call.ReturnString("")
 	}
-	if total > maximumStringBytes {
-		return 0, errNotEnoughMemory
+	if total > MaximumStringBytes {
+		return 0, ErrTooLarge
 	}
-	if err := call.thread.reserveForHost(int(total)); err != nil {
+	if err := call.Reserve(int(total)); err != nil {
 		return 0, err
 	}
 	var result strings.Builder
@@ -175,19 +153,19 @@ func stringRepeat(call CallContext) (int, error) {
 		}
 		result.WriteString(text)
 	}
-	return call.returnText(result.String())
+	return call.ReturnString(result.String())
 }
 
 func stringByte(call CallContext) (int, error) {
-	text, err := call.stringArgument(0)
+	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
 	}
-	first, err := call.optionalInteger(1, 1)
+	first, err := call.OptionalInteger(1, 1)
 	if err != nil {
 		return 0, err
 	}
-	last, err := call.optionalInteger(2, first)
+	last, err := call.OptionalInteger(2, first)
 	if err != nil {
 		return 0, err
 	}
@@ -196,10 +174,10 @@ func stringByte(call CallContext) (int, error) {
 		return 0, nil
 	}
 	if first == last {
-		return call.setResults(Integer(int64(text[first-1])))
+		return call.Return(Integer(int64(text[first-1])))
 	}
-	if last-first+1 > maximumCallValues {
-		return 0, call.thread.raiseText("string slice too long")
+	if last-first+1 > MaximumCallValues {
+		return 0, call.RaiseString("string slice too long")
 	}
 	for index := first; index <= last; index++ {
 		if err := call.SetResult(int(index-first), Integer(int64(text[index-1]))); err != nil {
@@ -210,22 +188,21 @@ func stringByte(call CallContext) (int, error) {
 }
 
 func stringChar(call CallContext) (int, error) {
-	characters := make([]byte, call.argumentCount)
+	characters := make([]byte, call.ArgumentCount())
 	for index := range characters {
-		code, err := call.requiredInteger(index)
+		code, err := call.IntegerArgument(index)
 		if err != nil {
 			return 0, err
 		}
 		if code < 0 || code > 255 {
-			return 0, call.argumentError(index+1, "value out of range")
+			return 0, call.ArgumentError(index, "value out of range")
 		}
 		characters[index] = byte(code)
 	}
-	return call.returnText(string(characters))
+	return call.ReturnString(string(characters))
 }
 
-// raiseText raises a plain message from a library function, with the caller's position, as
-// luaL_error does.
-func (thread *executionThread) raiseText(message string) error {
-	return &argumentFailure{message: message}
+// spend charges the instruction budget for work on bytes bytes of text.
+func spend(call CallContext, bytes int) error {
+	return call.Spend(uint64(bytes / BytesPerInstruction))
 }

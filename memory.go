@@ -7,6 +7,17 @@ import (
 
 var ErrMemoryLimit = errors.New("memory limit exceeded")
 
+// ErrTooLarge is the error for one string or table too large to build, whatever the memory limit:
+// a script sees C Lua's "not enough memory". It is an ordinary error, which pcall catches, unlike
+// ErrMemoryLimit.
+var ErrTooLarge error = &runtimeError{message: "not enough memory"}
+
+// MaximumStringBytes bounds one string a library function builds. a larger request fails with
+// ErrTooLarge, as an allocation fails in C Lua, before go is asked for the memory.
+const MaximumStringBytes = 1 << 30
+
+var errTableOverflow = &runtimeError{message: "table overflow", cause: ErrTooLarge}
+
 // accounting sizes are fixed estimates, not measurements of the go heap. each is at least
 // the size of the storage it stands for, so the limit errs toward refusing.
 const (

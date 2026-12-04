@@ -38,54 +38,54 @@ func (state *randomState) project(value, limit uint64) uint64 {
 	return value
 }
 
-func mathRandom(call CallContext) (int, error) {
-	state := &call.thread.libraries.random
+// random and reseed are math.random and math.randomseed. each opened math library has a
+// generator of its own, as in C Lua, where it is an upvalue of the two functions.
+func (state *randomState) random(call CallContext) (int, error) {
 	value := state.next()
 	low, high := int64(1), int64(0)
-	switch call.argumentCount {
+	switch call.ArgumentCount() {
 	case 0:
-		return call.setResults(Float(float64(value>>11) * 0x1p-53))
+		return call.Return(Float(float64(value>>11) * 0x1p-53))
 	case 1:
 		var err error
-		if high, err = call.requiredInteger(0); err != nil {
+		if high, err = call.IntegerArgument(0); err != nil {
 			return 0, err
 		}
 		if high == 0 {
-			return call.setResults(Integer(int64(value)))
+			return call.Return(Integer(int64(value)))
 		}
 	case 2:
 		var err error
-		if low, err = call.requiredInteger(0); err != nil {
+		if low, err = call.IntegerArgument(0); err != nil {
 			return 0, err
 		}
-		if high, err = call.requiredInteger(1); err != nil {
+		if high, err = call.IntegerArgument(1); err != nil {
 			return 0, err
 		}
 	default:
-		return 0, call.thread.raiseText("wrong number of arguments")
+		return 0, call.RaiseString("wrong number of arguments")
 	}
 	if low > high {
-		return 0, call.argumentError(1, "interval is empty")
+		return 0, call.ArgumentError(0, "interval is empty")
 	}
-	return call.setResults(Integer(int64(state.project(value, uint64(high)-uint64(low)) + uint64(low))))
+	return call.Return(Integer(int64(state.project(value, uint64(high)-uint64(low)) + uint64(low))))
 }
 
-func mathRandomSeed(call CallContext) (int, error) {
-	state := &call.thread.libraries.random
+func (state *randomState) reseed(call CallContext) (int, error) {
 	var first, second uint64
-	if call.argumentCount == 0 {
+	if call.ArgumentCount() == 0 {
 		first, second = rand.Uint64(), state.next()
 	} else {
-		low, err := call.requiredInteger(0)
+		low, err := call.IntegerArgument(0)
 		if err != nil {
 			return 0, err
 		}
-		high, err := call.optionalInteger(1, 0)
+		high, err := call.OptionalInteger(1, 0)
 		if err != nil {
 			return 0, err
 		}
 		first, second = uint64(low), uint64(high)
 	}
 	state.seed(first, second)
-	return call.setResults(Integer(int64(first)), Integer(int64(second)))
+	return call.Return(Integer(int64(first)), Integer(int64(second)))
 }

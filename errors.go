@@ -46,7 +46,7 @@ func (state *State) objectTypeName(value Value) string {
 	if named := state.handler(value, eventName); named.Kind() == StringKind {
 		return state.strings.at(named.index()).value.text
 	}
-	return typeName(value)
+	return value.TypeName()
 }
 
 // scriptMessage is the text a script sees for an error: C Lua's "source:line: message", without
