@@ -25,21 +25,24 @@ allocator, two that need gigabytes, and two that are modules.
 
 ## Record
 
-Five files of 26 finish: `big.lua`, `code.lua`, `math.lua`, `tpack.lua`, and `vararg.lua`. The first record had
-two; named vararg tables and `string.pack` brought the other three. What stops the rest, by cause:
+Six files of 26 finish: `big.lua`, `code.lua`, `math.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops
+the rest, by cause:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| `debug` functions | closure, db, goto, literals, sort | missing library |
-| `io`, `os` | attrib, cstack, events, files, locals | missing libraries |
+| `debug` functions | closure, constructs, db, goto, literals, sort | missing library |
+| `io`, `os` | attrib, cstack, errors, events, files, locals | missing libraries |
 | `coroutine` | coroutine, gengc, strings | missing language feature |
 | `package` | bitwise, nextvar | missing library |
-| `utf8` | pm, utf8 | missing library |
-| Syntax error messages differ from C Lua's | constructs, errors | difference |
 | `collectgarbage` modes | gc | missing options |
 | Stack overflow cannot be caught | calls | difference |
+| Equal strings are one object | pm | difference, deliberate |
 
-Each file stops at its first obstacle, so more lie behind these.
+Each file stops at its first obstacle, so more lie behind these. `errors.lua` checks about 250 error messages;
+with its `io` checks set aside it runs to line 306, where it needs `string.dump`.
+
+`pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings.
+Every string is interned here, so equal strings are the same object. Nothing but `%p` can tell.
 
 ## Bugs it found
 

@@ -21,7 +21,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **string**: `dump` is missing. `pack` and `unpack` use the sizes of a 64-bit C compiler and little-endian
   byte order as "native" on every machine. The string metatable has no arithmetic
   metamethods (`getmetatable("").__add` is nil); numeric strings are converted by the interpreter instead.
-- **utf8**: not implemented.
 - **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
   in the last bit.
 - **coroutine**: not implemented; see above.

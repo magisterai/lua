@@ -41,8 +41,9 @@ and `kernel_test.go` for internal bytecode fixtures. Opcode constructors are not
 Object values are borrowed handles:
 use `State.Retain` when a host must keep an object alive across collection, and explicitly close states.
 
-`State.OpenBase(environment)` explicitly installs the base library, and `OpenString`, `OpenTable`, and
-`OpenMath` install those libraries. `print` writes to the process's standard
+`State.OpenBase(environment)` explicitly installs the base library, and `OpenString`, `OpenTable`,
+`OpenMath`, and `OpenUTF8` install those libraries. Each is separate, so an environment has only what its host opens.
+`print` writes to the process's standard
 output unless `State.SetOutput` names another writer. `State.SetMemoryLimit` bounds the memory a state's Lua
 values may hold.
 Host callbacks can call Lua through their active `CallContext.Call`, sharing execution limits.

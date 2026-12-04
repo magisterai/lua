@@ -115,9 +115,9 @@
 	},
 	"pm.lua": {
 		"passed": false,
-		"printed": 1,
-		"position": "pm.lua:63",
-		"reason": "attempt to index a nil value (global 'utf8')"
+		"printed": 5,
+		"position": "pm.lua:448",
+		"reason": "assertion failed!"
 	},
 	"sort.lua": {
 		"passed": false,
@@ -136,10 +136,8 @@
 		"printed": 11
 	},
 	"utf8.lua": {
-		"passed": false,
-		"printed": 1,
-		"position": "utf8.lua:10",
-		"reason": "module 'utf8' not found"
+		"passed": true,
+		"printed": 2
 	},
 	"vararg.lua": {
 		"passed": true,

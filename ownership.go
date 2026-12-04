@@ -31,6 +31,7 @@ type State struct {
 	finalizerTables []Value
 	collecting      bool
 	iterators       baseIterators
+	utf8            utf8Iterators
 	// globals is the environment the base library was last opened in: load's default environment.
 	globals Value
 	output  io.Writer

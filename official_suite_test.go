@@ -29,7 +29,11 @@ type officialOutcome struct {
 
 type lineCounter struct{ lines int }
 
+// with LUA_SUITE_OUTPUT set, what the files print is shown, for working out why one stops.
 func (counter *lineCounter) Write(content []byte) (int, error) {
+	if os.Getenv("LUA_SUITE_OUTPUT") != "" {
+		os.Stderr.Write(content)
+	}
 	counter.lines += strings.Count(string(content), "\n")
 	return len(content), nil
 }
@@ -132,7 +136,9 @@ func runOfficialFile(test *testing.T, directory, name string) officialOutcome {
 		test.Fatal(err)
 	}
 	environment := newTestTable(test, state, 0)
-	for _, open := range []func(Value) error{state.OpenBase, state.OpenString, state.OpenMath, state.OpenTable} {
+	for _, open := range []func(Value) error{
+		state.OpenBase, state.OpenString, state.OpenMath, state.OpenTable, state.OpenUTF8,
+	} {
 		if err := open(environment); err != nil {
 			test.Fatal(err)
 		}

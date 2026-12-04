@@ -71,3 +71,12 @@ results.
 
 - The last bit of a transcendental function's result may differ.
 - `table.move` over a range C Lua would loop through for hours stops at the instruction limit.
+
+## UTF-8 library
+
+`State.OpenUTF8(environment)` installs `utf8` with `char`, `charpattern`, `codepoint`, `codes`, `len`, and
+`offset`, after the reference implementation. Like it, the library accepts the original UTF-8 scheme of up to
+six bytes, for values below 2^31, and refuses values above `10FFFF` and surrogates unless a function is asked
+to be lax. The two iterator functions `utf8.codes` returns belong to the state, so a program that clears the
+`utf8` table cannot make them stale. Every function is charged by the bytes it reads. 62 chunks agree with C
+Lua 5.5.1.

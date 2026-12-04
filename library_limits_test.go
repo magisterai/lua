@@ -8,7 +8,9 @@ import (
 func librarySource(test testing.TB, state *State, source string) Value {
 	test.Helper()
 	environment := newTestTable(test, state, 0)
-	for _, open := range []func(Value) error{state.OpenBase, state.OpenString, state.OpenMath, state.OpenTable} {
+	for _, open := range []func(Value) error{
+		state.OpenBase, state.OpenString, state.OpenMath, state.OpenTable, state.OpenUTF8,
+	} {
 		if err := open(environment); err != nil {
 			test.Fatal(err)
 		}
@@ -254,4 +256,38 @@ func TestLengthOfSparseTableIsSmall(test *testing.T) {
 			test.Fatalf("length %d is not a small border", length)
 		}
 	}
+}
+
+func TestUTF8WorkIsBudgeted(test *testing.T) {
+	sources := map[string]string{
+		"counting": `local text = ("é"):rep(1000000); for _ = 1, 200 do utf8.len(text) end`,
+		"seeking":  `local text = ("é"):rep(1000000); for _ = 1, 200 do utf8.offset(text, -1) end`,
+		"decoding": `local text = ("é"):rep(400000); for _ = 1, 30 do utf8.codepoint(text, 1, -1) end`,
+	}
+	for name, source := range sources {
+		test.Run(name, func(test *testing.T) {
+			state := newTestState(test)
+			if err := state.SetLimits(2_000_000, 100); err != nil {
+				test.Fatal(err)
+			}
+			if _, err := state.Call(librarySource(test, state, source), nil, nil); !errors.Is(err, ErrInstructionLimit) {
+				test.Fatalf("error %v, want the instruction limit", err)
+			}
+		})
+	}
+}
+
+// the iterators of utf8.codes belong to the state, not to the library table a program can clear.
+func TestUTF8IteratorsSurviveCollection(test *testing.T) {
+	state := newTestState(test)
+	state.cycle.stress = true
+	function := librarySource(test, state, `local codes = utf8.codes; utf8 = nil; collectgarbage()
+		local total = 0
+		for round = 1, 50 do for _, code in codes("häß€" .. round) do total = total + code end end
+		return total`)
+	values, err := state.Call(function, nil, nil)
+	if err != nil || values[0].Kind() != IntegerKind {
+		test.Fatalf("%v: %v", values, err)
+	}
+	verifyHeap(test, state)
 }
