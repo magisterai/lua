@@ -3,57 +3,48 @@ package bytecode
 // Operation identifies an instruction of this runtime's register machine. it is not a C Lua opcode.
 type Operation uint8
 
+// the numbers are in the order the operations were added, not by family, and stay that way: the
+// interpreter's switch is compiled to a jump table over them, and numbering them by family moved
+// its cases and made loops 5 to 10% slower. the table of shapes below lists them by family.
 const (
-	// values moved and made.
-	Move Operation = iota + 1
-	LoadConstant
+	LoadConstant Operation = iota + 1
 	LoadFunction
-	LoadClosure
-	GetUpvalue
-	SetUpvalue
-	CreateTable
-
-	// arithmetic and bitwise operators.
+	Move
 	Add
-	AddConstant
 	Subtract
 	Multiply
 	Divide
 	FloorDivide
 	Modulo
-	Power
-	Negate
-	BitAnd
-	BitOr
-	BitXor
-	ShiftLeft
-	ShiftRight
-	BitNot
-
-	// the other operators.
-	Not
-	Length
-	Concatenate
 	Equal
 	LessThan
-	LessEqual
-
-	// tables.
-	GetTable
-	GetTableConstant
-	SetTable
-	SetTableConstant
-	SetListAll
-
-	// control flow.
 	Jump
 	JumpIfFalse
-	JumpIfTrue
-	// the two that consume test a temporary and leave a boolean in it: the value tested must not
-	// stay reachable from a register nothing reads again, where it would outlive a loop that waits
-	// for it to be collected.
-	ConsumeJumpIfFalse
-	ConsumeJumpIfTrue
+	GetTable
+	SetTable
+	Call
+	TailCall
+	Return
+	LoadClosure
+	GetUpvalue
+	SetUpvalue
+	CloseUpvalues
+	CreateTable
+	Negate
+	Not
+	Length
+	LessEqual
+	Concatenate
+	CallAll
+	CallWithTailArguments
+	CallAllWithTailArguments
+	TailCallWithTailArguments
+	ReturnAll
+	LoadVarargs
+	LoadAllVarargs
+	SetListAll
+	AddConstant
+	GetTableConstant
 	// CompareJump takes the Jump word after it as its branch. its first operand says which comparison,
 	// whether the branch is taken when it fails, and whether the right operand is a constant.
 	CompareJump
@@ -61,20 +52,17 @@ const (
 	NumericForLoop
 	GenericForCall
 	GenericForLoop
-
-	// calls and returns.
-	Call
-	CallAll
-	CallWithTailArguments
-	CallAllWithTailArguments
-	TailCall
-	TailCallWithTailArguments
-	Return
-	ReturnAll
-
-	// variable arguments.
-	LoadVarargs
-	LoadAllVarargs
+	SetTableConstant
+	Power
+	BitAnd
+	BitOr
+	BitXor
+	ShiftLeft
+	ShiftRight
+	BitNot
+	MarkClose
+	CloseScope
+	RequireUndefined
 	// a function that names its vararg table, as in f(...t), reads it with VarargIndex while
 	// no table is needed. otherwise PackVarargs creates the table on entry and the two unpack
 	// operations take the place of LoadVarargs and LoadAllVarargs, reading the table.
@@ -82,12 +70,12 @@ const (
 	PackVarargs
 	UnpackVarargs
 	UnpackAllVarargs
-
-	// scopes.
-	CloseUpvalues
-	MarkClose
-	CloseScope
-	RequireUndefined
+	// JumpIfTrue is JumpIfFalse for the other outcome. the two that consume test a temporary and
+	// leave a boolean in it: the value tested must not stay reachable from a register nothing
+	// reads again, where it would outlive a loop that waits for it to be collected.
+	JumpIfTrue
+	ConsumeJumpIfFalse
+	ConsumeJumpIfTrue
 
 	// OperationCount is one more than the last operation.
 	OperationCount
