@@ -27,21 +27,21 @@ re-raises builds a longer message at every level, and 100,000 levels of that too
 ## Room to handle the error
 
 When a stack overflows, 200 more frames and 12,800 more values become available on it. `__close` handlers of
-the frames being left run there, while the stack is still full, and so does anything an `xpcall` message handler
-calls. Running out of that room too is `error in error handling`, without a position. The room is withdrawn
-when a `pcall` catches the error or the message handler returns, provided the stack is back inside its limits
-by then, and when the outer call ends. A catch made inside the room, by a handler running there, leaves it open.
-C Lua keeps 200 slots back for the same purpose.
+the frames being left run there, while the stack is still full, and so does an `xpcall` message handler, which
+is called on top of the frames that overflowed. Running out of that room too is `error in error handling`,
+without a position. The room is withdrawn when a protected call catches the error, provided the stack is back
+inside its limits by then, and when the outer call ends. A catch made inside the room, by a handler running
+there, leaves it open. C Lua keeps 200 slots back for the same purpose.
 
 After the outer call returns, a stack that overflowed is given back whole; storage is otherwise kept at its
 high-water mark.
 
 ## Errors in a message handler
 
-An error raised by an `xpcall` message handler goes to the handler again, with the new error value. In C Lua
-each such call nests a C call, so the count is bounded the same way: when the nesting of protected calls plus
-the attempts reaches 200, the handler is told `C stack overflow`, and at 220 the result is
-`error in error handling`. The attempt count lives in a stack slot of the `xpcall` frame.
+An error raised by an `xpcall` message handler goes to the handler again, with the new error value, one call
+of the handler inside another. In C Lua each such call nests a C call, so the count is bounded the same way:
+when the nesting of protected calls plus that of handlers reaches 200, the handler is told `C stack overflow`,
+and at 220 the result is `error in error handling`.
 
 ## Differences from C Lua
 

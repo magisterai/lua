@@ -93,23 +93,86 @@ func (thread *executionThread) protect() error {
 	return nil
 }
 
-// handlerArgument decides whether an error reaching an xpcall frame goes to its message handler,
-// and with what value. an error raised by the handler itself goes to the handler again, as in
-// the reference, where each such call nests a C call: at that limit the handler is told so, and
-// a little past it the result is "error in error handling".
-func (thread *executionThread) handlerArgument(kind continuationKind, base int,
-	failure *executionFailure) (Value, bool) {
-	if kind == continuationHandledWaiting {
-		return failure.value, true
+// handle gives a failure to the message handler it was raised under: that of the nearest
+// protected call below, when that call is an xpcall. the handler runs here, where the error
+// happened and before any frame is discarded, so that it can look at the stack; what it returns
+// becomes the error value. a pcall in between has no handler, as in the reference.
+//
+// an error raised by the handler goes to the handler again, one call inside another. in the
+// reference each such call nests a C call: at that limit the handler is told so, and a little
+// past it the result is "error in error handling".
+func (thread *executionThread) handle(failure *executionFailure) (*executionFailure, error) {
+	for attempts := 0; ; attempts++ {
+		if failure.handled || errors.Is(failure.cause, errErrorHandling) {
+			return failure, nil
+		}
+		handler, found := thread.messageHandler()
+		if !found {
+			return failure, nil
+		}
+		value := failure.value
+		switch level := thread.protectedDepth + thread.handling + attempts + 1; {
+		case level == maximumProtectedCalls:
+			value = thread.intern("C stack overflow")
+		case level >= maximumProtectedCalls*11/10:
+			return &executionFailure{
+				value: thread.intern("error in error handling"), cause: errErrorHandling, handled: true,
+			}, nil
+		}
+		thread.pendingFailure = failure
+		thread.handling++
+		result, err := thread.callMessageHandler(handler, value)
+		thread.handling--
+		if err == nil {
+			if result.Kind() == NilKind {
+				result = thread.intern("<no error object>")
+			}
+			return &executionFailure{value: result, cause: failure.cause, raised: failure.raised, handled: true}, nil
+		}
+		if thread.interrupted != nil {
+			return nil, thread.interrupted
+		}
+		var raised *Error
+		if !errors.As(err, &raised) {
+			return nil, err
+		}
+		replaced, invalid := raised.Value()
+		raised.Close()
+		if invalid != nil {
+			return nil, invalid
+		}
+		// an error the handler raised has been to the handler already, unless there was no
+		// room to call it: then it is tried again with the headroom that failure opened.
+		failure = &executionFailure{value: replaced, cause: raised.cause, handled: raised.handled}
 	}
-	if kind != continuationHandlerRunning || errors.Is(failure.cause, errErrorHandling) {
-		return Nil(), false
-	}
-	switch level := thread.protectedDepth + int(thread.stack[base+3].payload) + 1; {
-	case level == maximumProtectedCalls:
-		return thread.intern("C stack overflow"), true
-	case level < maximumProtectedCalls*11/10:
-		return failure.value, true
+}
+
+// messageHandler finds the handler an error raised now belongs to.
+func (thread *executionThread) messageHandler() (Value, bool) {
+	for position := len(thread.frames) - 1; position >= max(thread.finalizing-1, 0); position-- {
+		switch frame := &thread.frames[position]; frame.continuation {
+		case continuationProtectedWaiting:
+			return Nil(), false
+		case continuationHandledWaiting:
+			return thread.stack[frame.base+1], true
+		}
 	}
 	return Nil(), false
+}
+
+// callMessageHandler runs a handler to completion above the frames that failed.
+func (thread *executionThread) callMessageHandler(handler, value Value) (Value, error) {
+	roots, activation := len(thread.hostRoots), thread.activeHost
+	thread.root(value)
+	thread.activeHost = 0
+	defer func() {
+		thread.activeHost = activation
+		thread.dropRoots(roots)
+	}()
+	arguments, storage := [1]Value{value}, [1]Value{}
+	results, err := thread.invoke(handler, &thread.functions.at(handler.index()).value, arguments[:], storage[:0])
+	if err != nil || len(results) == 0 {
+		return Nil(), err
+	}
+	return results[0], nil
 }

@@ -50,4 +50,10 @@ type executionThread struct {
 	resumeDepth                 int
 	// resumer is the thread whose resume this coroutine is running under.
 	resumer *executionThread
+	// handling counts the message handlers running, one inside another: a handler that fails
+	// is given its own error.
+	handling int
+	// finalizing is one more than the index of the frame a finalizer is running in, or zero. a
+	// finalizer's errors are reported to the host, so no message handler below it is theirs.
+	finalizing int
 }

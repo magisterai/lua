@@ -29,7 +29,7 @@ the callee: for its results, however many, and for anything it calls.
 `pcall` and `xpcall` run in place too. They leave their frame waiting and enter a callee, which gets a frame
 above the caller's registers like any Lua call; its results come back to the waiting frame's own slots. When an
 error unwinds to them, the stack top drops into the caller's registers until the protected call delivers its
-results, and a message handler's frame is entered there. That is the same free region.
+results. That is the same free region.
 
 This is an invariant of the compiler, not something the bytecode verifier checks. Hand-built bytecode that kept
 a live value above a call's arguments would lose it. Bytecode is not a public interface.

@@ -34,7 +34,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - `load` rejects binary chunks; there is no `string.dump`.
 - `collectgarbage` has one collector. `"generational"` is accepted as a mode name over the incremental
   collector, and its three parameters are stored without effect.
-- `xpcall` runs its message handler after unwinding; C Lua runs it before, which a traceback could observe.
 
 ## Diagnostics
 

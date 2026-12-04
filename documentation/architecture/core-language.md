@@ -83,9 +83,9 @@ When a metamethod turns out not to be callable, the message names it: `attempt t
 - **`load`** compiles text chunks only. The chunk may be a string or a function that returns pieces. Compiling
   costs one unit of the instruction budget per byte of source, so a script cannot spend unbounded time in the
   compiler. The loaded code is charged to the memory limit while any function refers to it.
-- **`xpcall`** runs its message handler after the stack is unwound, with the error value as argument; C Lua runs
-  it before unwinding, which only a traceback could observe. An error inside the handler goes to the handler
-  again, as in C Lua; see [stack overflow](stack-overflow.md).
+- **`xpcall`** runs its message handler where the error is raised, before the stack is unwound, so the handler
+  can look at the functions that failed; see [message handlers](continuations.md#message-handlers). An error inside the handler
+  goes to the handler again, as in C Lua; see [stack overflow](stack-overflow.md).
 - **`warn`** hands each complete message to the handler the host set with `SetWarningHandler`, and writes
   nothing itself. Setting a handler turns warnings on; `warn("@off")` and `warn("@on")` work as in C Lua. The
   message is built in host memory, so its length is charged to the instruction budget and must fit under the

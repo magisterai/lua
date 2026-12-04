@@ -9,8 +9,8 @@ func baseHandledCall(call CallContext) (int, error) {
 	if call.argumentCount < 2 || call.Argument(1).Kind() != FunctionKind {
 		return 0, call.ArgumentError(1, "function expected, got "+call.argumentTypeName(1))
 	}
-	// the handler stays in the frame's second slot: the callee's results are delivered there
-	// only when it returns, and a failure reads the handler before overwriting it.
+	// the handler stays in the frame's second slot, where an error raised under this call finds
+	// it. the callee's results are delivered there only when it returns.
 	thread := call.thread
 	thread.frames[len(thread.frames)-1].continuation = continuationHandledWaiting
 	if err := thread.protect(); err != nil {

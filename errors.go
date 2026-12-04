@@ -12,6 +12,8 @@ import (
 type Error struct {
 	root  *Reference
 	cause error
+	// handled says the message handler of an enclosing xpcall has already been given this error.
+	handled bool
 }
 
 // the text is built only when asked for: an error a host inspects by value never pays for it.
@@ -111,6 +113,9 @@ type executionFailure struct {
 	value  Value
 	cause  error
 	raised *raisedError
+	// handled says a message handler has been given this failure, and its value is what the
+	// handler returned.
+	handled bool
 }
 
 func (failure *executionFailure) describe() error {
@@ -189,7 +194,7 @@ func (thread *executionThread) exportError(err error) error {
 	if raised := failure.raised; raised != nil && raised.value.Kind() == StringKind {
 		raised.describe()
 	}
-	return &Error{root: root, cause: failure.describe()}
+	return &Error{root: root, cause: failure.describe(), handled: failure.handled}
 }
 
 // raisedPosition is the frame executionError would name for a raised value: the function that

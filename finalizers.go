@@ -37,8 +37,10 @@ func (thread *executionThread) callFinalizer(value Value) (warning, interruption
 	if handler.Kind() != FunctionKind {
 		return nil, nil
 	}
-	executing := thread.executing
+	executing, outer := thread.executing, thread.finalizing
+	thread.finalizing = len(thread.frames) + 1
 	err := thread.nestedCall(handler, value)
+	thread.finalizing = outer
 	if err == nil {
 		return nil, nil
 	}

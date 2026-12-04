@@ -84,5 +84,5 @@ func (thread *executionThread) callClose(value Value, failure *executionFailure)
 	if invalid != nil {
 		return nil, invalid
 	}
-	return &executionFailure{value: replaced, cause: raised.cause}, nil
+	return &executionFailure{value: replaced, cause: raised.cause, handled: raised.handled}, nil
 }

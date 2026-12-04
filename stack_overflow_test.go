@@ -64,8 +64,10 @@ func TestOverflowHonoursTheFrameLimit(test *testing.T) {
 	if values[0] != Integer(498) || values[1] != values[0] || values[2] != values[0] {
 		test.Fatalf("depths %v, want 498 each time", values[:3])
 	}
-	// a handler runs in the headroom, and a coroutine made there gets the configured limit.
-	if values[3] != Integer(overflowFrames+496) || values[4] != values[0] {
+	// a handler runs where the overflow happened, on top of the full stack, so the headroom is
+	// all it has: the handler and pcall hold two frames of it. a coroutine made there gets the
+	// configured limit.
+	if values[3] != Integer(overflowFrames-2) || values[4] != values[0] {
 		test.Fatalf("depth %v inside a handler and %v in a coroutine made by one", values[3], values[4])
 	}
 	if values[5] != values[0] {

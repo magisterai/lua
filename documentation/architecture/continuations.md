@@ -72,13 +72,29 @@ catch; see [stack overflow](stack-overflow.md). The instruction and memory limit
 invocation and cannot be caught by pcall or discarded by a callback. Invalid or foreign handles, closed states,
 and inactive contexts are also embedding interruptions. Host callback wall-clock time is not bounded.
 
+## Message handlers
+
+`xpcall` calls its message handler where the error is raised, before any frame is discarded. That is the point
+of a handler: it can look at the functions that failed, as `debug.traceback` does. The handler's result becomes the error value, and only then are to-be-closed variables closed, with
+that value, and the frames unwound.
+
+The handler an error goes to is that of the nearest protected call below it, if that call is an `xpcall`. A
+`pcall` in between has none. The search crosses host functions: a library function that calls a script's
+function, as `table.sort` calls a comparison, does not hide the frames above it. So a host function that calls
+Lua and then discards the error will find that the handler has already run. An error it returns is not handled
+twice.
+
+The handler runs as a nested call, so it cannot yield, as in C Lua. An error it raises goes to the handler
+again; [stack overflow](stack-overflow.md) says how that ends. A finalizer's errors are reported to the host,
+so no message handler of the script that was running is asked about them.
+
 ## Implemented library surface and next extension
 
 Listing `lua.Base` in `State.NewEnvironment` installs the [base library](core-language.md#base-library). Loading a
-chunk never installs libraries implicitly. `xpcall` is a second pair of continuation tags on the same frame: one
-while its callee runs and one while its message handler runs. The other standard libraries and yield/resume
-remain future work. A comparison handler returns through a third continuation tag: the receiving frame converts the
-result to a boolean and either stores it or takes the fused branch. Other handlers deliver their result as an
+chunk never installs libraries implicitly. `xpcall` waits for its callee as `pcall` does, under a tag of its
+own that says its frame holds a message handler; the handler is called where an error is raised, as
+[message handlers](#message-handlers) describes. A comparison handler returns through a third continuation tag:
+the receiving frame converts the result to a boolean and either stores it or takes the fused branch. Other handlers deliver their result as an
 ordinary call does, and `__call` is resolved when a frame is entered.
 These APIs establish the error and call boundary, not complete Lua conformance.
 
