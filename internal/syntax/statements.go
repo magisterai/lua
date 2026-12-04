@@ -39,7 +39,7 @@ func Parse(source string) (body []Statement, err error) {
 	// begins like an assignment is read twice.
 	reader.tokens = make([]token, 0, len(source)/5+8)
 	body = reader.block()
-	reader.expect("eof")
+	reader.expect(tokenEnd)
 	return body, nil
 }
 
@@ -56,13 +56,13 @@ func (reader *parser) current() *token { return reader.token(reader.index) }
 
 func (reader *parser) take() *token {
 	current := reader.current()
-	if current.kind != "eof" {
+	if current.kind != tokenEnd {
 		reader.index++
 	}
 	return current
 }
 
-func (reader *parser) accept(kind string) bool {
+func (reader *parser) accept(kind tokenKind) bool {
 	if reader.current().kind != kind {
 		return false
 	}
@@ -85,17 +85,17 @@ func (reader *parser) reject(message string) {
 		Message: message})
 }
 
-func expected(kind string) string {
+func expected(kind tokenKind) string {
 	switch kind {
-	case "name":
+	case tokenName:
 		return "<name> expected"
-	case "eof":
+	case tokenEnd:
 		return "<eof> expected"
 	}
-	return "'" + kind + "' expected"
+	return "'" + spellings[kind] + "' expected"
 }
 
-func (reader *parser) expect(kind string) *token {
+func (reader *parser) expect(kind tokenKind) *token {
 	if reader.current().kind != kind {
 		reader.fail(expected(kind))
 	}
@@ -104,7 +104,7 @@ func (reader *parser) expect(kind string) *token {
 
 // closing expects the token that ends a construct, and says which construct when it began on
 // another line.
-func (reader *parser) closing(kind string, opener *token) {
+func (reader *parser) closing(kind tokenKind, opener *token) {
 	if reader.current().kind == kind {
 		reader.take()
 		return
@@ -112,7 +112,8 @@ func (reader *parser) closing(kind string, opener *token) {
 	if opener.line == reader.current().line {
 		reader.fail(expected(kind))
 	}
-	reader.fail(fmt.Sprintf("'%s' expected (to close '%s' at line %d)", kind, opener.kind, opener.line))
+	reader.fail(fmt.Sprintf("'%s' expected (to close '%s' at line %d)", spellings[kind], spellings[opener.kind],
+		opener.line))
 }
 
 func (reader *parser) enter() {
@@ -122,8 +123,12 @@ func (reader *parser) enter() {
 	}
 }
 
-func blockEnd(kind string) bool {
-	return kind == "eof" || kind == "end" || kind == "else" || kind == "elseif" || kind == "until"
+func blockEnd(kind tokenKind) bool {
+	switch kind {
+	case tokenEnd, keywordEnd, keywordElse, keywordElseif, keywordUntil:
+		return true
+	}
+	return false
 }
 
 func (reader *parser) block() []Statement {
@@ -131,14 +136,14 @@ func (reader *parser) block() []Statement {
 	defer func() { reader.depth-- }()
 	var statements []Statement
 	for !blockEnd(reader.current().kind) {
-		if reader.accept(";") {
+		if reader.accept(symbolSemicolon) {
 			continue
 		}
 		statement := reader.statement()
 		statements = append(statements, statement)
 		if _, returned := statement.(*Return); returned {
 			// whatever follows a return is for the enclosing construct to refuse.
-			reader.accept(";")
+			reader.accept(symbolSemicolon)
 			break
 		}
 	}
@@ -149,109 +154,109 @@ func (reader *parser) statement() Statement {
 	current := reader.current()
 	node := StatementNode{At: current.at}
 	switch current.kind {
-	case "local":
+	case keywordLocal:
 		reader.take()
-		if reader.current().kind == "function" {
+		if reader.current().kind == keywordFunction {
 			opener := reader.take()
-			name := reader.expect("name")
+			name := reader.expect(tokenName)
 			function := reader.function(opener)
 			return &Local{StatementNode: node, Names: []string{name.text}, Values: []Expression{function}, Recursive: true}
 		}
 		names, attributes := reader.attributedNames(true)
 		var values []Expression
-		if reader.accept("=") {
+		if reader.accept(symbolAssign) {
 			values = reader.expressions()
 		}
 		return &Local{StatementNode: node, Names: names, Attributes: attributes, Values: values}
-	case "return":
+	case keywordReturn:
 		reader.take()
 		var values []Expression
-		if !blockEnd(reader.current().kind) && reader.current().kind != ";" {
+		if !blockEnd(reader.current().kind) && reader.current().kind != symbolSemicolon {
 			values = reader.expressions()
 		}
 		return &Return{StatementNode: node, Values: values}
-	case "do":
+	case keywordDo:
 		reader.take()
 		body := reader.block()
-		reader.closing("end", current)
+		reader.closing(keywordEnd, current)
 		return &Block{StatementNode: node, Body: body}
-	case "while":
+	case keywordWhile:
 		reader.take()
 		condition := reader.expression(0)
-		reader.expect("do")
+		reader.expect(keywordDo)
 		body := reader.loop()
-		reader.closing("end", current)
+		reader.closing(keywordEnd, current)
 		return &While{StatementNode: node, Condition: condition, Body: body}
-	case "repeat":
+	case keywordRepeat:
 		reader.take()
 		body := reader.loop()
-		reader.closing("until", current)
+		reader.closing(keywordUntil, current)
 		return &Repeat{StatementNode: node, Body: body, Condition: reader.expression(0)}
-	case "if":
+	case keywordIf:
 		reader.take()
 		statement := &If{StatementNode: node}
 		for {
 			condition := reader.expression(0)
-			reader.expect("then")
+			reader.expect(keywordThen)
 			statement.Branches = append(statement.Branches, Branch{Condition: condition, Body: reader.block()})
-			if !reader.accept("elseif") {
+			if !reader.accept(keywordElseif) {
 				break
 			}
 		}
-		if reader.accept("else") {
+		if reader.accept(keywordElse) {
 			statement.Else = reader.block()
 		}
-		reader.closing("end", current)
+		reader.closing(keywordEnd, current)
 		return statement
-	case "break":
+	case keywordBreak:
 		if reader.loops == 0 {
 			reader.fail("break outside loop")
 		}
 		reader.take()
 		return &Break{StatementNode: node}
-	case "function":
+	case keywordFunction:
 		reader.take()
-		name := reader.expect("name")
+		name := reader.expect(tokenName)
 		var target Expression = &Name{ExpressionNode: ExpressionNode{At: name.at}, Text: name.text}
-		for reader.accept(".") {
-			field := reader.expect("name")
+		for reader.accept(symbolDot) {
+			field := reader.expect(tokenName)
 			target = &Index{ExpressionNode: ExpressionNode{At: field.at}, Table: target,
-				Key: &Literal{ExpressionNode: ExpressionNode{At: field.at}, Kind: "string", Text: field.text}}
+				Key: &Literal{ExpressionNode: ExpressionNode{At: field.at}, Kind: StringLiteral, Text: field.text}}
 		}
-		method := reader.accept(":")
+		method := reader.accept(symbolColon)
 		if method {
-			field := reader.expect("name")
+			field := reader.expect(tokenName)
 			target = &Index{ExpressionNode: ExpressionNode{At: field.at}, Table: target,
-				Key: &Literal{ExpressionNode: ExpressionNode{At: field.at}, Kind: "string", Text: field.text}}
+				Key: &Literal{ExpressionNode: ExpressionNode{At: field.at}, Kind: StringLiteral, Text: field.text}}
 		}
 		function := reader.function(current)
 		if method {
 			function.Parameters = append([]string{"self"}, function.Parameters...)
 		}
 		return &Assignment{StatementNode: node, Targets: []Expression{target}, Values: []Expression{function}}
-	case "for":
+	case keywordFor:
 		reader.take()
 		return reader.forLoop(node, current)
-	case "name":
+	case tokenName:
 		// like the reference implementation's compatibility mode, "global" is an ordinary name
 		// except where it can only begin a declaration.
 		following := reader.token(reader.index + 1).kind
-		if current.text == "global" && (following == "name" || following == "<" || following == "*" ||
-			following == "function") {
+		if current.text == "global" && (following == tokenName || following == symbolLess || following == symbolStar ||
+			following == keywordFunction) {
 			reader.take()
 			return reader.global(node)
 		}
-	case "goto":
+	case keywordGoto:
 		reader.take()
-		return &Goto{StatementNode: node, Label: reader.expect("name").text}
-	case "::":
+		return &Goto{StatementNode: node, Label: reader.expect(tokenName).text}
+	case symbolDoubleColon:
 		reader.take()
-		name := reader.expect("name").text
-		reader.expect("::")
+		name := reader.expect(tokenName).text
+		reader.expect(symbolDoubleColon)
 		return &Label{StatementNode: node, Name: name}
 	}
 	first := reader.suffixed()
-	if reader.current().kind != "=" && reader.current().kind != "," {
+	if reader.current().kind != symbolAssign && reader.current().kind != symbolComma {
 		call, called := first.(*Call)
 		if !called {
 			reader.fail("syntax error")
@@ -259,10 +264,10 @@ func (reader *parser) statement() Statement {
 		return &CallStatement{StatementNode: node, Call: call}
 	}
 	targets := []Expression{reader.variable(first)}
-	for reader.accept(",") {
+	for reader.accept(symbolComma) {
 		targets = append(targets, reader.variable(reader.suffixed()))
 	}
-	reader.expect("=")
+	reader.expect(symbolAssign)
 	return &Assignment{StatementNode: node, Targets: targets, Values: reader.expressions()}
 }
 
@@ -276,30 +281,34 @@ func (reader *parser) variable(target Expression) Expression {
 	return target
 }
 
-func (reader *parser) attribute() string {
-	if !reader.accept("<") {
-		return ""
+func (reader *parser) attribute() Attribute {
+	if !reader.accept(symbolLess) {
+		return NoAttribute
 	}
-	name := reader.expect("name")
-	reader.expect(">")
-	if name.text != "const" && name.text != "close" {
-		reader.reject("unknown attribute '" + name.text + "'")
+	name := reader.expect(tokenName)
+	reader.expect(symbolGreater)
+	switch name.text {
+	case "const":
+		return Constant
+	case "close":
+		return ToBeClosed
 	}
-	return name.text
+	reader.reject("unknown attribute '" + name.text + "'")
+	return NoAttribute
 }
 
 // attributedNames reads a name list in which an attribute may precede the list, applying to
 // every name, and may follow any name. only a local list may hold a to-be-closed variable, and
 // only one.
-func (reader *parser) attributedNames(local bool) (names, attributes []string) {
+func (reader *parser) attributedNames(local bool) (names []string, attributes []Attribute) {
 	shared, closing := reader.attribute(), 0
 	for {
-		name := reader.expect("name")
+		name := reader.expect(tokenName)
 		attribute := reader.attribute()
-		if attribute == "" {
+		if attribute == NoAttribute {
 			attribute = shared
 		}
-		if attribute == "close" {
+		if attribute == ToBeClosed {
 			if !local {
 				reader.reject("global variables cannot be to-be-closed")
 			}
@@ -308,61 +317,61 @@ func (reader *parser) attributedNames(local bool) (names, attributes []string) {
 			}
 		}
 		names, attributes = append(names, name.text), append(attributes, attribute)
-		if !reader.accept(",") {
+		if !reader.accept(symbolComma) {
 			return names, attributes
 		}
 	}
 }
 
 func (reader *parser) global(node StatementNode) Statement {
-	if reader.current().kind == "function" {
+	if reader.current().kind == keywordFunction {
 		opener := reader.take()
-		name := reader.expect("name")
+		name := reader.expect(tokenName)
 		function := reader.function(opener)
-		return &Global{StatementNode: node, Names: []string{name.text}, Attributes: []string{""},
+		return &Global{StatementNode: node, Names: []string{name.text}, Attributes: []Attribute{NoAttribute},
 			Values: []Expression{function}, Initialized: true}
 	}
 	position := reader.index
 	attribute := reader.attribute()
-	if reader.accept("*") {
-		if attribute == "close" {
+	if reader.accept(symbolStar) {
+		if attribute == ToBeClosed {
 			reader.reject("global variables cannot be to-be-closed")
 		}
-		return &Global{StatementNode: node, Attributes: []string{attribute}, Collective: true}
+		return &Global{StatementNode: node, Attributes: []Attribute{attribute}, Collective: true}
 	}
 	reader.index = position
 	statement := &Global{StatementNode: node}
 	statement.Names, statement.Attributes = reader.attributedNames(false)
-	if reader.accept("=") {
+	if reader.accept(symbolAssign) {
 		statement.Values, statement.Initialized = reader.expressions(), true
 	}
 	return statement
 }
 
 func (reader *parser) forLoop(node StatementNode, opener *token) Statement {
-	names := []string{reader.expect("name").text}
-	if reader.accept("=") {
+	names := []string{reader.expect(tokenName).text}
+	if reader.accept(symbolAssign) {
 		loop := &NumericFor{StatementNode: node, Variable: names[0], Start: reader.expression(0)}
-		reader.expect(",")
+		reader.expect(symbolComma)
 		loop.Limit = reader.expression(0)
-		if reader.accept(",") {
+		if reader.accept(symbolComma) {
 			loop.Step = reader.expression(0)
 		}
-		reader.expect("do")
+		reader.expect(keywordDo)
 		loop.Body = reader.loop()
-		reader.closing("end", opener)
+		reader.closing(keywordEnd, opener)
 		return loop
 	}
-	if kind := reader.current().kind; kind != "," && kind != "in" {
+	if kind := reader.current().kind; kind != symbolComma && kind != keywordIn {
 		reader.fail("'=' or 'in' expected")
 	}
-	for reader.accept(",") {
-		names = append(names, reader.expect("name").text)
+	for reader.accept(symbolComma) {
+		names = append(names, reader.expect(tokenName).text)
 	}
-	reader.expect("in")
+	reader.expect(keywordIn)
 	loop := &GenericFor{StatementNode: node, Names: names, Values: reader.expressions()}
-	reader.expect("do")
+	reader.expect(keywordDo)
 	loop.Body = reader.loop()
-	reader.closing("end", opener)
+	reader.closing(keywordEnd, opener)
 	return loop
 }

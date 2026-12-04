@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
+// a token's text is what a name, a number or a string says. a keyword or symbol needs none.
 type token struct {
-	kind string
+	kind tokenKind
 	text string
 	at   Position
 	// line is where the token ends, which is the line the reference reports an error at.
@@ -20,20 +21,22 @@ type token struct {
 // with its delimiters: a quoted one as its value between them, a long one as it was written.
 func (current *token) near(source string) string {
 	switch current.kind {
-	case "eof":
+	case tokenEnd:
 		return "<eof>"
-	case "name", "number":
+	case tokenName, tokenNumber:
 		return "'" + current.text + "'"
-	case "string":
+	case tokenString:
 		if quote := source[current.at.Offset]; quote != '[' {
 			return quoteNear(string(quote) + current.text + string(quote))
 		}
 		return quoteNear(source[current.at.Offset:current.end])
+	case tokenOther:
+		if character := current.text[0]; character < ' ' || character > '~' {
+			return fmt.Sprintf("'<\\%d>'", character)
+		}
+		return "'" + current.text + "'"
 	}
-	if len(current.kind) == 1 && (current.kind[0] < ' ' || current.kind[0] > '~') {
-		return fmt.Sprintf("'<\\%d>'", current.kind[0])
-	}
-	return "'" + current.kind + "'"
+	return "'" + spellings[current.kind] + "'"
 }
 
 // quoteNear cuts the text at a zero byte, as the reference's C string formatting does.
@@ -130,35 +133,39 @@ func (scanner *lexer) longString(level int, at Position, what string) string {
 	return ""
 }
 
-// malformedNumber reports whether the text of a numeral, which the scanner delimits loosely,
-// is not a number.
-func malformedNumber(text string) bool {
+// numeral converts the text of a numeral, which the scanner delimits loosely, and reports whether
+// it is one. a decimal integer too large for 64 bits is a float; a hexadecimal one wraps around.
+func numeral(text string) (Literal, bool) {
 	hexadecimal := strings.HasPrefix(text, "0x") || strings.HasPrefix(text, "0X")
 	floating := strings.ContainsAny(text, ".pP") || !hexadecimal && strings.ContainsAny(text, "eE")
 	if !floating && hexadecimal && len(text) > 2 {
+		var value uint64
 		for _, character := range []byte(text[2:]) {
 			if !hexadecimalDigit(character) {
-				return true
+				return Literal{}, false
 			}
+			value = value*16 + uint64(hexadecimalValue(character))
 		}
-		return false
+		return Literal{Kind: IntegerLiteral, Integer: int64(value)}, true
 	}
 	if !floating {
-		if _, err := strconv.ParseInt(text, 10, 64); err == nil {
-			return false
+		if integer, err := strconv.ParseInt(text, 10, 64); err == nil {
+			return Literal{Kind: IntegerLiteral, Integer: integer}, true
 		}
 	}
 	if hexadecimal && !strings.ContainsAny(text, "pP") {
 		text += "p0"
 	}
 	if strings.Contains(text, "_") {
-		return true
+		return Literal{}, false
 	}
-	if _, err := strconv.ParseFloat(text, 64); err != nil {
-		failure, ok := err.(*strconv.NumError)
-		return !ok || failure.Err != strconv.ErrRange
+	number, err := strconv.ParseFloat(text, 64)
+	if err != nil {
+		if failure, ok := err.(*strconv.NumError); !ok || failure.Err != strconv.ErrRange {
+			return Literal{}, false
+		}
 	}
-	return false
+	return Literal{Kind: FloatLiteral, Float: number}, true
 }
 
 // next scans a token and records the line it ends on.
@@ -190,7 +197,7 @@ func (scanner *lexer) scan() token {
 	}
 	at := scanner.position()
 	if scanner.offset == len(scanner.source) {
-		return token{kind: "eof", at: at}
+		return token{kind: tokenEnd, at: at}
 	}
 	character := scanner.peek(0)
 	if letter(character) {
@@ -198,13 +205,7 @@ func (scanner *lexer) scan() token {
 			scanner.advance()
 		}
 		text := scanner.source[at.Offset:scanner.offset]
-		kind := "name"
-		switch text {
-		case "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in",
-			"local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while":
-			kind = text
-		}
-		return token{kind: kind, text: text, at: at}
+		return token{kind: keyword(text), text: text, at: at}
 	}
 	if digit(character) || character == '.' && digit(scanner.peek(1)) {
 		previous := byte(0)
@@ -221,29 +222,32 @@ func (scanner *lexer) scan() token {
 			previous = scanner.advance()
 		}
 		text := scanner.source[at.Offset:scanner.offset]
-		if malformedNumber(text) {
+		if _, valid := numeral(text); !valid {
 			scanner.fail("malformed number", "'"+text+"'")
 		}
-		return token{kind: "number", text: text, at: at}
+		return token{kind: tokenNumber, text: text, at: at}
 	}
 	if character == '\'' || character == '"' {
-		return token{kind: "string", text: scanner.quotedString(), at: at}
+		return token{kind: tokenString, text: scanner.quotedString(), at: at}
 	}
 	if level, long := scanner.longDelimiter(); long {
-		return token{kind: "string", text: scanner.longString(level, at, "string"), at: at}
+		return token{kind: tokenString, text: scanner.longString(level, at, "string"), at: at}
 	} else if level > 0 {
 		scanner.fail("invalid long string delimiter", "'["+strings.Repeat("=", level)+"'")
 	}
-	for _, symbol := range []string{"...", "..", "//", "==", "~=", "<=", ">=", "<<", ">>", "::"} {
-		if strings.HasPrefix(scanner.source[scanner.offset:], symbol) {
-			for range len(symbol) {
-				scanner.advance()
-			}
-			return token{kind: symbol, text: symbol, at: at}
+	rest := scanner.source[scanner.offset:]
+	for _, kind := range longSymbols {
+		if spelling := spellings[kind]; strings.HasPrefix(rest, spelling) {
+			scanner.offset += len(spelling)
+			scanner.column += len(spelling)
+			return token{kind: kind, at: at}
 		}
 	}
-	// any other byte is a token of its own, which no rule of the grammar accepts.
 	scanner.offset++
 	scanner.column++
-	return token{kind: string(character), text: string(character), at: at}
+	if kind := singleSymbols[character]; kind != tokenEnd {
+		return token{kind: kind, at: at}
+	}
+	// any other byte is a token of its own, which no rule of the grammar accepts.
+	return token{kind: tokenOther, text: string(character), at: at}
 }

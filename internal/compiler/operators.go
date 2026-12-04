@@ -5,58 +5,20 @@ import (
 	"magisterai/lua/internal/syntax"
 )
 
-func unaryOperation(operator string) bytecode.Operation {
-	switch operator {
-	case "-":
-		return bytecode.Negate
-	case "not":
-		return bytecode.Not
-	case "#":
-		return bytecode.Length
-	case "~":
-		return bytecode.BitNot
-	default:
-		panic("unhandled unary operator")
-	}
-}
-
-func binaryOperation(operator string) bytecode.Operation {
-	switch operator {
-	case "+":
-		return bytecode.Add
-	case "-":
-		return bytecode.Subtract
-	case "*":
-		return bytecode.Multiply
-	case "/":
-		return bytecode.Divide
-	case "//":
-		return bytecode.FloorDivide
-	case "%":
-		return bytecode.Modulo
-	case "==", "~=":
-		return bytecode.Equal
-	case "<", ">":
-		return bytecode.LessThan
-	case "<=", ">=":
-		return bytecode.LessEqual
-	case "..":
-		return bytecode.Concatenate
-	case "^":
-		return bytecode.Power
-	case "&":
-		return bytecode.BitAnd
-	case "|":
-		return bytecode.BitOr
-	case "~":
-		return bytecode.BitXor
-	case "<<":
-		return bytecode.ShiftLeft
-	case ">>":
-		return bytecode.ShiftRight
-	default:
-		panic("unhandled binary operator")
-	}
+// operations is the instruction that computes each operator. the operators not listed have no
+// instruction of their own: and and or are control flow, a comparison that reads the other way
+// swaps its operands, and inequality is equality negated.
+var operations = [...]bytecode.Operation{
+	syntax.Add: bytecode.Add, syntax.Subtract: bytecode.Subtract, syntax.Multiply: bytecode.Multiply,
+	syntax.Divide: bytecode.Divide, syntax.FloorDivide: bytecode.FloorDivide, syntax.Modulo: bytecode.Modulo,
+	syntax.Power: bytecode.Power, syntax.Concatenate: bytecode.Concatenate,
+	syntax.Equal: bytecode.Equal, syntax.NotEqual: bytecode.Equal,
+	syntax.Less: bytecode.LessThan, syntax.Greater: bytecode.LessThan,
+	syntax.LessEqual: bytecode.LessEqual, syntax.GreaterEqual: bytecode.LessEqual,
+	syntax.BitAnd: bytecode.BitAnd, syntax.BitOr: bytecode.BitOr, syntax.BitXor: bytecode.BitXor,
+	syntax.ShiftLeft: bytecode.ShiftLeft, syntax.ShiftRight: bytecode.ShiftRight,
+	syntax.Negate: bytecode.Negate, syntax.Not: bytecode.Not, syntax.Length: bytecode.Length,
+	syntax.BitNot: bytecode.BitNot,
 }
 
 // branch compiles a condition as control flow: it jumps when the condition's truth is whenTrue
@@ -69,18 +31,19 @@ func (compiler *functionCompiler) branch(expression syntax.Expression, whenTrue 
 	case *syntax.Parenthesized:
 		return compiler.branch(condition.Value, whenTrue)
 	case *syntax.Unary:
-		if condition.Operator == "not" {
+		if condition.Operator == syntax.Not {
 			return compiler.branch(condition.Operand, !whenTrue)
 		}
 	case *syntax.Literal:
-		if truthy := condition.Kind != "false" && condition.Kind != "nil"; truthy == whenTrue {
+		truthy := condition.Kind != syntax.NilLiteral && (condition.Kind != syntax.BooleanLiteral || condition.Boolean)
+		if truthy == whenTrue {
 			return []int{compiler.emit(bytecode.EncodeJump(0), at)}
 		}
 		return nil
 	case *syntax.Binary:
-		if condition.Operator == "and" || condition.Operator == "or" {
+		if condition.Operator == syntax.And || condition.Operator == syntax.Or {
 			// the left operand decides alone when it is false for and, true for or.
-			decisive, saved := condition.Operator == "or", compiler.next
+			decisive, saved := condition.Operator == syntax.Or, compiler.next
 			if decisive == whenTrue {
 				jumps := compiler.branch(condition.Left, whenTrue)
 				compiler.next = saved
@@ -120,11 +83,11 @@ func (compiler *functionCompiler) branch(expression syntax.Expression, whenTrue 
 func (compiler *functionCompiler) comparison(binary *syntax.Binary, whenTrue bool) (int, bool) {
 	at, descriptor := binary.Position(), -1
 	switch binary.Operator {
-	case "==", "~=":
+	case syntax.Equal, syntax.NotEqual:
 		descriptor = bytecode.CompareEqual
-	case "<", ">":
+	case syntax.Less, syntax.Greater:
 		descriptor = bytecode.CompareLess
-	case "<=", ">=":
+	case syntax.LessEqual, syntax.GreaterEqual:
 		descriptor = bytecode.CompareLessEqual
 	}
 	if descriptor < 0 {
@@ -132,7 +95,7 @@ func (compiler *functionCompiler) comparison(binary *syntax.Binary, whenTrue boo
 	}
 	left := compiler.operand(binary.Left)
 	right, constant := compiler.smallConstant(binary.Right)
-	if binary.Operator == ">" || binary.Operator == ">=" {
+	if binary.Operator == syntax.Greater || binary.Operator == syntax.GreaterEqual {
 		right = compiler.operand(binary.Right)
 		left, right, constant = right, left, false
 	} else if !constant {
@@ -141,7 +104,7 @@ func (compiler *functionCompiler) comparison(binary *syntax.Binary, whenTrue boo
 	if constant {
 		descriptor |= bytecode.CompareConstant
 	}
-	if !whenTrue != (binary.Operator == "~=") {
+	if !whenTrue != (binary.Operator == syntax.NotEqual) {
 		descriptor |= bytecode.CompareInvert
 	}
 	compiler.operation(bytecode.CompareJump, descriptor, left, right, at)

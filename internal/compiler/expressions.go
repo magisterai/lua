@@ -1,9 +1,6 @@
 package compiler
 
 import (
-	"strconv"
-	"strings"
-
 	"magisterai/lua/internal/bytecode"
 	"magisterai/lua/internal/syntax"
 )
@@ -56,15 +53,14 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 		}
 		return
 	case *syntax.Literal:
-		compiler.constant(destination, compiler.literal(expression), at)
+		compiler.constant(destination, literalConstant(expression), at)
 	case *syntax.Name:
 		compiler.name(expression.Text, destination, at)
 	case *syntax.Parenthesized:
 		compiler.expression(expression.Value, destination, 1)
 	case *syntax.Unary:
 		operand := compiler.operand(expression.Operand)
-		operation := unaryOperation(expression.Operator)
-		compiler.operation(operation, destination, operand, 0, at)
+		compiler.operation(operations[expression.Operator], destination, operand, 0, at)
 	case *syntax.Binary:
 		compiler.binary(expression, destination)
 	case *syntax.Index:
@@ -97,61 +93,33 @@ func needsTemporaryResult(expression syntax.Expression) bool {
 	case *syntax.Call, *syntax.Table:
 		return true
 	case *syntax.Binary:
-		return expression.Operator == "and" || expression.Operator == "or"
+		return expression.Operator == syntax.And || expression.Operator == syntax.Or
 	default:
 		return false
 	}
 }
 
-func (compiler *functionCompiler) literal(literal *syntax.Literal) bytecode.Constant {
+// literalConstant is the constant a literal stands for.
+func literalConstant(literal *syntax.Literal) bytecode.Constant {
 	switch literal.Kind {
-	case "nil":
-		return bytecode.Nil()
-	case "true", "false":
-		return bytecode.Boolean(literal.Kind == "true")
-	case "string":
+	case syntax.BooleanLiteral:
+		return bytecode.Boolean(literal.Boolean)
+	case syntax.IntegerLiteral:
+		return bytecode.Integer(literal.Integer)
+	case syntax.FloatLiteral:
+		return bytecode.Float(literal.Float)
+	case syntax.StringLiteral:
 		return bytecode.TextConstant(literal.Text)
 	}
-	text := literal.Text
-	hexadecimal := strings.HasPrefix(text, "0x") || strings.HasPrefix(text, "0X")
-	floating := strings.ContainsAny(text, ".pP") || !hexadecimal && strings.ContainsAny(text, "eE")
-	if !floating && hexadecimal && len(text) > 2 {
-		var value uint64
-		for _, character := range text[2:] {
-			digit, err := strconv.ParseUint(string(character), 16, 4)
-			if err != nil {
-				compiler.fail(literal.Position(), "malformed number")
-			}
-			value = value*16 + digit
-		}
-		return bytecode.Integer(int64(value))
-	}
-	if !floating {
-		if integer, err := strconv.ParseInt(text, 10, 64); err == nil {
-			return bytecode.Integer(integer)
-		}
-	}
-	if hexadecimal && !strings.ContainsAny(text, "pP") {
-		text += "p0"
-	}
-	if strings.Contains(text, "_") {
-		compiler.fail(literal.Position(), "malformed number")
-	}
-	number, err := strconv.ParseFloat(text, 64)
-	if err != nil {
-		if failure, ok := err.(*strconv.NumError); !ok || failure.Err != strconv.ErrRange {
-			compiler.fail(literal.Position(), "malformed number")
-		}
-	}
-	return bytecode.Float(number)
+	return bytecode.Nil()
 }
 
 func (compiler *functionCompiler) binary(expression *syntax.Binary, destination int) {
 	at := expression.Position()
-	if expression.Operator == "and" || expression.Operator == "or" {
+	if expression.Operator == syntax.And || expression.Operator == syntax.Or {
 		compiler.expression(expression.Left, destination, 1)
 		branch := compiler.emit(bytecode.EncodeBranch(bytecode.JumpIfFalse, uint8(destination), 0), at)
-		if expression.Operator == "or" {
+		if expression.Operator == syntax.Or {
 			end := compiler.emit(bytecode.EncodeJump(0), at)
 			compiler.patch(branch, len(compiler.routine.Instructions))
 			compiler.expression(expression.Right, destination, 1)
@@ -163,7 +131,7 @@ func (compiler *functionCompiler) binary(expression *syntax.Binary, destination 
 		return
 	}
 	left := compiler.operand(expression.Left)
-	if expression.Operator == "+" {
+	if expression.Operator == syntax.Add {
 		if right, constant := compiler.smallConstant(expression.Right); constant {
 			compiler.operation(bytecode.AddConstant, destination, left, right, at)
 			return
@@ -171,12 +139,11 @@ func (compiler *functionCompiler) binary(expression *syntax.Binary, destination 
 	}
 	right := compiler.operand(expression.Right)
 	operator := expression.Operator
-	if operator == ">" || operator == ">=" {
+	if operator == syntax.Greater || operator == syntax.GreaterEqual {
 		left, right = right, left
 	}
-	operation := binaryOperation(operator)
-	compiler.operation(operation, destination, left, right, at)
-	if operator == "~=" {
+	compiler.operation(operations[operator], destination, left, right, at)
+	if operator == syntax.NotEqual {
 		compiler.operation(bytecode.Not, destination, destination, 0, at)
 	}
 }

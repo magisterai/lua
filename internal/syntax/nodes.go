@@ -28,11 +28,56 @@ type ExpressionNode struct{ At Position }
 func (node ExpressionNode) Position() Position { return node.At }
 func (node ExpressionNode) expressionNode()    {}
 
+// LiteralKind says which field of a Literal holds its value. nil has none.
+type LiteralKind uint8
+
+const (
+	NilLiteral LiteralKind = iota
+	BooleanLiteral
+	IntegerLiteral
+	FloatLiteral
+	StringLiteral
+)
+
 type Literal struct {
 	ExpressionNode
-	Kind string
-	Text string
+	Kind    LiteralKind
+	Boolean bool
+	Integer int64
+	Float   float64
+	Text    string
 }
+
+// Operator is a unary or binary operator. the zero value is none.
+type Operator uint8
+
+const (
+	Add Operator = iota + 1
+	Subtract
+	Multiply
+	Divide
+	FloorDivide
+	Modulo
+	Power
+	Concatenate
+	Equal
+	NotEqual
+	Less
+	LessEqual
+	Greater
+	GreaterEqual
+	And
+	Or
+	BitAnd
+	BitOr
+	BitXor
+	ShiftLeft
+	ShiftRight
+	Negate
+	Not
+	Length
+	BitNot
+)
 
 type Name struct {
 	ExpressionNode
@@ -41,13 +86,13 @@ type Name struct {
 
 type Unary struct {
 	ExpressionNode
-	Operator string
+	Operator Operator
 	Operand  Expression
 }
 
 type Binary struct {
 	ExpressionNode
-	Operator string
+	Operator Operator
 	Left     Expression
 	Right    Expression
 }
@@ -101,11 +146,20 @@ type StatementNode struct{ At Position }
 func (node StatementNode) Position() Position { return node.At }
 func (node StatementNode) statementNode()     {}
 
-// Attributes parallels Names: "", "const", or "close".
+// Attribute is what a declaration says of a variable in angle brackets.
+type Attribute uint8
+
+const (
+	NoAttribute Attribute = iota
+	Constant
+	ToBeClosed
+)
+
+// Attributes parallels Names.
 type Local struct {
 	StatementNode
 	Names      []string
-	Attributes []string
+	Attributes []Attribute
 	Values     []Expression
 	Recursive  bool
 }
@@ -115,7 +169,7 @@ type Local struct {
 type Global struct {
 	StatementNode
 	Names       []string
-	Attributes  []string
+	Attributes  []Attribute
 	Values      []Expression
 	Collective  bool
 	Initialized bool

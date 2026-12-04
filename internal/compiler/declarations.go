@@ -5,11 +5,11 @@ import (
 	"magisterai/lua/internal/syntax"
 )
 
-func attribute(attributes []string, index int) string {
+func attribute(attributes []syntax.Attribute, index int) syntax.Attribute {
 	if index < len(attributes) {
 		return attributes[index]
 	}
-	return ""
+	return syntax.NoAttribute
 }
 
 func (compiler *functionCompiler) local(statement *syntax.Local) {
@@ -20,7 +20,7 @@ func (compiler *functionCompiler) local(statement *syntax.Local) {
 		for index, name := range statement.Names {
 			kind := attribute(statement.Attributes, index)
 			compiler.declare(localBinding{
-				name: name, register: first + index, constant: kind != "", closing: kind == "close",
+				name: name, register: first + index, constant: kind != syntax.NoAttribute, closing: kind == syntax.ToBeClosed,
 			})
 		}
 	}
@@ -32,7 +32,7 @@ func (compiler *functionCompiler) local(statement *syntax.Local) {
 		declare()
 	}
 	for index, name := range statement.Names {
-		if attribute(statement.Attributes, index) == "close" {
+		if attribute(statement.Attributes, index) == syntax.ToBeClosed {
 			compiler.markClose(first+index, name, at)
 		}
 	}
@@ -51,12 +51,12 @@ func (compiler *functionCompiler) global(statement *syntax.Global) {
 	declare := func() {
 		if statement.Collective {
 			compiler.declare(localBinding{
-				name: "*", global: true, constant: attribute(statement.Attributes, 0) == "const",
+				name: "*", global: true, constant: attribute(statement.Attributes, 0) == syntax.Constant,
 			})
 		}
 		for index, name := range statement.Names {
 			compiler.declare(localBinding{
-				name: name, global: true, constant: attribute(statement.Attributes, index) == "const",
+				name: name, global: true, constant: attribute(statement.Attributes, index) == syntax.Constant,
 			})
 		}
 	}
