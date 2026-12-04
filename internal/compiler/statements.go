@@ -24,7 +24,7 @@ func (compiler *functionCompiler) target(expression syntax.Expression) assignmen
 		}
 		compiler.requireAssignable(name, variableBinding{constant: compiler.globalConstant(name.Text, found, at)})
 		table := compiler.reserve(1, at)
-		compiler.read(compiler.environment(at), table, at)
+		compiler.read(compiler.environment(name.Text, at), table, at)
 		if key, constant := compiler.smallText(name.Text, at); constant {
 			return assignmentTarget{table: table, key: key, isTable: true, constantKey: true}
 		}

@@ -65,6 +65,8 @@ func init() {
 		`local function f() return nil end; local v = f(); return v.x`,
 		`local function f(...) return ... end; return (f()).x`,
 		`local a <close> = nil; return a.x`, `global g; return g.x`, `global <const> *; return undefinedname.x`,
+		// a global declaration can put _ENV itself out of reach, and the message says for which variable.
+		`return load("global _ENV, a; a = 10")`, `return load("global _ENV; return undeclared")`,
 	}
 	sources := make([]string, 0, len(bodies))
 	for _, body := range bodies {

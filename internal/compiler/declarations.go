@@ -75,7 +75,7 @@ func (compiler *functionCompiler) global(statement *syntax.Global) {
 	first := compiler.reserve(len(statement.Names), at)
 	compiler.values(statement.Values, first, len(statement.Names), at)
 	table, current := compiler.reserve(1, at), compiler.reserve(1, at)
-	compiler.read(compiler.environment(at), table, at)
+	compiler.read(compiler.environment(statement.Names[0], at), table, at)
 	for index, name := range statement.Names {
 		key := compiler.constantIndex(bytecode.TextConstant(name), at)
 		if key < 256 {

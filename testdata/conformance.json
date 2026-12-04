@@ -532,6 +532,8 @@
 	"local ok, message = pcall(function() return 1 | 2^70 end); return message": "string:636f6e666f726d616e63652e6c75613a313a206e756d62657220686173206e6f20696e746567657220726570726573656e746174696f6e\n",
 	"local ok, message = pcall(function() return 1.5 \u0026 2 end); return message": "string:636f6e666f726d616e63652e6c75613a313a206e756d62657220686173206e6f20696e746567657220726570726573656e746174696f6e\n",
 	"local ok, message = pcall(function() return 1.5 \u0026 {} end); return message": "string:636f6e666f726d616e63652e6c75613a313a20617474656d707420746f20706572666f726d2062697477697365206f7065726174696f6e206f6e2061207461626c652076616c7565\n",
+	"local ok, message = pcall(function() return load(\"global _ENV, a; a = 10\") end); return message": "nil:nil\n",
+	"local ok, message = pcall(function() return load(\"global _ENV; return undeclared\") end); return message": "nil:nil\n",
 	"local ok, message = pcall(function() return next({}, \"nokey\") end); return message": "string:696e76616c6964206b657920746f20276e65787427\n",
 	"local ok, message = pcall(function() return nil + {} end); return message": "string:636f6e666f726d616e63652e6c75613a313a20617474656d707420746f20706572666f726d2061726974686d65746963206f6e2061206e696c2076616c7565\n",
 	"local ok, message = pcall(function() return nil .. nil end); return message": "string:636f6e666f726d616e63652e6c75613a313a20617474656d707420746f20636f6e636174656e6174652061206e696c2076616c7565\n",

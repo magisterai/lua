@@ -111,10 +111,12 @@ func (compiler *functionCompiler) read(binding variableBinding, destination int,
 	}
 }
 
-func (compiler *functionCompiler) environment(at syntax.Position) variableBinding {
+// environment is where the global called name is found: the variable _ENV, which a global
+// declaration can put out of reach.
+func (compiler *functionCompiler) environment(name string, at syntax.Position) variableBinding {
 	environment, found := compiler.lookup("_ENV", false)
 	if !found {
-		compiler.fail(at, "missing lexical environment")
+		compiler.fail(at, "_ENV is global when accessing variable '"+name+"'")
 	}
 	return environment
 }
@@ -127,7 +129,7 @@ func (compiler *functionCompiler) name(name string, destination int, at syntax.P
 	}
 	compiler.globalConstant(name, found, at)
 	table := compiler.reserve(1, at)
-	compiler.read(compiler.environment(at), table, at)
+	compiler.read(compiler.environment(name, at), table, at)
 	if key, constant := compiler.smallText(name, at); constant {
 		compiler.operation(bytecode.GetTableConstant, destination, table, key, at)
 		return
