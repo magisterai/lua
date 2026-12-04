@@ -300,6 +300,25 @@ activation:
 					position += instruction.ConditionalDisplacement()
 				}
 				continue
+			case bytecode.JumpIfTrue:
+				if registers[destination].Truth() {
+					position += instruction.ConditionalDisplacement()
+				}
+				continue
+			case bytecode.ConsumeJumpIfFalse:
+				truth := registers[destination].Truth()
+				registers[destination] = Boolean(truth)
+				if !truth {
+					position += instruction.ConditionalDisplacement()
+				}
+				continue
+			case bytecode.ConsumeJumpIfTrue:
+				truth := registers[destination].Truth()
+				registers[destination] = Boolean(truth)
+				if truth {
+					position += instruction.ConditionalDisplacement()
+				}
+				continue
 			case bytecode.NumericForPrepare:
 				exit := position + instruction.ConditionalDisplacement()
 				var run bool

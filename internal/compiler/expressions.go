@@ -183,16 +183,23 @@ func (compiler *functionCompiler) binary(expression *syntax.Binary, destination 
 
 // Like C Lua, local operands remain register references until the consuming instruction.
 // Assignment addresses and call targets are separately materialized before evaluating later operands.
-func (compiler *functionCompiler) operand(expression syntax.Expression) int {
+// localRegister is the register of an expression that is a local variable of this function.
+func (compiler *functionCompiler) localRegister(expression syntax.Expression) (int, bool) {
 	if parenthesized, ok := expression.(*syntax.Parenthesized); ok {
-		return compiler.operand(parenthesized.Value)
+		return compiler.localRegister(parenthesized.Value)
 	}
 	if name, ok := expression.(*syntax.Name); ok {
 		if binding, found := compiler.lookup(name.Text, false); found && !binding.upvalue {
-			return binding.index
+			return binding.index, true
 		}
 	}
+	return 0, false
+}
 
+func (compiler *functionCompiler) operand(expression syntax.Expression) int {
+	if register, local := compiler.localRegister(expression); local {
+		return register
+	}
 	register := compiler.reserve(1, expression.Position())
 	compiler.expression(expression, register, 1)
 	return register

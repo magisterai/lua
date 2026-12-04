@@ -98,7 +98,8 @@ func (routine *loadedRoutine) lastWrite(position, register int) int {
 				jumpTarget = target
 			}
 			continue
-		case bytecode.JumpIfFalse, bytecode.GenericForLoop:
+		case bytecode.JumpIfFalse, bytecode.JumpIfTrue, bytecode.ConsumeJumpIfFalse, bytecode.ConsumeJumpIfTrue,
+			bytecode.GenericForLoop:
 			if target := index + 1 + instruction.ConditionalDisplacement(); target <= position && target > jumpTarget {
 				jumpTarget = target
 			}

@@ -65,6 +65,13 @@ const (
 	PackVarargs
 	UnpackVarargs
 	UnpackAllVarargs
+	// JumpIfTrue is JumpIfFalse for the other outcome, so that a condition which is a plain
+	// value branches either way in one instruction. the two that consume test a temporary and
+	// leave a boolean in it: the value tested must not stay reachable from a register nothing
+	// reads again, where it would outlive a loop that waits for it to be collected.
+	JumpIfTrue
+	ConsumeJumpIfFalse
+	ConsumeJumpIfTrue
 )
 
 // Instruction uses an 8-bit operation and three 8-bit operands.

@@ -120,11 +120,13 @@ func (compiler *functionCompiler) conditional(statement *syntax.If) {
 	var exits []int
 	for _, branch := range statement.Branches {
 		saved := compiler.next
-		jump := compiler.branch(branch.Condition, false)
+		jumps := compiler.branch(branch.Condition, false)
 		compiler.next = saved
 		compiler.block(branch.Body, at)
 		exits = append(exits, compiler.emit(bytecode.EncodeJump(0), at))
-		compiler.patch(jump, len(compiler.routine.Instructions))
+		for _, jump := range jumps {
+			compiler.patch(jump, len(compiler.routine.Instructions))
+		}
 	}
 	compiler.block(statement.Else, at)
 	for _, exit := range exits {
@@ -140,9 +142,10 @@ func (compiler *functionCompiler) whileLoop(statement *syntax.While) {
 	compiler.block(statement.Body, at)
 	compiler.patch(entry, len(compiler.routine.Instructions))
 	saved := compiler.next
-	back := compiler.branch(statement.Condition, true)
+	for _, back := range compiler.branch(statement.Condition, true) {
+		compiler.patch(back, start)
+	}
 	compiler.next = saved
-	compiler.patch(back, start)
 	compiler.endLoop(loop)
 }
 
