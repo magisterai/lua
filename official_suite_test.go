@@ -88,8 +88,19 @@ func runOfficialFile(test *testing.T, directory, name string) officialOutcome {
 	}
 	// nearly every file requires a library or one of the two modules that are files of the suite,
 	// which require finds in the suite's directory.
-	modules := Package(func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(directory, name)) })
+	// a file the test itself wrote is in the directory it writes to.
+	written := test.TempDir()
+	modules := Package(func(name string) ([]byte, error) {
+		if filepath.IsAbs(name) {
+			return os.ReadFile(name)
+		}
+		if contents, err := os.ReadFile(filepath.Join(written, name)); err == nil {
+			return contents, nil
+		}
+		return os.ReadFile(filepath.Join(directory, name))
+	})
 	libraries := append([]Library{Base, Coroutine, Debug, modules}, StandardLibraries...)
+	libraries = append(libraries, SystemLibraries(written)...)
 	environment := newTestEnvironment(test, state, libraries...)
 	// the suite's own switches: no tests that depend on the platform, and none that run long.
 	for _, flag := range []string{"_port", "_soft", "_nomsg"} {

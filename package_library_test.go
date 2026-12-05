@@ -196,3 +196,31 @@ func TestFilesOfLuaAreReadThroughTheHost(test *testing.T) {
 		}
 	}
 }
+
+// the registry is one table for the whole of a state, which a library reaches from any
+// environment and a script reaches through the debug library.
+func TestTheRegistryIsTheStates(test *testing.T) {
+	state, environment := newEnvironment(test, lua.Base, lua.Debug)
+	if _, err := state.Retain(environment); err != nil {
+		test.Fatal(err)
+	}
+	registry, err := state.Registry()
+	if err != nil {
+		test.Fatal(err)
+	}
+	again, err := state.Registry()
+	if err != nil || again != registry {
+		test.Fatalf("the registry is not the same table twice: %v", err)
+	}
+	key, _ := state.String("kept by a library")
+	if err := state.Set(registry, key, lua.Integer(7)); err != nil {
+		test.Fatal(err)
+	}
+	if _, err := state.Collect(); err != nil {
+		test.Fatal(err)
+	}
+	results, err := runHostSource(test, state, environment, `return debug.getregistry()["kept by a library"]`)
+	if err != nil || results[0] != lua.Integer(7) {
+		test.Fatalf("a script finds %v in the registry: %v", results, err)
+	}
+}

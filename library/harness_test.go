@@ -1,6 +1,8 @@
 package library
 
 import (
+	"io"
+	"strings"
 	"testing"
 
 	"magisterai/lua"
@@ -38,9 +40,24 @@ func collect(test testing.TB, state *lua.State) {
 	}
 }
 
-// everything is the base and coroutine libraries and the four of this package, the way a host
-// that withholds nothing lists them.
-var everything = []lua.Library{lua.Base, lua.Coroutine, lua.Debug, lua.Package(nil), String, Math, Table, UTF8}
+// everything is the libraries of the runtime and of this package, the way a host that withholds
+// nothing lists them. the chunks of these tests reach the machine's files and clock, but not its
+// terminal, and cannot end the test.
+var everything = []lua.Library{
+	lua.Base, lua.Coroutine, lua.Debug, lua.Package(nil), String, Math, Table, UTF8, IO(quietFiles()), OS(stayingSystem()),
+}
+
+func quietFiles() Files {
+	files := LocalFiles()
+	files.Input, files.Output, files.Error = strings.NewReader(""), io.Discard, io.Discard
+	return files
+}
+
+func stayingSystem() System {
+	system := LocalSystem()
+	system.Exit = nil
+	return system
+}
 
 // compiled is a chunk loaded into a fresh environment that has every library.
 func compiled(test testing.TB, state *lua.State, name, source string) (lua.Value, error) {

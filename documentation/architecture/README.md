@@ -16,7 +16,7 @@ program can expect and does not get is listed in [what is missing](../../TODO.md
 | Numbers and operators | `numbers.go`, `arithmetic.go`, `operations.go`, `conversions.go`, `loops.go` |
 | Coroutines, scopes, overflow | `coroutines.go`, `closing.go`, `stack_overflow.go`, `vararg_tables.go` |
 | Memory and collection | `memory.go`, `collection.go`, `incremental.go`, `collection_*.go`, `finalizers.go` |
-| The libraries | `base*.go`, `coroutine_library.go`, `debug_*.go`, `package_library.go`; package `library` for four |
+| The libraries | `base*.go`, `coroutine_library.go`, `debug_*.go`, `package_library.go`; package `library` for six |
 | Hooks | `debug_hooks.go`, and where the budget runs out in `memory.go` |
 | Source to instructions | `internal/syntax`, `internal/compiler`, `internal/bytecode` |
 
@@ -25,7 +25,7 @@ operation begins with the same call. A fast path remembers where it found someth
 it, so it is never wrong, only unhelpful. And anything that may call Lua or fail leaves the loop, which keeps
 nothing alive across a call: [`fallbacks.go`](../../fallbacks.go) reads the instruction again from the frame.
 
-The string, table, math and utf8 libraries are a package of their own, `library`. They use the exported
+The string, table, math, utf8, io and os libraries are a package of their own, `library`. They use the exported
 interface of `lua` alone: the argument checks of `host_arguments.go` and the access, results, budget and held
 values of `host_access.go`. What a library keeps between calls belongs to the library that was opened, not to
 the state: the math library's generator, the string library's matchers. The base, coroutine and debug
@@ -74,7 +74,7 @@ How each part works:
 - Language and libraries: [source compilation and embedding](source.md),
   [core language and base library](core-language.md), [memory limits, loops, and metamethods](language-features.md),
   [string library](string-library.md), [table and math libraries](table-math-libraries.md),
-  [debug library](debug-library.md), [userdata](userdata.md)
+  [debug library](debug-library.md), [userdata](userdata.md), [io and os libraries](io-os-libraries.md)
 - Conformance: [C Lua's test suite](official-suite.md)
 
 Records of the reviews that shaped it, kept as they were written:
@@ -85,10 +85,9 @@ Records of the reviews that shaped it, kept as they were written:
 
 ## Conformance boundaries
 
-The language and the base, string, table, math, utf8, coroutine, debug and package libraries are complete apart
-from the points in [what is missing](../../TODO.md). Every run compares 1,939 chunks with the results C Lua 5.5.1 gave
-for them, and twelve of the 26 files of [C Lua's own suite](official-suite.md) finish. The larger things absent
-are the io and os libraries.
+The language and every standard library are complete apart from the points in [what is missing](../../TODO.md).
+Every run compares 2,080 chunks with the results C Lua 5.5.1 gave for them, and eighteen of the 26 files of
+[C Lua's own suite](official-suite.md) finish.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,
 debug observability, and `__close` must remain correct when faster paths are introduced. Coroutine state belongs

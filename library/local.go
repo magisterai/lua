@@ -1,0 +1,115 @@
+package library
+
+import (
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"syscall"
+	"time"
+)
+
+// LocalSystem lets the os library reach the machine the host runs on: its clock, its
+// environment, its files and its shell, and os.exit ends the host's process. A host that wants
+// less takes this and sets the fields it withholds to nil, or writes its own.
+func LocalSystem() System {
+	started := time.Now()
+	return System{
+		Now: time.Now, Location: time.Local,
+		// the time since the library was asked for, which is what a script times itself with.
+		Clock:       func() float64 { return time.Since(started).Seconds() },
+		Environment: os.LookupEnv, Remove: os.Remove, Rename: os.Rename,
+		TemporaryName: func() (string, error) {
+			file, err := os.CreateTemp("", "lua_")
+			if err != nil {
+				return "", err
+			}
+			return file.Name(), file.Close()
+		},
+		Execute: func(command string) (Exit, error) {
+			shell := exec.Command("/bin/sh", "-c", command)
+			shell.Stdin, shell.Stdout, shell.Stderr = os.Stdin, os.Stdout, os.Stderr
+			return exitOf(shell.Run())
+		},
+		Exit: os.Exit,
+	}
+}
+
+// exitOf reads how a command ended from the error of running it.
+func exitOf(err error) (Exit, error) {
+	var ended *exec.ExitError
+	if err == nil || !errors.As(err, &ended) {
+		return Exit{}, err
+	}
+	if status, known := ended.Sys().(syscall.WaitStatus); known && status.Signaled() {
+		return Exit{Code: int(status.Signal()), Signaled: true}, nil
+	}
+	return Exit{Code: ended.ExitCode()}, nil
+}
+
+// LocalFiles lets the io library reach the machine the host runs on: any file the process can
+// open, its standard input and output, and commands in its shell.
+func LocalFiles() Files {
+	return Files{
+		Open: func(name string, flag int) (File, error) { return os.OpenFile(name, flag, 0o666) },
+		Temporary: func() (File, error) {
+			file, err := os.CreateTemp("", "lua_")
+			if err != nil {
+				return nil, err
+			}
+			// the file has no name from here on, and is gone when it is closed.
+			return file, os.Remove(file.Name())
+		},
+		Run:   runCommand,
+		Input: os.Stdin, Output: os.Stdout, Error: os.Stderr,
+	}
+}
+
+// a localProcess is a shell command with a pipe to its input or from its output.
+type localProcess struct {
+	command *exec.Cmd
+	input   io.WriteCloser
+	output  io.ReadCloser
+}
+
+func runCommand(command string, writing bool) (Process, error) {
+	process := &localProcess{command: exec.Command("/bin/sh", "-c", command)}
+	process.command.Stderr = os.Stderr
+	var err error
+	if writing {
+		process.command.Stdout = os.Stdout
+		process.input, err = process.command.StdinPipe()
+	} else {
+		process.command.Stdin = os.Stdin
+		process.output, err = process.command.StdoutPipe()
+	}
+	if err != nil {
+		return nil, err
+	}
+	return process, process.command.Start()
+}
+
+func (process *localProcess) Read(buffer []byte) (int, error) {
+	if process.output == nil {
+		return 0, syscall.EBADF
+	}
+	return process.output.Read(buffer)
+}
+
+func (process *localProcess) Write(buffer []byte) (int, error) {
+	if process.input == nil {
+		return 0, syscall.EBADF
+	}
+	return process.input.Write(buffer)
+}
+
+func (process *localProcess) Close() error {
+	if process.input != nil {
+		return process.input.Close()
+	}
+	// what the command still has to say is read, so that it is not stopped by a full pipe.
+	_, _ = io.Copy(io.Discard, process.output)
+	return nil
+}
+
+func (process *localProcess) Wait() (Exit, error) { return exitOf(process.command.Wait()) }

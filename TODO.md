@@ -7,8 +7,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Language
 
-- **Coroutines** are complete in Lua and from the host, with one difference: a coroutine cannot close itself
-  from inside a host callback.
+- **Coroutines** are complete in Lua and from the host, with two differences: a coroutine cannot close itself
+  from inside a host callback, and a `__close` handler cannot yield while an error unwinds, though it can when
+  its variable goes out of scope normally.
 - **Depth of recursion.** Stack overflow is the error it is in C Lua, but comes at a different depth: 200,000
   frames by default against about a million for a small function there. Metamethods that recurse report
   `stack overflow` at that depth, where C Lua reports `C stack overflow` near 200.
@@ -21,8 +22,10 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   C Lua's format; see [the string library](documentation/architecture/string-library.md#dumped-functions).
 - **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
   in the last bit.
-- **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be
-  opt-in for the embedder.
+- **os**, **io**: complete over what a host gives them; see
+  [the design note](documentation/architecture/io-os-libraries.md#differences-from-c-lua). `os.exit` cannot
+  close the state, `os.setlocale` knows the C locale only, and `os.clock` of the local system is time passed,
+  not processor time. The commands of `io.popen` and `os.execute` need `/bin/sh`.
 - **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from
   C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no C modules. `package.cpath` is searched and a file found there is an error, and
@@ -50,8 +53,11 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   lines than C Lua gives them: a field access is on the line it begins on and a comparison on its operator's,
   where C Lua uses the line of the last token. An error in the middle of such a statement, and a line hook,
   can therefore name a line one or two off. `db.lua` of the reference's tests stops on this.
-- **Limits on a function** (registers, captured variables, nesting) are reported in this runtime's own words.
-  The limit on the values of a `return` is the reference's, without the token its message ends with.
+- **Limits on a function** are worded as the reference words them, without the token its messages end with.
+  Two differ in substance. A chain of operators or of field accesses, `a + b + c` or `a.b.c`, takes a register
+  and a level of nesting for each link, so one longer than 200 is refused; C Lua accepts any length.
+  `errors.lua` of the reference's tests stops on this. And a function may declare as many locals as it has
+  registers, 256, where C Lua refuses more than 200.
 - **Tracebacks for a host.** A script takes a traceback with `xpcall` and `debug.traceback`. An error that
   reaches the host carries one position, not a stack, and the host has no message handler of its own to set.
 
@@ -111,10 +117,10 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   libraries through a hook, as the benchmarks that use strings do.
 - **String methods are the state's, not an environment's.** A string has the methods of the string library
   opened last, so two environments of one state that list different parts of it share one set.
-- The debug library, userdata, require and coroutines from the host are checked by tests and against C Lua,
-  not by benchmarks: the frames gained three bytes that were spare, a tail call and a `__call` chain each store
-  one of them, `xpcall` no longer keeps a second continuation, and the general path of a host call tests
-  whether a hook is set.
+- The debug library, userdata, require, coroutines from the host, and the io and os libraries are checked by
+  tests and against C Lua, not by benchmarks: no benchmark reads or writes a file, the frames gained three
+  bytes that were spare, a tail call and a `__call` chain each store one of them, `xpcall` no longer keeps a
+  second continuation, and the general path of a host call tests whether a hook is set.
 - `execution.go` is one function and stands at 514 lines against the 500-line target. Shortening it changes the
   hottest code in the runtime, so it waits for a measured change.
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.
@@ -124,5 +130,5 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 ## Limits that are deliberate
 
 These are implementation limits, not gaps: 1 MiB of source per chunk, 200 levels of syntax nesting, 256
-registers and 256 captured variables per function, 65,536 constants and functions per chunk, and 128 nested
+registers and 255 captured variables per function, 65,536 constants and functions per chunk, and 128 nested
 host calls.

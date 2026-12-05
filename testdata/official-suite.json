@@ -1,9 +1,7 @@
 {
 	"attrib.lua": {
-		"passed": false,
-		"printed": 1,
-		"position": "attrib.lua:9",
-		"reason": "module 'io' not found:\n\tno field package.preload['io']\n\tno file './io.lua'\n\tno file './io/init.lua'\n\tno file './io.so'"
+		"passed": true,
+		"printed": 7
 	},
 	"big.lua": {
 		"passed": true,
@@ -38,10 +36,8 @@
 		"reason": "assertion failed!"
 	},
 	"cstack.lua": {
-		"passed": false,
-		"printed": 0,
-		"position": "./tracegc.lua:7",
-		"reason": "attempt to index a nil value (global 'io')"
+		"passed": true,
+		"printed": 17
 	},
 	"db.lua": {
 		"passed": false,
@@ -51,21 +47,17 @@
 	},
 	"errors.lua": {
 		"passed": false,
-		"printed": 4,
-		"position": "errors.lua:30",
+		"printed": 7,
+		"position": "errors.lua:768",
 		"reason": "assertion failed!"
 	},
 	"events.lua": {
-		"passed": false,
-		"printed": 1,
-		"position": "events.lua:196",
-		"reason": "attempt to index a nil value (global 'io')"
+		"passed": true,
+		"printed": 7
 	},
 	"files.lua": {
-		"passed": false,
-		"printed": 0,
-		"position": "files.lua:10",
-		"reason": "attempt to index a nil value (global 'os')"
+		"passed": true,
+		"printed": 9
 	},
 	"gc.lua": {
 		"passed": true,
@@ -87,19 +79,17 @@
 	},
 	"locals.lua": {
 		"passed": false,
-		"printed": 1,
-		"position": "./tracegc.lua:7",
-		"reason": "attempt to index a nil value (global 'io')"
+		"printed": 6,
+		"position": "locals.lua:1015",
+		"reason": "assertion failed!"
 	},
 	"math.lua": {
 		"passed": true,
 		"printed": 13
 	},
 	"nextvar.lua": {
-		"passed": false,
-		"printed": 9,
-		"position": "nextvar.lua:489",
-		"reason": "attempt to index a nil value (global 'io')"
+		"passed": true,
+		"printed": 16
 	},
 	"pm.lua": {
 		"passed": false,
@@ -108,16 +98,14 @@
 		"reason": "assertion failed!"
 	},
 	"sort.lua": {
-		"passed": false,
-		"printed": 5,
-		"position": "sort.lua:295",
-		"reason": "attempt to index a nil value (global 'os')"
+		"passed": true,
+		"printed": 10
 	},
 	"strings.lua": {
 		"passed": false,
 		"printed": 1,
-		"position": "strings.lua:177",
-		"reason": "attempt to index a nil value (global 'io')"
+		"position": "strings.lua:200",
+		"reason": "assertion failed!"
 	},
 	"tpack.lua": {
 		"passed": true,

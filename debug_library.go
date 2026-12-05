@@ -188,18 +188,12 @@ func debugSetMetatable(call CallContext) (int, error) {
 	return call.setResults(value)
 }
 
-// the registry is a table the state keeps for whoever asks. the runtime itself stores nothing
-// in it: what the reference keeps there, this state keeps in fields of its own.
 func debugGetRegistry(call CallContext) (int, error) {
-	state := call.thread.State
-	if state.libraries.registry.Kind() == NilKind {
-		registry, err := state.NewTable(0)
-		if err != nil {
-			return 0, err
-		}
-		state.libraries.registry = registry
+	registry, err := call.thread.State.Registry()
+	if err != nil {
+		return 0, err
 	}
-	return call.setResults(state.libraries.registry)
+	return call.setResults(registry)
 }
 
 // a full userdata has one user value, as one made by the reference's lua_newuserdata has.

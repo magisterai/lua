@@ -173,12 +173,12 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`TestConformance` runs 1,939 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1
-returned: 1,292 about the language and the runtime's own libraries in the root package, and 647 about the
-string, table, math and utf8 libraries in `library`. Each package records the reference's results in its
-`testdata/conformance.json`, so the ordinary suite needs no interpreter. With `LUA_REFERENCE` set,
-`TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1` rewrites it. The
-reference loads each chunk under the name this runtime compiles it with, so positions in messages are compared
+`TestConformance` runs 2,080 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1 returned:
+1,337 about the language and the runtime's own libraries in the root package, and 743 about the libraries of package
+`library`. The io and os chunks need a reference built for POSIX, which has pipes. Each package records the
+reference's results in its `testdata/conformance.json`, so the ordinary suite needs no interpreter. With
+`LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1` rewrites
+it. The reference loads each chunk under the name this runtime compiles it with, so positions in messages are compared
 too. `internal/conformance` holds what the two packages share: the recorded results, the encoding of a result,
 and the running of the reference. The root package's chunks also seed the execution fuzzer.
 
@@ -190,4 +190,3 @@ the frame above is the callee of the call being waited for; no compiled program 
 ## Not implemented
 
 - Constant folding and compile-time constants, which change two error messages; see `TODO.md`.
-- The os and io libraries.

@@ -49,6 +49,5 @@ the numbers of the existing kinds as they were.
 
 - **A full userdata has one user value.** C Lua lets the host choose how many when it creates one.
 - **A light userdata is a number, not a pointer.**
-- **No library creates a full userdata yet.** In C Lua the `io` library's files are userdata; here only a host
-  makes them, so their behavior is checked by tests of the host interface, and that of light userdata against
-  C Lua through `debug.upvalueid`.
+- **The files of the io library are full userdata**, made through the interface a host uses, so the chunks
+  about files compare full userdata with C Lua. Light userdata is compared through `debug.upvalueid`.

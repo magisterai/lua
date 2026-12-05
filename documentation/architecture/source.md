@@ -54,9 +54,11 @@ environment, err := state.NewEnvironment(
 loaded, err := state.LoadWithEnvironment(program, environment)
 ```
 
-A `lua.Library` is a value: `lua.Base`, `lua.Coroutine` and `lua.Debug`, the four of package `library`, and
-whatever a host describes with `lua.NewLibrary`. `lua.Debug` lets a script read and change what it is otherwise
-kept from, so a host that does not trust a script leaves it out. The list is read as written:
+A `lua.Library` is a value: `lua.Base`, `lua.Coroutine`, `lua.Debug` and `lua.Package`, those of package
+`library`, and whatever a host describes with `lua.NewLibrary`. Two of them, `library.IO` and `library.OS`, are
+made from what the host lets a script reach of the machine; see [the io and os libraries](io-os-libraries.md).
+`lua.Debug` lets a script read and change what it is otherwise kept from, so a host that does not trust a script
+leaves it out. The list is read as written:
 
 - **A library not listed is not there.** Neither is anything else: the environment starts empty.
 - **`Only` keeps the members named and `Without` leaves the members named out.** Leaving `load` out of the base
@@ -158,12 +160,11 @@ Source benchmarks intentionally measure the emitted instructions rather than sub
 | Tables | Constructors, array/record/keyed fields, reads/writes, final list expansion |
 | Operators | Arithmetic including `^`, bitwise, comparisons, `and or not`, length, `..` |
 
-Current exclusions are explicit: the io and os libraries. A loop's control variable
-is read-only, as Lua 5.5 specifies: assigning to it is a compile error.
+A loop's control variable is read-only, as Lua 5.5 specifies: assigning to it is a compile error.
 Unicode escapes currently accept Unicode scalar values, excluding Lua's extended
 nonstandard UTF-8 range. String ordering uses byte order, without locale configuration.
 
-Limits are 1 MiB per source input, 200 syntax/expression nesting levels, 256 registers/captures per function,
+Limits are 1 MiB per source input, 200 syntax/expression nesting levels, 256 registers and 255 captures per function,
 65,536 routines/constants, and 255 fixed operands for the three-operand instructions. The final expanded table-list
 field must start at an array index representable by its eight-bit operand. These are implementation limits, not
 claims about C Lua's limits. Execution retains the configured instruction and frame budgets.

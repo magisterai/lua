@@ -6,6 +6,10 @@ import "testing"
 // top of it, which it cannot import. The external test file of this directory sets it.
 var StandardLibraries []Library
 
+// SystemLibraries makes the io and os libraries for a test that needs real files, kept to a
+// directory. The external test file sets it too.
+var SystemLibraries func(directory string) []Library
+
 func newTestEnvironment(test testing.TB, state *State, libraries ...Library) Value {
 	test.Helper()
 	environment, err := state.NewEnvironment(libraries...)

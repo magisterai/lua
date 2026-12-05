@@ -57,4 +57,4 @@ and at 220 the result is `error in error handling`.
 27 chunks in the conformance suite compare messages and outcomes with C Lua 5.5.1, none of them a depth.
 `stack_overflow_test.go` checks what the reference cannot show: the Go error, the memory given back, the exact
 depth under a configured limit, and the counters after every way a protected call can end. `cstack.lua` of C
-Lua's own suite passes whole once its `io` use is set aside.
+Lua's own suite passes whole.

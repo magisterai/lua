@@ -18,30 +18,39 @@ The runner sets the suite's own switches `_port`, `_soft`, and `_nomsg`, which t
 platform or run long. Nearly every file calls `require` in its first lines, for a library or for one of the two
 modules that are files of the suite, and the runner lets the package library read the suite's directory.
 
+The files write, read and remove files of their own, so the runner gives them the io and os libraries of the
+machine with three things changed: a relative name is a file in a directory made for the run, nothing reaches
+the terminal, and `os.exit` is withheld. `files.lua` writes to `/dev/full`, a device of Linux that has no room
+for anything; the runner supplies one, so the file finishes on any system.
+
 Eight files are not run: the driver, the tests of the standalone interpreter, of the C API and of the C
 allocator, two that need gigabytes, and two that are modules.
 
 ## Record
 
-Twelve files of 26 finish: `big.lua`, `bitwise.lua`, `calls.lua`, `code.lua`, `constructs.lua`, `gc.lua`,
-`gengc.lua`, `goto.lua`, `math.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops the rest, by cause:
+Eighteen files of 26 finish: `attrib.lua`, `big.lua`, `bitwise.lua`, `calls.lua`, `code.lua`, `constructs.lua`,
+`cstack.lua`, `events.lua`, `files.lua`, `gc.lua`, `gengc.lua`, `goto.lua`, `math.lua`, `nextvar.lua`,
+`sort.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops the rest, by cause:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| `io`, `os` | attrib, cstack, errors, events, files, locals, nextvar, sort, strings | missing libraries |
 | Lines within a statement that spans several | db | difference |
 | A coroutine closing itself from a host callback | coroutine | missing |
+| A `__close` handler that yields while an error unwinds | locals | missing |
+| A chain of more than 200 operators; no limit of 200 locals | errors | difference |
 | The iterator of `gmatch` has no upvalue | closure | difference |
-| Equal strings are one object | literals, pm | difference, deliberate |
+| Equal strings are one object | literals, pm, strings | difference, deliberate |
 
-Each file stops at its first obstacle, so more lie behind these. `errors.lua` checks about 250 error messages:
-apart from those about files all agree. `cstack.lua`, which tests stack overflow, needs `io`
-only for a module it loads, and passes whole with that set aside. `closure.lua` stops eighteen lines from its
-end.
+Each file stops at its first obstacle, so more may lie behind these. `errors.lua` checks about 250 error
+messages and stops 25 lines from its end, at a function that adds 256 values in one expression: the compiler
+goes as deep into an expression as a chain of operators is long, and stops at 200. The check after it expects
+a function with more than 200 local variables to be refused, which this runtime compiles. `closure.lua` stops
+eighteen lines from its end, and `locals.lua` two hundred from its.
 
 `pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings,
-and `literals.lua` where it checks that two long strings built apart are two objects. Every string is interned
-here, so equal strings are the same object. Nothing but `%p` can tell.
+`literals.lua` where it checks that two long strings built apart are two objects, and `strings.lua` at the
+same check made with `string.format`. Every string is interned here, so equal strings are the same object.
+Nothing but `%p` can tell.
 
 ## Bugs it found
 
@@ -54,3 +63,21 @@ Two were fixed in the change that added the runner:
 
 A third came with `string.pack`: `table.create(0, n)` for an `n` above 2^30 now fails with `table overflow`, the
 reference's message.
+
+The io and os libraries let nine more files run past their first lines, and those found what the comparison
+chunks had not asked:
+
+- **A numeric loop over strings.** `for i = "10", "1", "-2"` is legal: a string that spells a number stands for
+  it. The loop refused it.
+- **Arguments of `__close`.** A variable closed without an error is given no second argument, where it was
+  given nil; `select("#", ...)` tells the two apart.
+- **`__pairs`** returns four values, the fourth to close when the loop ends, and a handler may yield.
+- **`pcall` as the caller of a `__close` handler.** While an error unwinds, the frames that failed are no
+  longer part of the stack a handler sees through the debug library.
+- **A byte above 127 in a syntax error** was shown as the first byte of its UTF-8 encoding.
+- **The line of an error about meaning**, such as a second to-be-closed variable in one list, is that of the
+  last token read, not of the token that follows.
+- **The call of a generic loop's iterator** is on the line where the loop's expressions begin.
+- **The words for two limits**: `too many upvalues (limit is 255)` and `too many registers`.
+- **A method whose name is past the 255th constant** is called a field in an error message, as an access by
+  any other key is.
