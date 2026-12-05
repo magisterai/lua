@@ -164,8 +164,7 @@ func baseError(call CallContext) (int, error) {
 // raiseAt raises value as error does: a string gains the position of the function level frames
 // above this one, when that function is a lua function.
 func (call CallContext) raiseAt(value Value, level int64) error {
-	if value.Kind() == StringKind && level > 0 && level < int64(len(call.thread.frames)) {
-		frame := &call.thread.frames[len(call.thread.frames)-1-int(level)]
+	if frame, _ := call.thread.frameAt(level); value.Kind() == StringKind && level > 0 && frame != nil {
 		if frame.routine != nil && len(frame.routine.Positions) != 0 && frame.instruction > 0 {
 			position := frame.routine.Positions[frame.instruction-1]
 			text := call.thread.errorMessage(value)

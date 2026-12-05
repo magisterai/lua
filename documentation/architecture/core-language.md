@@ -142,11 +142,19 @@ A generic loop's fourth value is closed the same way. It is kept in a register b
 closed where the loop ends, which every `break` also reaches. This costs a loop three instructions when its
 expression list might supply a fourth value, which includes `pairs(t)` and `ipairs(t)`.
 
+A handler is called with the value alone when its variable is closed without an error, and with the value and
+the error when one is being raised, so `select("#", ...)` tells the two apart, as in C Lua.
+
 When an error unwinds, the handlers of the frames being discarded run before those frames go, each receiving the
 error, and an error raised by a handler replaces it. This happens at a `pcall`, at the boundary of a host
 function's call into Lua, and when an error leaves the outermost call. These handlers are called from Go, so
-their nesting is bounded like host reentry. An interruption (instruction, frame, or memory limit) runs no
-handlers: there is no budget to run them with.
+their nesting is bounded like host reentry, and they cannot yield, where C Lua lets them. An interruption
+(instruction, frame, or memory limit) runs no handlers: there is no budget to run them with.
+
+Under a `pcall` the frames that failed are still on the stack while the handlers run, because a handler has the
+room the failed calls left and no more; [stack overflow](stack-overflow.md) depends on that. They are marked,
+and the debug library does not count a marked frame: a handler finds itself called by `pcall`, as in the
+reference, where those frames are gone by then.
 
 ## Finalizers
 

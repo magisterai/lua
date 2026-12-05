@@ -35,7 +35,8 @@ func (thread *executionThread) closeScope(level int) error {
 	thread.frames[len(thread.frames)-1].instruction--
 	// the handler's results are discarded; its return window is the argument area.
 	depth := len(thread.frames)
-	err := thread.callHandler(thread.handler(value, eventClose), thread.stackTop, 0, value, Nil())
+	// a variable closed without an error is given no second argument, as in the reference.
+	err := thread.callHandler(thread.handler(value, eventClose), thread.stackTop, 0, value)
 	if err == nil && len(thread.frames) > depth {
 		thread.frames[len(thread.frames)-1].marks |= frameCloser
 	}
@@ -69,7 +70,12 @@ func (thread *executionThread) closeOnError(level int, failure *executionFailure
 }
 
 func (thread *executionThread) callClose(value Value, failure *executionFailure) (*executionFailure, error) {
-	err := thread.nestedCall(thread.handler(value, eventClose), value, failure.value)
+	arguments := [2]Value{value, failure.value}
+	count := 2
+	if failure.absent {
+		count = 1
+	}
+	err := thread.nestedCall(thread.handler(value, eventClose), arguments[:count]...)
 	if err == nil {
 		return nil, nil
 	}

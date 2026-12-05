@@ -11,10 +11,18 @@ import (
 
 // frameAt returns the frame at a level, or nil when the stack is not that deep.
 func (thread *executionThread) frameAt(level int64) (*callFrame, int) {
-	if level < 0 || level >= int64(len(thread.frames)) {
+	if level < 0 || level >= int64(len(thread.frames)-thread.unwound) {
 		return nil, -1
 	}
 	index := len(thread.frames) - 1 - int(level)
+	if thread.unwound != 0 {
+		// frames an error has left are still on the stack, and are not counted.
+		index = len(thread.frames)
+		for remaining := level; remaining >= 0; remaining-- {
+			for index--; thread.frames[index].marks&frameUnwound != 0; index-- {
+			}
+		}
+	}
 	return &thread.frames[index], index
 }
 
@@ -100,7 +108,7 @@ const (
 // traceback appends the stack of a thread from a level down, in the reference's form.
 func (thread *executionThread) traceback(text []byte, level int64) []byte {
 	text = append(text, "stack traceback:"...)
-	depth := int64(len(thread.frames))
+	depth := int64(len(thread.frames) - thread.unwound)
 	shown := int64(-1)
 	if depth-1-level > tracebackFirstLevels+tracebackLastLevels {
 		shown = tracebackFirstLevels

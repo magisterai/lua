@@ -47,6 +47,8 @@ const (
 const (
 	frameCloser uint8 = 1 << iota
 	frameEntered
+	// frameUnwound is on a frame an error has left, while the variables below it are closed.
+	frameUnwound
 )
 
 // budget is the instructions the running call has left, whoever holds them.

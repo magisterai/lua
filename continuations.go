@@ -77,6 +77,22 @@ func (thread *executionThread) unwind(depth, top int) {
 	thread.resizeStack(top)
 }
 
+// hideFrames marks the frames from depth up as failed, and returns how many it marked. they
+// stay while the variables under a protected call are closed, because a __close handler runs
+// in what room the failed calls left, as in the reference, where the handler also finds itself
+// called by pcall: the debug library does not count a failed frame.
+func (thread *executionThread) hideFrames(depth int) int {
+	hidden := 0
+	for index := depth; index < len(thread.frames); index++ {
+		if frame := &thread.frames[index]; frame.marks&frameUnwound == 0 {
+			frame.marks |= frameUnwound
+			hidden++
+		}
+	}
+	thread.unwound += hidden
+	return hidden
+}
+
 func (thread *executionThread) run(boundary int) (int, int, error) {
 	for {
 		start, count, err := thread.execute(boundary)
@@ -109,7 +125,10 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 			}
 			base := thread.frames[position].base
 			if len(thread.closing) != 0 {
-				if failure, err = thread.closeOnError(base, failure); err != nil {
+				hidden := thread.hideFrames(position + 1)
+				failure, err = thread.closeOnError(base, failure)
+				thread.unwound -= hidden
+				if err != nil {
 					thread.interrupted = err
 					return 0, 0, thread.executionError(err)
 				}

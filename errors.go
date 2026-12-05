@@ -122,6 +122,9 @@ type executionFailure struct {
 	// handled says a message handler has been given this failure, and its value is what the
 	// handler returned.
 	handled bool
+	// absent marks the stand-in for no error at all, with which a coroutine that did not fail
+	// is closed: a __close handler is then given no error value, not nil for one.
+	absent bool
 }
 
 func (failure *executionFailure) describe() error {

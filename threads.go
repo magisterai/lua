@@ -23,7 +23,9 @@ type executionThread struct {
 	activeHost       uint64
 	nextHost         uint64
 	hostDepth        int
-	hostRoots        []Value
+	// unwound counts the frames an error has left that are still on the stack.
+	unwound   int
+	hostRoots []Value
 	// hostExtent is one past the highest stack slot the running host function has been given or
 	// has written. a function called in place shares its caller's registers, and only this much
 	// of them is in use.

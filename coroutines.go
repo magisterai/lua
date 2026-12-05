@@ -204,7 +204,7 @@ func (call CallContext) yield() (int, error) {
 func (thread *executionThread) closeCoroutine(coroutine *coroutineObject,
 	failure *executionFailure) (*executionFailure, error) {
 	child := coroutine.thread
-	none := &executionFailure{}
+	none := &executionFailure{absent: true}
 	if failure == nil {
 		failure = none
 	}
