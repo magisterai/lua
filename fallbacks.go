@@ -262,6 +262,14 @@ func (thread *executionThread) compareFallback(frame *callFrame, instruction byt
 // the fused form takes or skips its branch word, and the value forms store a boolean.
 func (thread *executionThread) completeComparison(frame *callFrame, holds bool) {
 	instruction := frame.routine.Instructions[frame.instruction-1]
+	if instruction.Operation() == bytecode.ConcatenateRun {
+		// not a comparison: the handler's value stands where the two it joined began, and the
+		// instruction runs again for the values that are left.
+		frame.instruction--
+		frame.continuation = continuationConcatenate
+		thread.hook.again = thread.hook.mask != 0
+		return
+	}
 	if instruction.Operation() != bytecode.CompareJump {
 		thread.stack[frame.base+instruction.Destination()] = Boolean(holds)
 		return

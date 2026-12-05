@@ -135,20 +135,63 @@ These are a script timing itself with `os.clock`, the best of five runs; the sui
 Of the suite's 112 benchmarks, 95 moved by less than 3%. `table.insert` and `table.remove` at the end of a
 list are 25% faster, because the length of a table is now found from the border last found.
 
-**The new instruction is not a case of the interpreter's switch.** As a case it left the loop that reads a
-field 3.9% slower in two records of nine and eleven pairs; reached through the default branch it leaves
-that loop 1.8% slower. Two programs differ between these two builds by more and in both builds, a string
-method call 5% slower and a closure call 3%: both are faster than at `c9f55dc`, and have moved by as much
-between builds that changed nothing they run.
+## Two instructions, and what they did to the loop
+
+Two revisions added an instruction each: `SetList`, above, and `ConcatenateRun`, which joins a chain of
+concatenations at once. Neither is on the path of a program that builds no table and joins no strings, and
+both made such programs slower. The final record is of both against the build the figures above are of:
+[the suite](conformance-instructions-paired.json) and
+[the four engines](conformance-instructions-reference.jsonl).
+
+**The loop that reads a field was 4 to 5% slower** from the revision that added `SetList`, in every later
+build and in two binaries, with the same compiled program and with the code that reads a field untouched. A
+binary of each revision placed it; then single files of that revision were applied to the one before it, and
+then single lines. Two things in the interpreter's switch did it, each about half:
+
+- `SetList` shared the case of `SetListAll`;
+- the function that case calls was handed the instruction, where it had been handed two operands.
+
+With the old case and the old arguments, and the two new instructions reached through the default branch with
+their operands, the loop is 0.9% from where it was. The same was true of nothing else that was tried first:
+moving the new instruction out of the cases alone, moving table creation out, and restoring the loop's text
+but for that one call each left it 4% slower.
+
+**A method call was 16% slower in one binary and unchanged in another.** `ConcatenateRun` had a case of its own
+in the function a call returns through, for a `__concat` handler that returns. The paired suite showed calls
+within 1.5%; the four-engine comparison, which is another binary of the same source, had the method call at 153
+µs for 132, host calls at 74 µs for 70, and `string.sub` at 249 µs for 202, in every one of nine samples. A
+`__concat` handler now returns the way a comparison's does, which leaves that function as it was: the method
+call is at 131 µs and host calls at 70.
+
+**Both findings are about where the compiler puts code, not about what the code does**, and a paired record of
+one binary would have shown neither in full. Of the suite's 112 benchmarks, 90 are within 3% of the build before
+the two instructions and 102 within 5%; a closure call and a string method call are 4% slower than that build,
+which had them faster than `c9f55dc` did, and are where they were at `c9f55dc`.
+
+| Three million of | Before | After | C Lua 5.5.1 |
+| --- | ---: | ---: | ---: |
+| `a .. b` | 87 ms | 87 ms | 48 ms |
+| `a .. b .. c` | 174 ms | 133 ms | 64 ms |
+| `a .. b .. c .. d` | 275 ms | 150 ms | 74 ms |
+
+| | Before | After | C Lua 5.5.1 |
+| --- | ---: | ---: | ---: |
+| Eight values joined, two million times | 443 ms | 147 ms | 109 ms |
+| `"item" .. i .. "/" .. i`, two million times | 530 ms | 238 ms | 305 ms |
+| A line of twelve pieces, a million times | 440 ms | 210 ms | 145 ms |
+
+These are a script timing itself, as for the constructors.
 
 ## Against C Lua
 
 The [four-engine comparison](conformance-reference.jsonl) was run again, nine samples of each of the 30 shared
-workloads. **The median is 1.88 times C Lua 5.5.1, as it was.** Array writes went from 2.11 times C to 1.71;
-`gmatch` went from 1.63 to 1.93 and a failed protected call from 1.55 to 1.64. Still above twice C: the float
-loop 3.06, Lua calls 2.42, host reentry 2.39, host calls 2.36, closure calls 2.17, a string method 2.15, tail
-calls 2.13, varargs 2.11, multiple results 2.07 and `string.byte` 2.02. Four workloads are faster than C:
-`string.format` 0.56, string comparison 0.69, `string.upper` 0.92 and the generic loop 0.95.
+workloads. **The median was 1.88 times C Lua 5.5.1, as it had been, and is 1.85 after the two instructions**, in
+[the record](conformance-instructions-reference.jsonl) the figures that follow are of. Array writes went from
+2.11 times C to 1.73; `gmatch` went from 1.63 to 1.89 and a failed protected call from 1.55 to 1.63. Still above
+twice C: the float loop 3.07, Lua calls 2.43, host reentry 2.38, host calls 2.36, closure calls 2.23, a string
+method 2.22, varargs 2.11, tail calls 2.10, `string.sub` 2.10, multiple results 2.08 and `string.byte` 2.02.
+Four workloads are faster than C: `string.format` 0.57, string comparison 0.70, `string.upper` 0.92 and the
+generic loop 0.92.
 
 ## The rest of the suite
 

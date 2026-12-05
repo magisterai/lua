@@ -71,9 +71,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 30 shared workloads is 1.88 times C. The largest gaps: the float loop 3.06, Lua calls
-  2.42, host reentry 2.39, host calls 2.36, closure calls 2.17, a string method 2.15, tail calls 2.13, and
-  varargs 2.11.
+- The median over the 30 shared workloads is 1.85 times C. The largest gaps: the float loop 3.07, Lua calls
+  2.43, host reentry 2.38, host calls 2.36, closure calls 2.23, a string method 2.22, varargs 2.11, and tail
+  calls 2.10.
 - **Compiling is 14 to 17% slower than before the reference's lines and debug information were recorded**,
   and an error that reaches the host 45% slower for the copy of its stack; see
   [the measurements](performance/conformance.md).
@@ -85,9 +85,13 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - **Metamethods that are functions** cost about three times C's: `__index`, `__add`, `__lt`, and `__call`
   handlers at 29 to 45 ns against 9 to 15. An instruction's rule fails, and the fallback finds and enters the
   handler; the remaining cost is in that detour.
-- **A chain of concatenations is one instruction**, as in C Lua, and has not been measured in pairs: a rough
-  timing has three values at twice C's time where they took three times, and eight at 1.4 times for 4.4.
-  Two values written on one line are joined by the older instruction, at 1.8 times C's.
+- **A chain of concatenations** is one instruction, as in C Lua: three values take 2.1 times C's time where
+  they took 2.7, and eight 1.3 times for 4.0. Two values written on one line are 1.8 times C's.
+- **The interpreter's speed depends on how its one function is laid out.** A case more in its switch, or an
+  argument more to a call in it, has made an unrelated loop 5% slower, and a case more in the function a
+  call returns through a method call 16%, in one binary and not another; see
+  [the measurements](performance/conformance.md#two-instructions-and-what-they-did-to-the-loop). Each such
+  change wants the paired suite and the four-engine comparison both.
 - **The float loop** pays for moving each operand from an integer register to a floating-point one. Go does
   not load a value's payload as a float, and doing so by hand needs `unsafe`.
 - **Showing that a receiver lacks a method** still costs one hash probe on every method call.
@@ -131,8 +135,8 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.
 - The compiler emits a final return that nothing reaches. `Program.Listing` shows it.
 - A table made by a constructor has room for its list items and none for its fields with keys, which C Lua
-  also counts. Constructing a list of three items takes what it takes C Lua, one of thirty-two 2.5 times as
-  long, and a record with two keys 1.8 times; none of this is in the benchmark suite.
+  also counts. Constructing a list of three items takes 1.1 times what it takes C Lua, one of thirty-two 2.7
+  times, and a record with two keys 1.8 times; none of this is in the benchmark suite.
 
 ## Limits that are deliberate
 

@@ -183,7 +183,9 @@ be found by a collection, and a finalizer may be due first. Each time the instru
 beginning, and must know how far it got. The values left are always the first so many, so their count is all
 there is to know: it is kept in the register of the last operand, which holds nothing once any two values have
 become one, and the frame is marked as having a concatenation part of the way. A hook is not told of the
-instruction twice.
+instruction twice. While a handler runs the frame waits as it does for a comparison's handler, so that the
+function a call returns through has no case more: with one, a method call was 16% slower in one binary of
+this code; see [the measurements](../../performance/conformance.md#two-instructions-and-what-they-did-to-the-loop).
 
 Copying the operands is also what the reference's lines require: in a concatenation of locals written over
 several lines, a hook is given the line of each, as C Lua gives them. An error names the variable a value

@@ -18,18 +18,18 @@ import (
 // it is kept in the register of the last operand, which holds nothing once any two values have
 // become one, and the frame's continuation says that it is there.
 
-// concatenateRun joins the operands of a ConcatenateRun into its destination.
-func (thread *executionThread) concatenateRun(frame *callFrame, instruction bytecode.Instruction) error {
+// concatenateRun joins total values, which begin at stack index first, into the one at stack
+// index destination: the operands of a ConcatenateRun.
+func (thread *executionThread) concatenateRun(frame *callFrame, destination, first, total int) error {
 	thread.pace()
 	if thread.finalizersDue() {
 		return errFinalize
 	}
-	first, total := frame.base+instruction.Left(), instruction.Right()
 	count := thread.concatenationLeft(frame, first, total)
 	frame.continuation = continuationNone
 	err := thread.joinStrings(first, &count)
 	if err == nil {
-		thread.stack[frame.base+instruction.Destination()] = thread.stack[first]
+		thread.stack[destination] = thread.stack[first]
 		return nil
 	}
 	if count < total {
@@ -103,7 +103,9 @@ func (thread *executionThread) concatenationFallback(frame *callFrame, instructi
 		}
 		return thread.typeError(cause, "concatenate", culprit, thread.variableInfo(frame, instruction.Left()+register))
 	}
+	// the frame waits as it does for a comparison's handler: completeComparison sees which
+	// instruction it is, and steps back to it.
 	thread.stack[first+total-1] = Integer(int64(count - 1))
-	frame.continuation = continuationConcatenate
+	frame.continuation = continuationComparison
 	return thread.callHandler(handler, first+count-2, 1, left, right)
 }

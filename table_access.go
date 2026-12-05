@@ -1,10 +1,6 @@
 package lua
 
-import (
-	"math"
-
-	"magisterai/lua/internal/bytecode"
-)
+import "math"
 
 // Interpreter operands are live, same-state values established by checked host boundaries
 // and the verifier. Dynamic Lua types and key rules still need checking here.
@@ -209,33 +205,39 @@ func (state *State) write(tableValue, key, value Value, raw bool) error {
 	return state.store(table, key, value)
 }
 
-// setList stores the list items of a constructor, which begin at stack index first, under
-// consecutive keys: for SetList as many as the instruction says, and for SetListAll an open
-// result list to its end. the key of the first is the instruction's own, or with none there
-// the integer in the register below the items, which is moved on past the last one stored.
-func (thread *executionThread) setList(frame *callFrame, instruction bytecode.Instruction, tableValue Value,
-	first int) error {
-	count, key := instruction.Right(), 0
-	if instruction.Operation() == bytecode.SetListAll {
-		var err error
-		key = count
-		if count, err = thread.openCount(frame, first); err != nil {
-			return err
-		}
+// setListAll stores an open result list, which begins at stack index first, under consecutive
+// keys from key on. a key of zero stands for one the instruction cannot hold: the register below
+// the values has it, with the list items of the constructor that wait there before the values.
+func (thread *executionThread) setListAll(frame *callFrame, tableValue Value, first, key int) error {
+	count, err := thread.openCount(frame, first)
+	if err != nil {
+		return err
 	}
-	held := key == 0
-	if held {
-		key = int(thread.stack[first-1].payload)
+	if key == 0 {
+		return thread.setList(tableValue, first, count)
 	}
+	return thread.storeList(tableValue, first, count, key)
+}
+
+// setList stores so many list items of a constructor, which begin at stack index first, under
+// consecutive keys. the register below them holds the key of the first, and is moved on past
+// the last one stored.
+func (thread *executionThread) setList(tableValue Value, first, count int) error {
+	key := int(thread.stack[first-1].payload)
+	if err := thread.storeList(tableValue, first, count, key); err != nil {
+		return err
+	}
+	// the key moves on only when every item is stored: an instruction that ran out of memory
+	// part of the way is run again from its first item.
+	thread.stack[first-1] = Integer(int64(key + count))
+	return nil
+}
+
+func (thread *executionThread) storeList(tableValue Value, first, count, key int) error {
 	for index := 0; index < count; index++ {
 		if err := thread.rawSet(tableValue, Integer(int64(key+index)), thread.stack[first+index]); err != nil {
 			return err
 		}
-	}
-	// the key moves on only when every item is stored: an instruction that ran out of memory
-	// part of the way is run again from its first item.
-	if held {
-		thread.stack[first-1] = Integer(int64(key + count))
 	}
 	// the table has the items now. left in registers nothing reads again, they would keep alive
 	// what only a weak table still refers to.
