@@ -28,24 +28,20 @@ allocator, two that need gigabytes, and two that are modules.
 
 ## Record
 
-Eighteen files of 26 finish: `attrib.lua`, `big.lua`, `bitwise.lua`, `calls.lua`, `code.lua`, `constructs.lua`,
-`cstack.lua`, `events.lua`, `files.lua`, `gc.lua`, `gengc.lua`, `goto.lua`, `math.lua`, `nextvar.lua`,
-`sort.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops the rest, by cause:
+Nineteen files of 26 finish: `attrib.lua`, `big.lua`, `bitwise.lua`, `calls.lua`, `code.lua`, `constructs.lua`,
+`cstack.lua`, `errors.lua`, `events.lua`, `files.lua`, `gc.lua`, `gengc.lua`, `goto.lua`, `math.lua`,
+`nextvar.lua`, `sort.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What stops the rest, by cause:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
 | Lines within a statement that spans several | db | difference |
 | A coroutine closing itself from a host callback | coroutine | missing |
 | A `__close` handler that yields while an error unwinds | locals | missing |
-| A chain of more than 200 operators; no limit of 200 locals | errors | difference |
 | The iterator of `gmatch` has no upvalue | closure | difference |
 | Equal strings are one object | literals, pm, strings | difference, deliberate |
 
-Each file stops at its first obstacle, so more may lie behind these. `errors.lua` checks about 250 error
-messages and stops 25 lines from its end, at a function that adds 256 values in one expression: the compiler
-goes as deep into an expression as a chain of operators is long, and stops at 200. The check after it expects
-a function with more than 200 local variables to be refused, which this runtime compiles. `closure.lua` stops
-eighteen lines from its end, and `locals.lua` two hundred from its.
+Each file stops at its first obstacle, so more may lie behind these. `closure.lua` stops eighteen lines from
+its end, and `locals.lua` two hundred from its. `errors.lua`, which finishes, checks about 250 error messages.
 
 `pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings,
 `literals.lua` where it checks that two long strings built apart are two objects, and `strings.lua` at the
@@ -81,3 +77,9 @@ chunks had not asked:
 - **The words for two limits**: `too many upvalues (limit is 255)` and `too many registers`.
 - **A method whose name is past the 255th constant** is called a field in an error message, as an access by
   any other key is.
+- **A long chain of operators.** `a1 + a2 + ... + a256` was refused: each link of a chain took a register and
+  a level of the nesting limit. The operand an instruction evaluates first is now computed where the result
+  goes, so a chain takes one register, and the limit on depth is for the Go stack alone.
+- **200 local variables.** The reference refuses a function with more in scope at once, and its tests check
+  that. The parser counts them, because the reference reports the first error in the text and a limit the
+  compiler found would come after any syntax error.

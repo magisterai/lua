@@ -34,14 +34,17 @@ func TestConstantOperandsSurviveOpenResultWindows(test *testing.T) {
 
 func TestConstantOperandsAtRegisterLimit(test *testing.T) {
 	var source strings.Builder
-	source.WriteString("local ")
-	for index := 0; index < 254; index++ {
+	// a function has at most 200 locals: the rest of the registers are the arguments of a call,
+	// the last of which is computed in the highest register there is.
+	source.WriteString("local function last(...) local values = {...}; return values[#values] end; local ")
+	for index := 0; index < 199; index++ {
 		if index != 0 {
 			source.WriteByte(',')
 		}
 		fmt.Fprintf(&source, "value%d", index)
 	}
-	source.WriteString("; value0=0; while value0<2 do value0=value0+1 end; return value0")
+	source.WriteString("; value0=0; while value0<2 do value0=last(" + strings.Repeat("0,", 54) +
+		"value0+1) end; return value0")
 	state := newTestState(test)
 	_, function := compileTestSource(test, state, source.String())
 	values, err := state.Call(function, nil, nil)

@@ -166,7 +166,7 @@ A loop's control variable is read-only, as Lua 5.5 specifies: assigning to it is
 Unicode escapes currently accept Unicode scalar values, excluding Lua's extended
 nonstandard UTF-8 range. String ordering uses byte order, without locale configuration.
 
-Limits are 1 MiB per source input, 200 levels of nesting, 256 registers and 255 captures per function,
+Limits are 1 MiB per source input, 200 levels of nesting, 256 registers, 200 locals and 255 captures per function,
 65,536 routines/constants, and 255 fixed operands for the three-operand instructions. The final expanded table-list
 field must start at an array index representable by its eight-bit operand. These are implementation limits, not
 claims about C Lua's limits. Execution retains the configured instruction and frame budgets.

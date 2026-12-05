@@ -39,11 +39,17 @@ func benchmarkColdState(benchmark *testing.B) {
 func wideCalleeSource(registers int) string {
 	unused := ""
 	if registers != 0 {
-		names := make([]string, registers)
+		// a function has at most 200 locals, so past that the registers are filled by the
+		// arguments of a call, in a branch that is never taken.
+		names := make([]string, min(registers, 190))
 		for index := range names {
 			names[index] = fmt.Sprintf("unused%d", index)
 		}
-		unused = "if value<0 then local " + strings.Join(names, ",") + "; return unused0 end; "
+		result := "unused0"
+		if extra := registers - len(names); extra > 0 {
+			result = "callee(" + strings.TrimSuffix(strings.Repeat("nil,", extra), ",") + ")"
+		}
+		unused = "if value<0 then local " + strings.Join(names, ",") + "; return " + result + " end; "
 	}
 	return "local function callee(value) " + unused + "return value+1 end; return function(limit) " +
 		"local index,total=0,0; while index<limit do total=total+callee(index); index=index+1 end; return total end"

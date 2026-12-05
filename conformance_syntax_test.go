@@ -136,6 +136,31 @@ func init() {
 		`local t = {1, 2, 3}; local i = 1; i = t[i] + t[i + 1] + t[i + 2] + i; return i`,
 		`local a = {b = {c = function(self, n) return n + 1 end}}; return a.b.c(a.b, 1) + a.b.c(a.b, 2) + a.b:c(3)`,
 	)
+	// a function has at most 200 local variables in scope at once, as in the reference. what a
+	// loop keeps to itself and a parameter list that ends in ... are among them.
+	const declare = `local function try(source) return (load(source)) ~= nil, select(2, load(source)) end
+			local function locals(count, before)
+				local names = {}
+				for index = 1, count do names[index] = "v" .. index end
+				return (before or "") .. "local " .. table.concat(names, ",")
+			end
+			`
+	for _, source := range []string{
+		`locals(200)`, `locals(201)`, `locals(197) .. " for i = 1, 2 do end"`, `locals(198) .. " for i = 1, 2 do end"`,
+		`locals(195) .. " for k, v in pairs({}) do end"`, `locals(196) .. " for k, v in pairs({}) do end"`,
+		`"function f(...) " .. locals(199) .. " end"`, `"function f(...) " .. locals(200) .. " end"`,
+		`"function f(a, b) " .. locals(198) .. " end"`, `"\n\nfunction f(a, b)\n " .. locals(199) .. " end"`,
+		`"function f(...t) " .. locals(199) .. " end"`, `"local function f() " .. locals(200) .. " end"`,
+		`locals(199) .. " local function f() end"`, `locals(200) .. " local function f() end"`,
+		`locals(100) .. " do " .. locals(100) .. " end " .. locals(100)`, `locals(100) .. " do " .. locals(101) .. " end"`,
+		`locals(200) .. " local function inner() " .. locals(200) .. " end"`,
+		`locals(200, "local c <const> = 1 ")`, `locals(199, "local c <close> = nil ")`,
+		`locals(200, "local c <close> = nil ")`, `locals(200) .. " = ="`,
+		`"global g1, g2; " .. locals(200) .. " global g3"`,
+	} {
+		conformanceSources["limits of a statement"] = append(conformanceSources["limits of a statement"],
+			declare+"return try("+source+")")
+	}
 	conformanceSources["limits of a statement"] = append(conformanceSources["limits of a statement"],
 		`local code = {}
 			for index = 1, 1000 do code[index] = "global x" .. index end

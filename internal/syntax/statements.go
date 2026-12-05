@@ -1,6 +1,9 @@
 package syntax
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+)
 
 // the parser asks for tokens as it needs them, so that of two errors in a chunk the one that
 // comes first in the text is reported, whether the scanner or the parser finds it.
@@ -11,6 +14,28 @@ type parser struct {
 	depth   int
 	// loops counts the loops around the statement being read, within its function.
 	loops int
+	// variables counts the local variables in scope in the function being read, which began on
+	// functionLine, or is the chunk when that is zero.
+	variables    int
+	functionLine int
+}
+
+// maximumVariables is the reference's limit on the local variables of a function in scope at
+// once. the registers would hold a few more, and a program that is to run there has no more.
+const maximumVariables = 200
+
+// declare counts variables that come into scope, until the block being read ends. the count is
+// the reference's but for constants: there a constant that the compiler can replace with its
+// value takes no place, and here no constant is counted, so nothing the reference accepts is
+// refused.
+func (reader *parser) declare(count int) {
+	if reader.variables += count; reader.variables > maximumVariables {
+		where := "main function"
+		if reader.functionLine != 0 {
+			where = "function at line " + strconv.Itoa(reader.functionLine)
+		}
+		reader.fail("too many local variables (limit is " + strconv.Itoa(maximumVariables) + ") in " + where)
+	}
 }
 
 // loop reads the body of a loop.
@@ -18,6 +43,14 @@ func (reader *parser) loop() []Statement {
 	reader.loops++
 	defer func() { reader.loops-- }()
 	return reader.block()
+}
+
+// loopWith reads the body of a for loop, which has count variables of its own.
+func (reader *parser) loopWith(count int) []Statement {
+	variables := reader.variables
+	defer func() { reader.variables = variables }()
+	reader.declare(count)
+	return reader.loop()
 }
 
 // Parse returns a bounded syntax tree: the chunk as the variadic function it is. Only deliberate
@@ -147,7 +180,8 @@ func blockEnd(kind tokenKind) bool {
 
 func (reader *parser) block() []Statement {
 	reader.enter()
-	defer func() { reader.depth-- }()
+	variables := reader.variables
+	defer func() { reader.depth, reader.variables = reader.depth-1, variables }()
 	var statements []Statement
 	for !blockEnd(reader.current().kind) {
 		if reader.accept(symbolSemicolon) {
@@ -173,6 +207,7 @@ func (reader *parser) statement() Statement {
 		if reader.current().kind == keywordFunction {
 			opener := reader.take()
 			name := reader.expect(tokenName)
+			reader.declare(1)
 			function := reader.function(opener)
 			return &Local{StatementNode: node, Names: []string{name.text}, Values: []Expression{function}, Recursive: true}
 		}
@@ -181,6 +216,13 @@ func (reader *parser) statement() Statement {
 		if reader.accept(symbolAssign) {
 			values = reader.expressions()
 		}
+		declared := 0
+		for _, attribute := range attributes {
+			if attribute != Constant {
+				declared++
+			}
+		}
+		reader.declare(declared)
 		return &Local{StatementNode: node, Names: names, Attributes: attributes, Values: values}
 	case keywordReturn:
 		reader.take()
@@ -372,7 +414,8 @@ func (reader *parser) forLoop(node StatementNode, opener *token) Statement {
 			loop.Step = reader.expression(0)
 		}
 		reader.expect(keywordDo)
-		loop.Body = reader.loop()
+		// the loop's variable and the two hidden ones that count it.
+		loop.Body = reader.loopWith(3)
 		reader.closing(keywordEnd, opener)
 		return loop
 	}
@@ -385,7 +428,7 @@ func (reader *parser) forLoop(node StatementNode, opener *token) Statement {
 	reader.expect(keywordIn)
 	loop := &GenericFor{StatementNode: node, Names: names, Values: reader.expressions()}
 	reader.expect(keywordDo)
-	loop.Body = reader.loop()
+	loop.Body = reader.loopWith(3 + len(names))
 	reader.closing(keywordEnd, opener)
 	return loop
 }

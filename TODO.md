@@ -131,5 +131,5 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 ## Limits that are deliberate
 
 These are implementation limits, not gaps: 1 MiB of source per chunk, 200 levels of syntax nesting, 256
-registers and 255 captured variables per function, 65,536 constants and functions per chunk, and 128 nested
-host calls.
+registers, 200 local variables and 255 captured variables per function, 65,536 constants and functions per
+chunk, and 128 nested host calls.

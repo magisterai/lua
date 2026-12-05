@@ -178,11 +178,16 @@ func (reader *parser) function(opener *token) *Function {
 		}
 		reader.expect(symbolRightParenthesis)
 	}
-	// a break does not reach a loop outside the function it is in.
-	loops := reader.loops
-	reader.loops = 0
+	// a break does not reach a loop outside the function it is in, and the function's variables
+	// are its own: its parameters, and what a parameter list that ends in ... keeps of the rest.
+	loops, variables, line := reader.loops, reader.variables, reader.functionLine
+	reader.loops, reader.variables, reader.functionLine = 0, 0, int(opener.line)
+	if function.Variadic {
+		reader.declare(1)
+	}
+	reader.declare(len(function.Parameters))
 	function.Body = reader.block()
-	reader.loops = loops
+	reader.loops, reader.variables, reader.functionLine = loops, variables, line
 	function.End = reader.current().at
 	reader.closing(keywordEnd, opener)
 	return function
