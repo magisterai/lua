@@ -254,6 +254,18 @@ by another token has that token's. A branch that lands on a jump goes where the 
 so the jump is no line of its own. `conformance_lines_test.go` runs a hundred statements, spread over lines in
 every way, under a line hook and compares the lines with the reference's.
 
+Three things about a generic loop are the reference's too, and no difference in the lines of a hook is now
+known:
+
+- **Entering the loop does not give the line of its expressions again.** The reference's instruction for
+  entering goes on into the iterator's call and the test without looking for a hook. Here the call is an
+  instruction of its own, and a hook is not told of it when it is reached from the jump that enters.
+- **The loop's end is a line of its own.** The reference closes the loop's fourth value there whether or not
+  there is one. A loop without one has an instruction there all the same, which closes nothing.
+- **A break closes the fourth value where the break stands**, and goes past the loop's end, so the line of
+  the end is not given for a loop that was broken out of, and an error of the value's `__close` handler is on
+  the line of the break.
+
 ## Supported subset
 
 | Area | Implemented |

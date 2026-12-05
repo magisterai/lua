@@ -43,10 +43,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **Order of compile errors.** Messages follow C Lua's wording. But an error about meaning (assigning to a
   constant, a `goto` without a label) is found only after the whole chunk has parsed, so a chunk with such an
   error followed by a syntax error reports the syntax error; C Lua reports whichever comes first.
-- **Lines within a statement.** An instruction is on the line C Lua gives it, so an error in a statement that
-  spans lines names the reference's line, and a line hook is given the reference's lines. One shape still
-  differs for a hook: a generic loop whose `do` is on a line of its own gives the line of its expressions
-  once more on entry.
 - **Limits on a function** are the reference's and worded as it words them, though those the compiler finds,
   on registers and upvalues, lack the token its messages end with. Nesting is refused near 200 levels in both,
   not always at the same level, and here with `chunk has too many syntax levels` where C Lua 5.5 says

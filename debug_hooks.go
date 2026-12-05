@@ -184,7 +184,7 @@ func (thread *executionThread) hookEvents(index int) error {
 			line = int(routine.Positions[position].Line)
 			changed = routine.Positions[position].Line != routine.Positions[previous].Line
 		}
-		if entering || position <= hook.position || changed {
+		if (entering || position <= hook.position || changed) && !routine.entersLoop(hook.position, position) {
 			if err := thread.callHook("line", line, 0, 0); err != nil {
 				return err
 			}
@@ -325,4 +325,18 @@ func debugGetHook(call CallContext) (int, error) {
 		}
 	}
 	return call.setResults(thread.hookFunction(), call.thread.intern(string(events)), Integer(int64(hook.count)))
+}
+
+// entersLoop reports whether the instruction at position is the iterator call of a generic loop
+// reached from the jump that enters the loop. the reference's instruction for entering a loop
+// goes on into the call and the test without looking for a hook, so the line the call stands
+// on, which is where the loop's expressions begin, is not given again as the loop is entered.
+func (routine *loadedRoutine) entersLoop(from, position int) bool {
+	if routine.Instructions[position].Operation() != bytecode.GenericForCall {
+		return false
+	}
+	// the loop's test follows the call and branches back to the body, which begins after the
+	// jump that entered.
+	body := position + 2 + routine.Instructions[position+1].ConditionalDisplacement()
+	return from == body-1
 }

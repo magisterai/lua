@@ -76,13 +76,18 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	// the hidden variables are declared in the reference's order, which is the order a debugger
 	// lists them in: the iterator, its state, and then the value to close.
 	// what is done once the expressions are read is on the line of the last of them, and the
-	// loop is entered when its do has been read.
+	// loop is entered when its do has been read: the reference's instruction for entering marks
+	// the value to close, so marking it is on that line too.
 	read := placed(at, values[len(values)-1].LastToken())
+	entered := at
+	if statement.Do.Line != 0 {
+		entered = placed(at, statement.Do)
+	}
 	if closer >= 0 {
 		compiler.values(values, state, 4, read)
-		compiler.move(closer, state+3, read)
+		compiler.move(closer, state+3, entered)
 		compiler.declareLoopState(state, 2)
-		compiler.markClose(closer, "(for state)", read)
+		compiler.markClose(closer, "(for state)", entered)
 		compiler.declare(localBinding{name: "(for state)", register: closer, closing: true})
 	} else {
 		compiler.values(values, state, 3, read)
@@ -91,9 +96,9 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	compiler.next = state + 2
 	compiler.ensure(state+2+max(len(statement.Names), 3), at)
 	loop := compiler.beginLoop()
-	entered := at
-	if statement.Do.Line != 0 {
-		entered = placed(at, statement.Do)
+	if closer >= 0 {
+		// a break closes the loop's value where it stands, and goes past the loop's end.
+		loop.first = closer
 	}
 	entry := compiler.emit(bytecode.EncodeJump(0), entered)
 	start := len(compiler.routine.Instructions)
@@ -105,11 +110,16 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	compiler.operation(bytecode.GenericForCall, state, len(statement.Names), 0, calling)
 	back := compiler.emit(bytecode.EncodeBranch(bytecode.GenericForLoop, uint8(state), 0), calling)
 	compiler.patch(back, start)
-	compiler.endLoop(loop)
+	// a loop that ends of itself arrives here, where its end has been read. the reference closes
+	// the loop's fourth value there whether or not there is one, so a hook is given the line of
+	// the end: a loop with no such value has an instruction there all the same. a break has
+	// closed what there is to close and goes past it, as in the reference.
 	if closer >= 0 {
-		// normal exit and every break arrive here, where the loop's end has been read.
 		compiler.operation(bytecode.CloseScope, closer, 0, 0, placed(at, statement.LastToken()))
+	} else {
+		compiler.operation(bytecode.CloseUpvalues, state, 0, 0, placed(at, statement.LastToken()))
 	}
+	compiler.endLoop(loop)
 	compiler.release(firstLocal)
 	compiler.next = saved
 }
