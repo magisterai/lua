@@ -490,12 +490,19 @@ activation:
 				if err = thread.tableVarargs(frame, base+destination, -1, registers[instruction.Left()]); err == nil {
 					continue activation
 				}
-			case bytecode.SetListAll, bytecode.SetList:
+			case bytecode.SetListAll:
 				if err = thread.setList(frame, instruction, registers[destination], base+instruction.Left()); err == nil {
 					continue
 				}
 			default:
-				err = errUnknownOperation
+				// SetList is not a case of its own: as one more case of this switch it made the
+				// loop that reads a field 4% slower, and here 2%.
+				if err = errUnknownOperation; instruction.Operation() == bytecode.SetList {
+					err = thread.setList(frame, instruction, registers[destination], base+instruction.Left())
+					if err == nil {
+						continue
+					}
+				}
 			}
 			if err != nil {
 				thread.remaining, frame.instruction = remaining, position

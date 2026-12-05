@@ -117,14 +117,38 @@ fourteen in `TestNothingInAScriptOutlivesItsContext`, and hangs without the chan
   left.
 - **A new state** is 8% slower and 512 bytes larger.
 
+## Table constructors
+
+One revision after these measurements changed the interpreter: a constructor stores its list items with one
+instruction and makes its table with room for them. It was measured against the build the figures above
+are of: [the suite](conformance-constructors-paired.json) and
+[the libraries](conformance-constructors-library-paired.json).
+
+| A million tables of | Before | After | C Lua 5.5.1 |
+| --- | ---: | ---: | ---: |
+| three items | 74 ms | 40 ms | 38 ms |
+| eight items | 138 ms | 72 ms | 44 ms |
+| thirty-two items | 433 ms | 214 ms | 84 ms |
+| two fields and two items | 129 ms | 108 ms | 60 ms |
+
+These are a script timing itself with `os.clock`, the best of five runs; the suite has no such program.
+Of the suite's 112 benchmarks, 95 moved by less than 3%. `table.insert` and `table.remove` at the end of a
+list are 25% faster, because the length of a table is now found from the border last found.
+
+**The new instruction is not a case of the interpreter's switch.** As a case it left the loop that reads a
+field 3.9% slower in two records of nine and eleven pairs; reached through the default branch it leaves
+that loop 1.8% slower. Two programs differ between these two builds by more and in both builds, a string
+method call 5% slower and a closure call 3%: both are faster than at `c9f55dc`, and have moved by as much
+between builds that changed nothing they run.
+
 ## Against C Lua
 
 The [four-engine comparison](conformance-reference.jsonl) was run again, nine samples of each of the 30 shared
-workloads. **The median is 1.88 times C Lua 5.5.1, as it was.** Array writes went from 2.11 times C to
-1.71; `gmatch` went from 1.63 to 1.93 and a failed protected call from 1.55 to 1.64. Still above twice C: the float loop 3.06, Lua calls 2.42, host reentry 2.39, host calls 2.36, closure
-calls 2.17, a string method 2.15, tail calls 2.13, varargs 2.11, multiple results 2.07 and `string.byte` 2.02.
-Four workloads are faster than C: `string.format` 0.56, string comparison 0.69, `string.upper` 0.92 and the
-generic loop 0.95.
+workloads. **The median is 1.88 times C Lua 5.5.1, as it was.** Array writes went from 2.11 times C to 1.71;
+`gmatch` went from 1.63 to 1.93 and a failed protected call from 1.55 to 1.64. Still above twice C: the float
+loop 3.06, Lua calls 2.42, host reentry 2.39, host calls 2.36, closure calls 2.17, a string method 2.15, tail
+calls 2.13, varargs 2.11, multiple results 2.07 and `string.byte` 2.02. Four workloads are faster than C:
+`string.format` 0.56, string comparison 0.69, `string.upper` 0.92 and the generic loop 0.95.
 
 ## The rest of the suite
 
