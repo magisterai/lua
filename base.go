@@ -69,13 +69,9 @@ func baseNext(call CallContext) (int, error) {
 func basePairs(call CallContext) (int, error) {
 	table := call.Argument(0)
 	if handler := call.thread.handler(table, eventPairs); handler.Kind() != NilKind {
-		arguments, destination := [1]Value{table}, [3]Value{}
-		results, err := call.Call(handler, arguments[:], destination[:0])
-		if err != nil {
-			return 0, err
-		}
-		copy(destination[:], results[:min(len(results), 3)])
-		return call.setResults(destination[:]...)
+		// the handler's first four results are the call's: the fourth is a value to close when
+		// the loop ends.
+		return call.continueWith(handler, 1, 4)
 	}
 	if call.argumentCount == 0 {
 		return 0, call.ArgumentError(0, "value expected")
@@ -126,6 +122,17 @@ func (call CallContext) argument(index int) Value {
 		return Nil()
 	}
 	return call.thread.stack[call.base+index]
+}
+
+// continueWith calls function with the first count arguments of this call, and makes its
+// results, adjusted to expected of them unless that is negative, the results of this call.
+func (call CallContext) continueWith(function Value, count, expected int) (int, error) {
+	thread := call.thread
+	thread.frames[len(thread.frames)-1].continuation = continuationResultsWaiting
+	if err := thread.enter(function, nil, call.base, count, call.base, expected, false); err != nil {
+		return 0, err
+	}
+	return 0, errContinueCall
 }
 
 func baseProtectedCall(call CallContext) (int, error) {

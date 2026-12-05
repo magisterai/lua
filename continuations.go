@@ -12,6 +12,10 @@ const (
 	// an xpcall frame waits for its callee as a pcall frame does. its second slot holds the
 	// message handler, which is called where an error is raised, before anything is unwound.
 	continuationHandledWaiting
+	// a host frame that waits for a function it called in its own place, and returns that
+	// function's results as its own: pairs with a __pairs handler, and dofile. the callee is a
+	// frame like any other, so it can yield where a callback of a host function cannot.
+	continuationResultsWaiting
 )
 
 func (thread *executionThread) finish(start, count, boundary int) (bool, int, int) {
@@ -40,6 +44,9 @@ func (thread *executionThread) finish(start, count, boundary int) (bool, int, in
 	case continuationProtectedWaiting, continuationHandledWaiting:
 		thread.protectedDepth--
 		thread.stack[caller.base] = Boolean(true)
+		caller.top = int32(end - caller.base)
+		caller.continuation = continuationProtectedReady
+	case continuationResultsWaiting:
 		caller.top = int32(end - caller.base)
 		caller.continuation = continuationProtectedReady
 	case continuationComparison:
