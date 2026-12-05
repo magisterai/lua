@@ -53,11 +53,12 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   lines than C Lua gives them: a field access is on the line it begins on and a comparison on its operator's,
   where C Lua uses the line of the last token. An error in the middle of such a statement, and a line hook,
   can therefore name a line one or two off. `db.lua` of the reference's tests stops on this.
-- **Limits on a function** are worded as the reference words them, without the token its messages end with.
-  Two differ in substance. A chain of operators or of field accesses, `a + b + c` or `a.b.c`, takes a register
-  and a level of nesting for each link, so one longer than 200 is refused; C Lua accepts any length.
-  `errors.lua` of the reference's tests stops on this. And a function may declare as many locals as it has
-  registers, 256, where C Lua refuses more than 200.
+- **Limits on a function** are the reference's and worded as it words them, though those the compiler finds,
+  on registers and upvalues, lack the token its messages end with. Nesting is refused near 200 levels in both,
+  not always at the same level, and here with `chunk has too many syntax levels` where C Lua 5.5 says
+  `C stack overflow`. A chain of operators that group to the right, `a .. b .. c` or `a ^ b ^ c`, is nesting;
+  one that groups to the left, or a chain of field accesses, is as long as the program likes, up to 65,536
+  links.
 - **Tracebacks for a host.** A script takes a traceback with `xpcall` and `debug.traceback`. An error that
   reaches the host carries one position, not a stack, and the host has no message handler of its own to set.
 

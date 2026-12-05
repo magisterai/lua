@@ -241,11 +241,11 @@ func TestStackGrowthCollectsBeforeRefusing(test *testing.T) {
 		return values, err, state
 	}
 	unpaced := func(state *State) { state.collection.threshold = 1 << 60 }
-	values, err, state := run("1500", unpaced)
-	requireResults(test, values, []Value{Integer(1500)}, err)
+	values, err, state := run("1700", unpaced)
+	requireResults(test, values, []Value{Integer(1700)}, err)
 	verifyHeap(test, state)
 
-	_, err, _ = run("1500", func(state *State) {
+	_, err, _ = run("1700", func(state *State) {
 		unpaced(state)
 		if err := state.SetAutomaticCollection(false); err != nil {
 			test.Fatal(err)

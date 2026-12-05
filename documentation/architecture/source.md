@@ -131,7 +131,9 @@ the compiler and verifier do not depend on the runtime's value-tag encoding. Ver
 nil/boolean payloads and constants that mix text with a scalar payload.
 
 The compiler currently prioritizes transparent code generation. Local operands can refer directly to their
-registers; other operands are materialized when needed. Single fixed returns can read an operand register directly.
+registers; other operands are materialized when needed. The operand an instruction evaluates first is computed
+in the register its result goes to, unless that is a local's, so a chain such as `a + b + c + d` or `a.b.c.d`
+takes one register however long it is. Single fixed returns can read an operand register directly.
 Small literal right operands use direct constant-pool indices for addition and table lookup. Comparison branches
 combine comparison and control flow, with a second word for the full branch displacement. Constant indices above
 255 fall back to ordinary register operands, preserving the full 65,536-entry constant pool.
@@ -164,7 +166,7 @@ A loop's control variable is read-only, as Lua 5.5 specifies: assigning to it is
 Unicode escapes currently accept Unicode scalar values, excluding Lua's extended
 nonstandard UTF-8 range. String ordering uses byte order, without locale configuration.
 
-Limits are 1 MiB per source input, 200 syntax/expression nesting levels, 256 registers and 255 captures per function,
+Limits are 1 MiB per source input, 200 levels of nesting, 256 registers and 255 captures per function,
 65,536 routines/constants, and 255 fixed operands for the three-operand instructions. The final expanded table-list
 field must start at an array index representable by its eight-bit operand. These are implementation limits, not
 claims about C Lua's limits. Execution retains the configured instruction and frame budgets.

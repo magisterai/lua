@@ -189,8 +189,9 @@ func TestSourceDiagnostics(test *testing.T) {
 		"local f=function(...) return ... end()", "global x <close>", "local x <unknown> = 1",
 		"global x; y = 1", "local x <const> = 1; x = 2", "goto skip; local x; ::skip:: x = 1",
 		"return " + strings.Repeat("(", 300) + "1" + strings.Repeat(")", 300),
-		"return " + strings.Repeat("1+", 300) + "1",
-		"while true do local value=" + strings.Repeat("1+", 300) + "1 end",
+		"return " + strings.Repeat("1+", 70_000) + "1",
+		"return x" + strings.Repeat(".x", 70_000),
+		"return 1" + strings.Repeat("..1", 300),
 	} {
 		if _, err := Compile("invalid.lua", source); err == nil {
 			test.Errorf("accepted invalid or unsupported source: %s", source)

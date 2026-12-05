@@ -5,9 +5,11 @@ import (
 	"magisterai/lua/internal/syntax"
 )
 
-// maximumExpressionDepth bounds how deep the compiler goes into one expression. a chain such
-// as a + b + c is a tree as deep as it is long, so this is also the longest chain.
-const maximumExpressionDepth = 200
+// maximumExpressionDepth bounds how deep the compiler goes into one expression. the parser
+// already refuses nesting a person could write, so what reaches this is a chain: a + b + c, or
+// a.b.c, which is a tree as deep as it is long and which the reference accepts at any length.
+// each level is a few go calls, so the bound is on what compiling may take of the go stack.
+const maximumExpressionDepth = 1 << 16
 
 func multipleResults(expression syntax.Expression) bool {
 	switch expression.(type) {
@@ -72,7 +74,7 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 			compiler.operation(bytecode.VarargIndex, destination, compiler.operand(expression.Key), 0, at)
 			break
 		}
-		table := compiler.operand(expression.Table)
+		table := compiler.firstOperand(expression.Table, destination)
 		if key, constant := compiler.smallConstant(expression.Key); constant {
 			compiler.operation(bytecode.GetTableConstant, destination, table, key, at)
 		} else {
@@ -136,7 +138,7 @@ func (compiler *functionCompiler) binary(expression *syntax.Binary, destination 
 		}
 		return
 	}
-	left := compiler.operand(expression.Left)
+	left := compiler.firstOperand(expression.Left, destination)
 	if expression.Operator == syntax.Add {
 		if right, constant := compiler.smallConstant(expression.Right); constant {
 			compiler.operation(bytecode.AddConstant, destination, left, right, at)
@@ -176,6 +178,20 @@ func (compiler *functionCompiler) operand(expression syntax.Expression) int {
 	register := compiler.reserve(1, expression.Position())
 	compiler.expression(expression, register, 1)
 	return register
+}
+
+// firstOperand is operand for the operand an instruction evaluates first, which may be computed
+// where the instruction's result goes: nothing evaluated after it can read that register, unless
+// it is a local's. a chain then takes one register however long it is, as in the reference.
+func (compiler *functionCompiler) firstOperand(expression syntax.Expression, destination int) int {
+	if register, local := compiler.localRegister(expression); local {
+		return register
+	}
+	if compiler.localDestination(destination) {
+		return compiler.operand(expression)
+	}
+	compiler.expression(expression, destination, 1)
+	return destination
 }
 
 func (compiler *functionCompiler) table(table *syntax.Table, destination int) {

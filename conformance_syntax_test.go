@@ -1,5 +1,7 @@
 package lua
 
+import "strings"
+
 func init() {
 	var chunks []string
 	for _, source := range []string{
@@ -97,6 +99,58 @@ func init() {
 			return f, m:find("too many returns (limit is 255) in function at line 1", 1, true) ~= nil`,
 		`return #{load("return 10" .. string.rep(",10", 253))()}`,
 	}
+	// a chain of operators that group to the left, or of field accesses, is as long as the
+	// program likes: it takes one register. the reference stops deep nesting near 200 levels and
+	// so does this runtime, not always at the same level, so only chains are compared.
+	const run = `local function run(source)
+				local f, m = load(source)
+				if not f then return (m:gsub("^.-:%d+: ", ""):gsub(" near .*", "")) end
+				return f()
+			end
+			`
+	chains := []string{
+		`return run("local a = 2 return " .. ("a+"):rep(COUNT) .. "a")`,
+		`return run("local t = {v = 'v'} t.t = t return t" .. (".t"):rep(COUNT) .. ".v")`,
+		`return run("local a = 1 return " .. ("a*"):rep(COUNT) .. "1 == 1")`,
+		`return run("local a = true return " .. ("a and "):rep(COUNT) .. "'last'")`,
+		`return run("local a = false return " .. ("a or "):rep(COUNT) .. "'last'")`,
+		`return run("local t = {} t[1] = t return #t" .. ("[1]"):rep(COUNT))`,
+		`return run("x = 3 return " .. ("x-"):rep(COUNT) .. "x")`,
+		`return run("local a = 1 return " .. ("a<<0|"):rep(COUNT) .. "a")`,
+		`return run("local a = 5 a = " .. ("a//1+"):rep(COUNT) .. "a return a")`,
+		`local source = "local t = setmetatable({}, {__index = function(t, k) return t end}) return t"
+			return run(source .. (".k"):rep(COUNT) .. " == t")`,
+	}
+	for _, count := range []string{"150", "250", "300", "5000"} {
+		for _, chain := range chains {
+			conformanceSources["limits of a statement"] = append(conformanceSources["limits of a statement"],
+				run+strings.ReplaceAll(chain, "COUNT", count))
+		}
+	}
+	// an operand computed where the result goes must not be read again by what follows it.
+	conformanceSources["limits of a statement"] = append(conformanceSources["limits of a statement"],
+		`local x, y = 5, 7; x = x * 2 + x; y = y - 1 - y; return x, y`,
+		`local u = {n = 1}; u = u.n + u.n; local v = {w = {z = 3}}; v = v.w.z + #v.w; return u, v`,
+		`local function f(p, q) p = p + q + p; q = q .. p .. q; return p, q end; return f(1, 2)`,
+		`local c = {}; c.c = c; c = c.c.c.c == c; local d = {e = {5}}; d = d.e[1] + d.e[1] * d.e[1]; return c, d`,
+		`local t = {1, 2, 3}; local i = 1; i = t[i] + t[i + 1] + t[i + 2] + i; return i`,
+		`local a = {b = {c = function(self, n) return n + 1 end}}; return a.b.c(a.b, 1) + a.b.c(a.b, 2) + a.b:c(3)`,
+	)
+	conformanceSources["limits of a statement"] = append(conformanceSources["limits of a statement"],
+		`local code = {}
+			for index = 1, 1000 do code[index] = "global x" .. index end
+			code[#code + 1] = "return x990"
+			x990 = 11
+			return load(table.concat(code, ";"))()`,
+		`local names = {}
+			for index = 1, 127 do names[index] = "a" .. index end
+			local outer = table.concat(names, ",")
+			local source = "local function one()\n local " .. outer .. ",b,c\n local function two()\n local " ..
+				outer:gsub("a", "d") .. ",e\n function three() return b+c+e+" .. outer:gsub(",", "+") .. "+" ..
+				outer:gsub("a", "d"):gsub(",", "+") .. "\n end end end"
+			local f, m = load(source)
+			return f, (m:gsub("^.-:%d+: ", ""):gsub(" near .*", ""))`,
+	)
 }
 
 // quoteLua writes text as a Lua string literal that any byte survives.

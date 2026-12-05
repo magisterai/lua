@@ -48,7 +48,7 @@
 	"errors.lua": {
 		"passed": false,
 		"printed": 7,
-		"position": "errors.lua:768",
+		"position": "errors.lua:778",
 		"reason": "assertion failed!"
 	},
 	"events.lua": {
