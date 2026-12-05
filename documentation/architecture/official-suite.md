@@ -29,7 +29,7 @@ Twelve files of 26 finish: `big.lua`, `bitwise.lua`, `calls.lua`, `code.lua`, `c
 | Cause | Files | Kind |
 | --- | --- | --- |
 | `io`, `os` | attrib, cstack, errors, events, files, locals, nextvar, sort, strings | missing libraries |
-| Debug hooks | db | missing functions |
+| Lines within a statement that spans several | db | difference |
 | A coroutine closing itself from a host callback | coroutine | missing |
 | The iterator of `gmatch` has no upvalue | closure | difference |
 | Equal strings are one object | literals, pm | difference, deliberate |

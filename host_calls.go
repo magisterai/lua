@@ -200,6 +200,12 @@ func (thread *executionThread) advanceHost(boundary int) (done bool, start, coun
 	if count < 0 || count > MaximumCallValues || frame.base+count > thread.stackTop {
 		return false, 0, 0, errors.New("host returned invalid result count")
 	}
+	if thread.hook.mask != 0 {
+		if err := thread.hostReturned(); err != nil {
+			return false, 0, 0, err
+		}
+		frame = &thread.frames[position]
+	}
 	done, start, count = thread.finish(frame.base, count, boundary)
 	return done, start, count, nil
 }

@@ -99,12 +99,17 @@ func (thread *executionThread) exhaustion() error {
 		thread.suspended = 0
 		if thread.stackExhausted {
 			thread.stackExhausted, thread.remaining = false, suspended
+			thread.armHook()
 			return thread.overflowAtCaller()
 		}
 		if thread.memoryError() == nil || thread.reclaim() && thread.memoryError() == nil {
 			thread.remaining = suspended
+			thread.armHook()
 			return errResume
 		}
+	}
+	if hook := &thread.hook; hook.mask != 0 && !hook.running {
+		return thread.stopForHook()
 	}
 	if err := thread.memoryError(); err != nil {
 		return err
@@ -112,7 +117,12 @@ func (thread *executionThread) exhaustion() error {
 	return ErrInstructionLimit
 }
 
+// suspend sets the budget aside, so that the thread stops before its next instruction and finds
+// out why. a hooked thread that has used its slice still has its reserve to set aside.
 func (thread *executionThread) suspend() {
+	if thread.remaining == 0 && thread.hook.armed {
+		thread.disarmHook()
+	}
 	if thread.remaining != 0 {
 		thread.suspended, thread.remaining = thread.remaining, 0
 	}

@@ -2,7 +2,7 @@ package lua
 
 import "strings"
 
-// Debug is the debug library, the table "debug", without hooks. its functions read and change
+// Debug is the debug library, the table "debug". its functions read and change
 // what a script is otherwise kept from: the variables of running functions, the upvalues of any
 // function, and the metatable of any value. a host that does not trust a script leaves it out.
 var Debug = Library{name: "debug", open: func(state *State, members, _ Value) error {
@@ -12,6 +12,7 @@ var Debug = Library{name: "debug", open: func(state *State, members, _ Value) er
 		"upvalueid": debugUpvalueID, "upvaluejoin": debugUpvalueJoin, "getmetatable": debugGetMetatable,
 		"setmetatable": debugSetMetatable, "getregistry": debugGetRegistry,
 		"getuservalue": debugGetUserValue, "setuservalue": debugSetUserValue,
+		"sethook": debugSetHook, "gethook": debugGetHook,
 	})
 }}
 

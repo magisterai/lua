@@ -1,9 +1,9 @@
 # Debug library
 
-Listing `lua.Debug` in an environment installs `debug` with `getinfo`, `getlocal`, `getmetatable`,
-`getregistry`, `getupvalue`, `getuservalue`, `setlocal`, `setmetatable`, `setupvalue`, `setuservalue`,
-`traceback`, `upvalueid`, and `upvaluejoin`. Hooks are not there yet; see [TODO.md](../../TODO.md). Results were
-compared with C Lua 5.5.1 case by case; see [conformance](core-language.md#conformance).
+Listing `lua.Debug` in an environment installs `debug` with `gethook`, `getinfo`, `getlocal`, `getmetatable`,
+`getregistry`, `getupvalue`, `getuservalue`, `sethook`, `setlocal`, `setmetatable`, `setupvalue`,
+`setuservalue`, `traceback`, `upvalueid`, and `upvaluejoin`. Results were compared with C Lua 5.5.1 case by
+case; see [conformance](core-language.md#conformance).
 
 The library reads and changes what a script is otherwise kept from: the variables of running functions, the
 upvalues of any function, and the metatable of any value. A host that does not trust a script leaves it out of
@@ -65,9 +65,40 @@ with no integer value asks the number metatable for a handler before it fails.
 given to `xpcall` as the message handler, which is called while the functions that failed are still on the
 stack; see [message handlers](continuations.md#message-handlers).
 
+## Hooks
+
+A hook is a function called as a thread runs: when a function is called or returns, when execution reaches a
+new line, and every so many instructions. Each thread has its own, and a coroutine starts with that of the
+thread that made it.
+
+**The interpreter loop has no check for hooks.** A thread already stops when its instruction budget is spent,
+which the loop must test on every instruction. A thread with a hook is handed its budget a slice at a time and
+the rest is kept in reserve: one instruction for the events that depend on where execution is, and the count
+for a hook that only counts. When the slice is spent the thread stops as if out of budget, the hook is called
+for whatever is due there, and the thread goes on with another slice. A thread without a hook never takes
+this path, and the budget a script is charged is the same with a hook as without, plus what the hook function
+itself runs.
+
+- **Call** is given at the first instruction of a function, and for a host function before it runs. A frame
+  remembers that it was announced, so a loop back to a function's first instruction is not a second call.
+- **Return** is given before a function's return instruction, and for a host function when it has returned.
+  A tail call gives `tail call` for the new function and no return for the one it replaces.
+- **Line** is given when the line changes, at each backward jump, and on entering a function, as in C Lua. A
+  return into a caller is not a new line.
+- **Count** is given when that many instructions have been charged since the last one.
+
+The hook function runs as a nested call with the thread's whole budget, and is not itself hooked. An error it
+raises is an error of the code it interrupted. While it runs, level 2 is the function the event is about, at
+the instruction it is about to run.
+
 ## Differences from C Lua
 
-- **No hooks.** `sethook` and `gethook` are absent, and so is the interactive `debug.debug`.
+- **A statement that spans lines** may give its line events on other lines. C Lua places an instruction on the
+  line of the last token read when it was made; here an instruction is on the line where its expression or
+  statement begins, except for operators, calls and returns. The same holds for the line of an error raised in
+  the middle of such a statement.
+- **Count events** fall where this runtime's instructions do, which are not C Lua's.
+- **No `debug.debug`**, which reads commands from a terminal.
 - **A constant local is listed.** C Lua gives a `<const>` local initialized with a constant no register, so
   `getlocal` does not list it there.
 - **A generic loop has two hidden variables, or three when it has a closing value.** C Lua always has three.

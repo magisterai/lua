@@ -34,8 +34,11 @@ func (thread *executionThread) calledAs(index int) (kind, name string) {
 	if index+1 == thread.finalizing {
 		return "metamethod", "__gc"
 	}
-	if thread.frames[index].closer {
+	if thread.frames[index].marks&frameCloser != 0 {
 		return "metamethod", "close"
+	}
+	if index+1 == thread.hook.frame {
+		return "hook", "?"
 	}
 	if index <= 0 || thread.frames[index].tail {
 		return "", ""

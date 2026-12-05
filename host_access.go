@@ -195,7 +195,7 @@ func (call CallContext) Budget() uint64 {
 	if !call.active() {
 		return 0
 	}
-	return call.thread.remaining
+	return call.thread.budget()
 }
 
 // Spend charges work a host function does to the instruction budget, in instructions. A function
@@ -261,6 +261,13 @@ func (thread *executionThread) spend(bytes int) error {
 // spendSlowly is the rest of spend, kept apart so that the usual case inlines into every
 // library function.
 func (thread *executionThread) spendSlowly(cost uint64) error {
+	if thread.hook.armed {
+		// a hooked thread holds a slice of its budget: the charge is against all of it.
+		thread.disarmHook()
+		err := thread.spendSlowly(cost)
+		thread.armHook()
+		return err
+	}
 	if thread.suspended != 0 {
 		// stack growth past the memory limit set the budget aside. a library function is where
 		// that is noticed when the growth was its own, for the results it is producing.

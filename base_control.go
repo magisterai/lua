@@ -135,7 +135,9 @@ func (call CallContext) loadChunk(source, name, mode string, environment Value) 
 	}
 	// compiling is work the instruction budget would not otherwise see.
 	if cost := uint64(len(source)); cost >= thread.remaining {
-		return Nil(), "", ErrInstructionLimit
+		if err := thread.spendSlowly(cost); err != nil {
+			return Nil(), "", err
+		}
 	} else {
 		thread.remaining -= cost
 	}

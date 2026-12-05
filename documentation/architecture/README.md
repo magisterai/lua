@@ -17,6 +17,7 @@ program can expect and does not get is listed in [what is missing](../../TODO.md
 | Coroutines, scopes, overflow | `coroutines.go`, `closing.go`, `stack_overflow.go`, `vararg_tables.go` |
 | Memory and collection | `memory.go`, `collection.go`, `incremental.go`, `collection_*.go`, `finalizers.go` |
 | The libraries | `base*.go`, `coroutine_library.go`, `debug_*.go`, `package_library.go`; package `library` for four |
+| Hooks | `debug_hooks.go`, and where the budget runs out in `memory.go` |
 | Source to instructions | `internal/syntax`, `internal/compiler`, `internal/bytecode` |
 
 Three ideas recur. A rule is written once: the interpreter applies a small inlined form of it and the complete
@@ -85,9 +86,9 @@ Records of the reviews that shaped it, kept as they were written:
 ## Conformance boundaries
 
 The language and the base, string, table, math, utf8, coroutine, debug and package libraries are complete apart
-from the points in [what is missing](../../TODO.md). Every run compares 1,917 chunks with the results C Lua 5.5.1 gave
+from the points in [what is missing](../../TODO.md). Every run compares 1,939 chunks with the results C Lua 5.5.1 gave
 for them, and twelve of the 26 files of [C Lua's own suite](official-suite.md) finish. The larger things absent
-are the io and os libraries and debug hooks.
+are the io and os libraries.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,
 debug observability, and `__close` must remain correct when faster paths are introduced. Coroutine state belongs

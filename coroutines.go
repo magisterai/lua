@@ -56,6 +56,11 @@ func (state *State) newCoroutine(function Value) Value {
 	thread := &executionThread{
 		State: state, frameLimit: state.thread.configuredFrameLimit(), marking: state.thread.marking,
 	}
+	// a coroutine starts with the hook of the thread that made it, as in the reference.
+	if creator := state.current; creator != nil && creator.hook.mask != 0 {
+		thread.hook = hookState{function: creator.hook.function, mask: creator.hook.mask, count: creator.hook.count,
+			countdown: creator.hook.count}
+	}
 	state.charge(coroutineOverheadBytes)
 	value := state.coroutines.allocate(coroutineObject{thread: thread, function: function}, ThreadKind, state.owner)
 	thread.self = value
@@ -114,9 +119,9 @@ func (thread *executionThread) resume(target Value, arguments, count int) (start
 		coroutine.function = Nil()
 		child.resizeStack(count)
 		copy(child.stack[:count], thread.stack[arguments:arguments+count])
-		child.remaining = thread.remaining
+		thread.lendBudget(child)
 		if err := child.enter(function, nil, 0, count, 0, -1, true); err != nil {
-			thread.remaining = child.remaining
+			thread.takeBudget(child)
 			return 0, 0, thread.finishResume(coroutine, child, err)
 		}
 	} else {
@@ -125,7 +130,7 @@ func (thread *executionThread) resume(target Value, arguments, count int) (start
 		child.resizeStack(max(child.stackTop, frame.base+count))
 		copy(child.stack[frame.base:frame.base+count], thread.stack[arguments:arguments+count])
 		frame.top, frame.continuation = int32(count), continuationProtectedReady
-		child.remaining = thread.remaining
+		thread.lendBudget(child)
 	}
 	previous := thread.State.current
 	if own := thread.coroutine(thread.self); own != nil {
@@ -140,7 +145,7 @@ func (thread *executionThread) resume(target Value, arguments, count int) (start
 	if own := thread.coroutine(thread.self); own != nil {
 		own.status = coroutineRunning
 	}
-	thread.remaining = child.remaining
+	thread.takeBudget(child)
 	if err == errYield {
 		coroutine.status = coroutineSuspended
 		return child.transferBase, child.transferCount, nil
@@ -211,12 +216,13 @@ func (thread *executionThread) closeCoroutine(coroutine *coroutineObject,
 		coroutine.closing = true
 		defer func() { coroutine.closing = false }()
 		previous := thread.State.current
-		child.remaining, child.interrupted, child.boundary = thread.remaining, nil, len(child.frames)
+		thread.lendBudget(child)
+		child.interrupted, child.boundary = nil, len(child.frames)
 		child.resumeDepth = thread.resumeDepth + 1
 		child.resumer, thread.State.current = thread, child
 		closed, err := child.closeOnError(0, failure)
 		child.resumer, thread.State.current, child.boundary = nil, previous, 0
-		thread.remaining = child.remaining
+		thread.takeBudget(child)
 		if err != nil {
 			thread.interrupted = err
 			child.retire()

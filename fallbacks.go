@@ -28,20 +28,22 @@ func (thread *executionThread) rescue(frame *callFrame, cause error) error {
 		// every register is written back, so lua can be called here. the instruction has not
 		// allocated yet and runs again afterwards.
 		frame.instruction--
+		thread.hook.again = thread.hook.mask != 0
 		if err := thread.runQueuedFinalizers(); err != nil {
 			return err
 		}
 		return errResume
 	}
-	if cause == ErrMemoryLimit && thread.reclaimed != thread.remaining+1 && thread.reclaim() {
+	if cause == ErrMemoryLimit && thread.reclaimed != thread.budget()+1 && thread.reclaim() {
 		// every live value is reachable here, so a full collection is safe. if it brought the
 		// charge under the limit the instruction runs again; if that fails again immediately,
 		// the memory it needs is live and the limit stands.
 		if thread.memoryError() != nil {
 			return cause
 		}
-		thread.reclaimed = thread.remaining
+		thread.reclaimed = thread.budget()
 		frame.instruction--
+		thread.hook.again = thread.hook.mask != 0
 		return errResume
 	}
 	return thread.completeInstruction(frame, cause)

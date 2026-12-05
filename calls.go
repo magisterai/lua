@@ -29,9 +29,9 @@ type callFrame struct {
 	tail bool
 	// extraArguments is how many values __call handlers put before the arguments.
 	extraArguments uint8
-	// closer says the frame is a __close handler run at the end of a scope. the instruction that
-	// ends the scope is stepped back to run again, so it is not where a caller's usually is.
-	closer bool
+	// marks says that the frame is a __close handler run at the end of a scope, whose caller is
+	// stepped back to run its instruction again, and that a hook has been told of the call.
+	marks uint8
 }
 
 // HostFunction writes results through CallContext and returns their count.
@@ -165,6 +165,8 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 		thread.executing = true
 		thread.remaining, thread.suspended, thread.stackExhausted = thread.instructionLimit, 0, false
 		thread.interrupted = nil
+		thread.hook.slice, thread.hook.reserve, thread.hook.armed = 0, 0, false
+		thread.armHook()
 	}
 	activation, roots := thread.activeHost, len(thread.hostRoots)
 	pending, boundary, protected := thread.pendingFailure, thread.boundary, thread.protectedDepth
@@ -253,7 +255,7 @@ func (thread *executionThread) growStack(required int) {
 	}
 	thread.stack = append(thread.stack, make([]Value, required-len(thread.stack))...)
 	thread.charge((cap(thread.stack) - before) * valueBytes)
-	if required > thread.stackValueLimit()+registerWindow && thread.remaining != 0 {
+	if required > thread.stackValueLimit()+registerWindow && thread.budget() != 0 {
 		thread.stackExhausted = true
 		thread.suspend()
 	} else if thread.memoryError() != nil {

@@ -23,9 +23,8 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   in the last bit.
 - **os**, **io**: not implemented. A state reads no files and no clock; any part of these that is added must be
   opt-in for the embedder.
-- **debug**: no hooks (`sethook`, `gethook`) and no interactive `debug.debug`. The few places where a listing
-  of locals or of lines differs from C Lua's are in
-  [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
+- **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from
+  C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no C modules, so `package.cpath` is empty and `package.loadlib` says there are none. `require`
   reads a module's file through a function the host supplies, and without one finds only what is preloaded.
 
@@ -47,6 +46,10 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **Order of compile errors.** Messages follow C Lua's wording. But an error about meaning (assigning to a
   constant, a `goto` without a label) is found only after the whole chunk has parsed, so a chunk with such an
   error followed by a syntax error reports the syntax error; C Lua reports whichever comes first.
+- **Lines within a statement.** A statement that spans several lines has some of its instructions on other
+  lines than C Lua gives them: a field access is on the line it begins on and a comparison on its operator's,
+  where C Lua uses the line of the last token. An error in the middle of such a statement, and a line hook,
+  can therefore name a line one or two off. `db.lua` of the reference's tests stops on this.
 - **Limits on a function** (registers, captured variables, nesting) are reported in this runtime's own words.
   The limit on the values of a `return` is the reference's, without the token its message ends with.
 - **Tracebacks for a host.** A script takes a traceback with `xpcall` and `debug.traceback`. An error that
@@ -108,9 +111,10 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   libraries through a hook, as the benchmarks that use strings do.
 - **String methods are the state's, not an environment's.** A string has the methods of the string library
   opened last, so two environments of one state that list different parts of it share one set.
-- The debug library is checked by tests and against C Lua, not by benchmarks: the frames it reads gained three
-  bytes that were spare, a tail call and a `__call` chain each store one of them, and `xpcall` no longer keeps
-  a second continuation.
+- The debug library, userdata, require and coroutines from the host are checked by tests and against C Lua,
+  not by benchmarks: the frames gained three bytes that were spare, a tail call and a `__call` chain each store
+  one of them, `xpcall` no longer keeps a second continuation, and the general path of a host call tests
+  whether a hook is set.
 - `execution.go` is one function and stands at 514 lines against the 500-line target. Shortening it changes the
   hottest code in the runtime, so it waits for a measured change.
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.

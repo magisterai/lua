@@ -46,8 +46,8 @@
 	"db.lua": {
 		"passed": false,
 		"printed": 1,
-		"position": "db.lua:16",
-		"reason": "attempt to call a nil value (field 'gethook')"
+		"position": "db.lua:25",
+		"reason": "wrong trace!!"
 	},
 	"errors.lua": {
 		"passed": false,

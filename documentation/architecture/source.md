@@ -154,7 +154,7 @@ Source benchmarks intentionally measure the emitted instructions rather than sub
 | Tables | Constructors, array/record/keyed fields, reads/writes, final list expansion |
 | Operators | Arithmetic including `^`, bitwise, comparisons, `and or not`, length, `..` |
 
-Current exclusions are explicit: the io, os and package libraries, and debug hooks. A loop's control variable
+Current exclusions are explicit: the io and os libraries. A loop's control variable
 is read-only, as Lua 5.5 specifies: assigning to it is a compile error.
 Unicode escapes currently accept Unicode scalar values, excluding Lua's extended
 nonstandard UTF-8 range. String ordering uses byte order, without locale configuration.

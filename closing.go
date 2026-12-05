@@ -37,7 +37,7 @@ func (thread *executionThread) closeScope(level int) error {
 	depth := len(thread.frames)
 	err := thread.callHandler(thread.handler(value, eventClose), thread.stackTop, 0, value, Nil())
 	if err == nil && len(thread.frames) > depth {
-		thread.frames[len(thread.frames)-1].closer = true
+		thread.frames[len(thread.frames)-1].marks |= frameCloser
 	}
 	if failure, failed := err.(*runtimeError); failed && failure.call {
 		// the instruction was stepped back, so the frame no longer says what was being called.
