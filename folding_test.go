@@ -34,6 +34,14 @@ func TestConstantExpressionsCompileToConstants(test *testing.T) {
 			test.Errorf("%s is not compiled as %s:\n%s\n%s", expression, constant, folded.Listing(), written.Listing())
 		}
 	}
+	// a const local whose value is known is that value wherever it is named, and nothing else.
+	named, _ := lua.Compile("folded.lua", "local t = ...\nlocal A <const> = 1 + 1\nlocal S <const> = 'name'\n"+
+		"local B <const> = A * 100\nreturn t[A], t[S], B + 1, function() return A, S end")
+	written, _ := lua.Compile("folded.lua", "local t = ...\n\n\n\n"+
+		"return t[2], t.name, 201, function() return 2, 'name' end")
+	if named.Listing() != written.Listing() {
+		test.Errorf("constants by name:\n%s\n%s", named.Listing(), written.Listing())
+	}
 	// a condition that is a constant is a jump or nothing, whatever it is made of.
 	whole, _ := lua.Compile("folded.lua", "if 1 + 1 then return 1 end while not true do end return 2")
 	plain, _ := lua.Compile("folded.lua", "if 2 then return 1 end while false do end return 2")

@@ -16,12 +16,14 @@ type Arithmetic func(operation bytecode.Operation, left, right bytecode.Constant
 // while it compiles: an error about a value then says what the reference says of it, and the
 // program is shorter. the literal it returns stands where the expression stood.
 func (compiler *functionCompiler) fold(expression syntax.Expression) syntax.Expression {
-	switch expression.(type) {
+	var constant bytecode.Constant
+	var folded bool
+	switch expression := expression.(type) {
+	case *syntax.Name:
+		constant, folded = compiler.fixed(expression.Text)
 	case *syntax.Unary, *syntax.Binary:
-	default:
-		return expression
+		constant, folded = compiler.numeral(expression)
 	}
-	constant, folded := compiler.numeral(expression)
 	if !folded {
 		return expression
 	}
@@ -29,14 +31,36 @@ func (compiler *functionCompiler) fold(expression syntax.Expression) syntax.Expr
 		At: expression.Position(), Last: expression.LastToken(), Next: expression.NextToken(),
 	}}
 	switch constant.Kind {
+	case bytecode.NilLiteral:
 	case bytecode.BooleanLiteral:
 		literal.Kind, literal.Boolean = syntax.BooleanLiteral, constant.Payload != 0
 	case bytecode.IntegerLiteral:
 		literal.Kind, literal.Integer = syntax.IntegerLiteral, int64(constant.Payload)
-	default:
+	case bytecode.FloatLiteral:
 		literal.Kind, literal.Float = syntax.FloatLiteral, math.Float64frombits(constant.Payload)
+	default:
+		literal.Kind, literal.Text = syntax.StringLiteral, constant.Text
 	}
 	return literal
+}
+
+// fixed is the value of a name that is a compile-time constant where it is written, in this
+// function or one around it. it resolves the name as declared does and changes nothing: a name
+// is looked at here before it is known whether anything will read it.
+func (compiler *functionCompiler) fixed(name string) (bytecode.Constant, bool) {
+	for ; compiler != nil; compiler = compiler.parent {
+		for position := len(compiler.locals) - 1; position >= 0; position-- {
+			local := &compiler.locals[position]
+			if local.name == name {
+				// any other declaration of the name, a global one too, hides a constant.
+				return local.value, local.fixed
+			}
+		}
+		if _, captured := compiler.captureNames[name]; captured {
+			break
+		}
+	}
+	return bytecode.Constant{}, false
 }
 
 // numeral is the number an expression is known to be while compiling: a numeric literal, or an
@@ -52,6 +76,9 @@ func (compiler *functionCompiler) numeral(expression syntax.Expression) (bytecod
 			return literalConstant(expression), true
 		}
 		return bytecode.Constant{}, false
+	case *syntax.Name:
+		constant, known := compiler.fixed(expression.Text)
+		return constant, known && (constant.Kind == bytecode.IntegerLiteral || constant.Kind == bytecode.FloatLiteral)
 	case *syntax.Unary, *syntax.Binary:
 	default:
 		return bytecode.Constant{}, false

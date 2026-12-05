@@ -26,6 +26,10 @@ type localBinding struct {
 	virtual bool
 	closing bool
 	global  bool
+	// fixed marks a compile-time constant: the name stands for value wherever it is written,
+	// and owns no register.
+	fixed bool
+	value bytecode.Constant
 }
 
 type variableBinding struct {

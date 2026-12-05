@@ -78,7 +78,7 @@ An optional differential test runs the same source against an explicitly selecte
 LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v . ./library
 ```
 
-The ordinary suite requires no downloaded reference interpreter: the results C Lua gave for its 2,336 chunks are
+The ordinary suite requires no downloaded reference interpreter: the results C Lua gave for its 2,360 chunks are
 kept in the `testdata/conformance.json` of the root package and of `library`, and every run is compared with them.
 
 An optional [four-engine comparison](tools/reference/README.md) compiles the same workloads in this runtime,

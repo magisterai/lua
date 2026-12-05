@@ -57,8 +57,17 @@ func (program *Program) Extract(root int) *Program {
 // error messages read: names, positions and the source.
 func (program *Program) Encode(strip bool) []byte {
 	chunk := []byte(chunkHeader)
+	// a string is written once, as one more than its length and its bytes. where it occurs
+	// again, a zero and its place among the strings written say which it is: the functions of
+	// a chunk name the same globals and fields, and share its constants.
+	written := map[string]int{}
 	text := func(value string) {
-		chunk = binary.AppendUvarint(chunk, uint64(len(value)))
+		if place, seen := written[value]; seen {
+			chunk = binary.AppendUvarint(append(chunk, 0), uint64(place))
+			return
+		}
+		written[value] = len(written)
+		chunk = binary.AppendUvarint(chunk, uint64(len(value))+1)
 		chunk = append(chunk, value...)
 	}
 	number := func(value int) { chunk = binary.AppendUvarint(chunk, uint64(value)) }
@@ -132,6 +141,8 @@ func (program *Program) Encode(strip bool) []byte {
 type chunkReader struct {
 	rest   []byte
 	failed bool
+	// texts are the strings read so far, which a later one may refer to.
+	texts []string
 }
 
 func (reader *chunkReader) number() int {
@@ -164,7 +175,22 @@ func (reader *chunkReader) bytes(count int) []byte {
 	return taken
 }
 
-func (reader *chunkReader) text() string { return string(reader.bytes(reader.number())) }
+func (reader *chunkReader) text() string {
+	length := reader.number()
+	if length == 0 {
+		place := reader.number()
+		if place >= len(reader.texts) {
+			reader.failed = true
+			return ""
+		}
+		return reader.texts[place]
+	}
+	text := string(reader.bytes(length - 1))
+	if !reader.failed {
+		reader.texts = append(reader.texts, text)
+	}
+	return text
+}
 
 func (reader *chunkReader) flag() bool {
 	taken := reader.bytes(1)

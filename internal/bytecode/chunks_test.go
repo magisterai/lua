@@ -57,6 +57,38 @@ func TestChunksRoundTrip(test *testing.T) {
 	}
 }
 
+// a string that several routines name is written once, and read back in each.
+func TestAChunkWritesEachStringOnce(test *testing.T) {
+	program, err := compiler.Compile("chunk.lua", `local function first() return sharedglobal.sharedfield end
+		local function second() return sharedglobal, "sharedfield", "" end
+		return first, second, sharedglobal`, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	program.ChunkName = "@chunk.lua"
+	encoded := program.Encode(false)
+	for _, text := range []string{"sharedglobal", "sharedfield", "_ENV", "@chunk.lua"} {
+		if count := bytes.Count(encoded, []byte(text)); count != 1 {
+			test.Errorf("%s is written %d times", text, count)
+		}
+	}
+	decoded, err := bytecode.Decode(encoded)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for index, routine := range decoded.Routines {
+		if !reflect.DeepEqual(routine.Constants, program.Routines[index].Constants) ||
+			!reflect.DeepEqual(routine.Captures, program.Routines[index].Captures) {
+			test.Fatalf("routine %d read back differs from the one written", index)
+		}
+	}
+	// a place among the strings that was never written is refused.
+	first := bytes.Index(encoded, []byte("@chunk.lua")) - 1
+	if _, err := bytecode.Decode(append(encoded[:first:first], 0, 9)); err == nil {
+		test.Fatal("a chunk that refers to a string it does not hold was read")
+	}
+}
+
 // a function taken out of its program is a program whose routines are that function's alone.
 func TestExtractRenumbersRoutines(test *testing.T) {
 	program, err := compiler.Compile("chunk.lua", chunkSource, nil)

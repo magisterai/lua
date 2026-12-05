@@ -184,8 +184,8 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`TestConformance` runs 2,336 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1 returned:
-1,591 about the language and the runtime's own libraries in the root package, and 745 about the libraries of package
+`TestConformance` runs 2,360 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1 returned:
+1,615 about the language and the runtime's own libraries in the root package, and 745 about the libraries of package
 `library`. The io and os chunks need a reference built for POSIX, which has pipes. Each package records the
 reference's results in its `testdata/conformance.json`, so the ordinary suite needs no interpreter. With
 `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1` rewrites
@@ -197,7 +197,3 @@ Go tests cover what a chunk cannot return: output, object names, the accounting 
 finalization under a collector step at every allocation, interruptions, and the host boundaries. Of 26 rules
 introduced here, removing any of 25 makes a test fail or hang. The exception is the check in stack marking that
 the frame above is the callee of the call being waited for; no compiled program was found that needs it.
-
-## Not implemented
-
-- Compile-time constants: a `<const>` local with a constant value is a variable here; see `TODO.md`.

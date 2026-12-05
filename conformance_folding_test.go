@@ -49,4 +49,71 @@ func init() {
 			debug.sethook()
 			return lines, x, y, z[2]`,
 	}
+	const constants = `local t = {}
+			local A <const> = 1 + 1
+			local S <const> = "name"
+			local N <const> = nil
+			local F <const> = false
+			local B <const> = A * 10
+			`
+	fixed := []string{
+		`local a, K <const> = t, 3
+			local X <const>, Y <const> = 1, 2
+			return A, S, N, F, B, a == t, K, X, Y, A == 2, A < 3, -A, ~A, not A, not N, (A), ((S)), A .. S`,
+		`return select(2, pcall(function() return t[A].x end))`, `return select(2, pcall(function() return t[S].x end))`,
+		`return select(2, pcall(function() return N.x end))`, `return select(2, pcall(function() return N() end))`,
+		`return select(2, pcall(function() return F.x end))`, `return select(2, pcall(function() return S.x.y end))`,
+		`return select(2, pcall(function() return A() end))`, `return select(2, pcall(function() return #A end))`,
+		`return select(2, pcall(function() return A .. {} end))`, `return select(2, pcall(function() return A + {} end))`,
+		`return select(2, pcall(function() return t[B + 400].x end))`,
+		`return select(2, pcall(function() local v <const> = t.nope; return v.x end))`,
+		`return load("local A <const> = 1; A = 2")`, `return load("local A <const> = 1; local function f() A = 2 end")`,
+		`return load("local A <const> = 1; A.b = 2") ~= nil, load("local A <const> = 1; function A.b() end") ~= nil`,
+		`return load("local A <const> = 1; goto done; local B <const> = 2; ::done:: return B")`,
+		`return load("local A <const>, B <const> = 1; return A, B")()`,
+		// a function within reads the constant and captures nothing.
+		`local function inner() return A + B, S, function() return B * A end end
+			local sum, text, deeper = inner()
+			return sum, text, deeper(), debug.getupvalue(inner, 1), debug.getupvalue(deeper, 1)`,
+		// a constant has no register, and is not among the variables a debugger lists.
+		`local first, K <const>, last = 1, 2, 3
+			local D <const> = 4
+			local names = ""
+			for index = 1, 20 do
+				local name = debug.getlocal(1, index)
+				if not name then break end
+				names = names .. name .. " "
+			end
+			return names, K, D`,
+		`local seen = ""
+			do
+				local A <const> = "inner"
+				local function shadow() return A end
+				seen = seen .. A .. shadow()
+				local A = 5
+				A = A + 1
+				seen = seen .. A
+			end
+			return seen, A`,
+		`local seen = ""
+			if F then seen = seen .. "f" elseif N then seen = seen .. "n" else seen = seen .. "else" end
+			while F do seen = seen .. "loop" end
+			repeat seen = seen .. "once" until A
+			return seen, F and 1 or 2, N or S, A and B`,
+		`local lines = ""
+			debug.sethook(function(_, line) lines = lines .. line .. " " end, "l")
+			local P <const> = 5
+			local Q <const> = P *
+				2
+			local r = Q
+			local s <const> = r
+			debug.sethook()
+			return lines, r, s`,
+		`local _ENV <const> = {tostring = tostring}
+			return tostring(_ENV ~= nil), x`,
+	}
+	for index := range fixed {
+		fixed[index] = constants + fixed[index]
+	}
+	conformanceSources["compile-time constants"] = fixed
 }

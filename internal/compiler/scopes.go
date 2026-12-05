@@ -13,6 +13,7 @@ const (
 	nameFree nameKind = iota
 	nameLocal
 	nameGlobal
+	nameConstant
 )
 
 // declaration is what the scopes in context say about a name. a name with no declaration of its
@@ -25,6 +26,8 @@ type declaration struct {
 	collective         bool
 	collectiveConstant bool
 	strict             bool
+	// value is what a compile-time constant stands for.
+	value bytecode.Constant
 }
 
 func (compiler *functionCompiler) declared(name string, capturing bool) declaration {
@@ -42,6 +45,9 @@ func (compiler *functionCompiler) declared(name string, capturing bool) declarat
 				result.kind, result.constant = nameGlobal, local.constant
 				return result
 			}
+		case local.name == name && local.fixed:
+			result.kind, result.value = nameConstant, local.value
+			return result
 		case local.name == name:
 			if local.virtual {
 				panic(&varargRetry{function: compiler})
@@ -78,6 +84,10 @@ func (compiler *functionCompiler) declared(name string, capturing bool) declarat
 		return result
 	case nameGlobal:
 		result.kind, result.constant = nameGlobal, outer.constant
+		return result
+	case nameConstant:
+		// a constant is the same constant in a function within, which captures nothing for it.
+		result.kind, result.value = nameConstant, outer.value
 		return result
 	}
 	if !result.collective {
@@ -126,8 +136,12 @@ func (compiler *functionCompiler) environment(name string, at syntax.Position) v
 
 func (compiler *functionCompiler) name(name string, destination int, at syntax.Position) {
 	found := compiler.declared(name, false)
-	if found.kind == nameLocal {
+	switch found.kind {
+	case nameLocal:
 		compiler.read(found.binding, destination, at)
+		return
+	case nameConstant:
+		compiler.constant(destination, found.value, at)
 		return
 	}
 	compiler.globalConstant(name, found, at)
@@ -146,8 +160,8 @@ func (compiler *functionCompiler) name(name string, destination int, at syntax.P
 // sit in the same list and own no register.
 func (compiler *functionCompiler) localDestination(register int) bool {
 	for position := len(compiler.locals) - 1; position >= 0; position-- {
-		if !compiler.locals[position].global {
-			return register <= compiler.locals[position].register
+		if local := &compiler.locals[position]; !local.global && !local.fixed {
+			return register <= local.register
 		}
 	}
 	return false
@@ -205,7 +219,7 @@ func (compiler *functionCompiler) declare(binding localBinding) {
 func (compiler *functionCompiler) release(firstLocal int) {
 	end := uint32(len(compiler.routine.Instructions))
 	for _, local := range compiler.locals[firstLocal:] {
-		if !local.global && local.register < 256 {
+		if !local.global && !local.fixed && local.register < 256 {
 			compiler.routine.Locals = append(compiler.routine.Locals, bytecode.LocalVariable{
 				Name: local.name, Register: uint8(local.register), Start: uint32(local.start), End: end,
 			})

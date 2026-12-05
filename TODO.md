@@ -40,11 +40,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Diagnostics
 
-- **Compile-time constants.** C Lua gives a `<const>` local initialized with a constant no register, and
-  uses the constant wherever the local is named. Here the local is a variable like any other, which shows in
-  error messages, where a failing `<const>` local is named and C Lua names nothing, and in `debug.getlocal`,
-  which lists it. [Constant expressions](documentation/architecture/source.md#constant-expressions) are
-  computed while compiling, as in C Lua.
 - **Order of compile errors.** Messages follow C Lua's wording. But an error about meaning (assigning to a
   constant, a `goto` without a label) is found only after the whole chunk has parsed, so a chunk with such an
   error followed by a syntax error reports the syntax error; C Lua reports whichever comes first.

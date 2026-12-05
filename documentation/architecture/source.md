@@ -173,6 +173,13 @@ The constant stands where the expression stood, so the instruction that loads it
 would be. An expression is as deep for this as for the instructions it would become, so a chain of constants
 past 65,536 links is refused as any chain is.
 
+**A `<const>` local whose value is known is a compile-time constant.** As in the reference, it is the last
+variable of a `local` statement that gives each variable one value, declared `<const>`, whose value is nil, a
+boolean, a number or a string once constant expressions are computed. Such a local has no register and no
+instruction: its name is the value wherever it is written, in functions within too, which capture nothing for
+it. A debugger does not list it, and an error about its value names no variable. `_ENV` is the one exception:
+declared this way it is still a variable, since it is where globals are looked up.
+
 One rule of naming came out of this. An error calls a key `'integer index'` only when it is an integer from 0
 to 255, the keys C Lua has an instruction for; any other number is `'?'`, where every integer was named.
 

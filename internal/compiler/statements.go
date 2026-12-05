@@ -27,9 +27,12 @@ func (compiler *functionCompiler) target(expression syntax.Expression) assignmen
 	at := expression.Position()
 	if name, ok := expression.(*syntax.Name); ok {
 		found := compiler.declared(name.Text, false)
-		if found.kind == nameLocal {
+		switch found.kind {
+		case nameLocal:
 			compiler.requireAssignable(name, found.binding)
 			return assignmentTarget{binding: found.binding}
+		case nameConstant:
+			compiler.requireAssignable(name, variableBinding{constant: true})
 		}
 		compiler.requireAssignable(name, variableBinding{constant: compiler.globalConstant(name.Text, found, at)})
 		environment := compiler.environment(name.Text, at)

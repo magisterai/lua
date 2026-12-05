@@ -80,7 +80,8 @@ interpreter instructions the compiler did not write. What is read is then checke
 
 The chunk begins with C Lua's own header for a 64-bit machine, which programs that inspect chunks look at, and
 what follows is this runtime's own form. Neither runtime reads the other's chunks. `State.Dump` and
-`lua.Undump` are the same two operations for a host.
+`lua.Undump` are the same two operations for a host. A string is written once however many functions of the
+chunk name it, as in C Lua 5.5, and referred to by its place after that.
 
 ## Limits
 
