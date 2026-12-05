@@ -28,22 +28,28 @@ allocator, two that need gigabytes, and two that are modules.
 
 ## Record
 
-Twenty-three files of 26 finish: `attrib.lua`, `big.lua`, `bitwise.lua`, `calls.lua`, `closure.lua`,
-`code.lua`, `constructs.lua`, `coroutine.lua`, `cstack.lua`, `db.lua`, `errors.lua`, `events.lua`, `files.lua`,
-`gc.lua`, `gengc.lua`, `goto.lua`, `locals.lua`, `math.lua`, `nextvar.lua`, `sort.lua`, `tpack.lua`, `utf8.lua`,
-and `vararg.lua`. The three that do not stop for one cause, which is deliberate:
+**All 26 files finish**, three of them with one assertion struck: `attrib.lua`, `big.lua`, `bitwise.lua`,
+`calls.lua`, `closure.lua`, `code.lua`, `constructs.lua`, `coroutine.lua`, `cstack.lua`, `db.lua`,
+`errors.lua`, `events.lua`, `files.lua`, `gc.lua`, `gengc.lua`, `goto.lua`, `literals.lua`, `locals.lua`,
+`math.lua`, `nextvar.lua`, `pm.lua`, `sort.lua`, `strings.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`.
+`errors.lua` alone checks about 250 error messages.
 
-| Cause | Files | Kind |
-| --- | --- | --- |
-| Equal strings are one object | literals, pm, strings | difference, deliberate |
+### The three assertions that are struck
 
-Each file stops at its first obstacle, so more may lie behind it. `errors.lua`, which finishes, checks about
-250 error messages.
+Every string is interned here, so equal strings are the same object, where C Lua keeps a string longer than
+40 bytes apart from its equals. Nothing but the `%p` format can tell, and three files use it to:
 
-`pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings,
-`literals.lua` where it checks that two long strings built apart are two objects, and `strings.lua` at the
-same check made with `string.format`. Every string is interned here, so equal strings are the same object.
-Nothing but `%p` can tell.
+| File | Line | What it checks |
+| --- | ---: | --- |
+| `literals.lua` | 233 | a long string built by concatenation is not the object of an equal literal |
+| `pm.lua` | 448 | `gsub` whose replacement function returns each match makes a new string |
+| `strings.lua` | 200 | two long strings made by `string.rep` are two objects |
+
+A file stops at its first obstacle, so for as long as these stopped their files, what came after was not
+run: little of `pm.lua`, which ends there, but most of `strings.lua`. The runner now makes a comment of each of
+these lines before it compiles the file, and fails if a file no longer has the line, so that the rest runs.
+That found one more difference, in `strings.lua`: `string.format("%F", 10)` was accepted, and is an invalid
+conversion in C Lua.
 
 ## Bugs it found
 

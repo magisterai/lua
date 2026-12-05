@@ -184,8 +184,8 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`TestConformance` runs 2,360 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1 returned:
-1,615 about the language and the runtime's own libraries in the root package, and 745 about the libraries of package
+`TestConformance` runs 2,361 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1 returned:
+1,615 about the language and the runtime's own libraries in the root package, and 746 about the libraries of package
 `library`. The io and os chunks need a reference built for POSIX, which has pipes. Each package records the
 reference's results in its `testdata/conformance.json`, so the ordinary suite needs no interpreter. With
 `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1` rewrites

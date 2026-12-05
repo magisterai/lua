@@ -88,8 +88,9 @@ Records of the reviews that shaped it, kept as they were written:
 ## Conformance boundaries
 
 The language and every standard library are complete apart from the points in [what is missing](../../TODO.md).
-Every run compares 2,360 chunks with the results C Lua 5.5.1 gave for them, and twenty-three of the 26 files of
-[C Lua's own suite](official-suite.md) finish.
+Every run compares 2,361 chunks with the results C Lua 5.5.1 gave for them, and all 26 files of
+[C Lua's own suite](official-suite.md) that are run finish, three with an assertion about string identity
+struck.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,
 debug observability, and `__close` must remain correct when faster paths are introduced. Coroutine state belongs

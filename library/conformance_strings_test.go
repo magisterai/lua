@@ -104,6 +104,7 @@ func init() {
 		message(`string.format()`), message(`string.format({})`),
 		message(`string.format("%d")`), message(`string.format("%d", 1.5)`),
 		message(`string.format("%d", "x")`), message(`string.format("%d", {})`), message(`string.format("%y", 1)`),
+		message(`string.format("%F", 1)`),
 		message(`string.format("%")`), message(`string.format("%", 1)`), message(`string.format("%s")`),
 		message(`string.format("%c", "x")`), message(`string.format("%q", {})`), message(`string.format("%5q", "x")`),
 		message(`string.format("%10.123f", 1)`),

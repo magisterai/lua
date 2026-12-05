@@ -47,6 +47,15 @@ var officialSuiteExcluded = map[string]string{
 	"bwcoercion.lua": "a module other files load", "memerr.lua": "tests the C allocator",
 }
 
+// officialSuiteStruck are assertions the runner strikes from a file before it runs it. each one
+// tests that two equal strings are two objects, which only the %p format can tell and which is
+// not so here, where every string is interned. struck, they let the rest of the file run.
+var officialSuiteStruck = map[string][]string{
+	"literals.lua": {`assert(sd == s1 and getadd(sd) ~= a1)`},
+	"pm.lua":       {`assert(r == s and string.format("%p", s) ~= string.format("%p", r))`},
+	"strings.lua":  {`assert(topointer(s1) ~= topointer(s2))`},
+}
+
 func officialSuitePath(test *testing.T) string {
 	directory := officialSuiteDirectory
 	if chosen := os.Getenv("LUA_TESTS"); chosen != "" {
@@ -60,11 +69,19 @@ func officialSuitePath(test *testing.T) string {
 
 // officialModule compiles one file of the suite as a function of the given environment.
 func officialModule(test *testing.T, state *State, environment Value, path string) (Value, error) {
-	source, err := os.ReadFile(path)
+	content, err := os.ReadFile(path)
 	if err != nil {
 		return Nil(), err
 	}
-	program, err := Compile(filepath.Base(path), string(source))
+	source := string(content)
+	for _, assertion := range officialSuiteStruck[filepath.Base(path)] {
+		if strings.Count(source, assertion) != 1 {
+			test.Fatalf("%s no longer has the one assertion that is struck from it: %s", path, assertion)
+		}
+		// the line stays, as a comment, so that every other line keeps its number.
+		source = strings.Replace(source, assertion, "-- "+assertion, 1)
+	}
+	program, err := Compile(filepath.Base(path), source)
 	if err != nil {
 		return Nil(), err
 	}

@@ -197,7 +197,7 @@ func formatted(call lua.CallContext, specification *formatSpecification, argumen
 			specification.flags = strings.ReplaceAll(specification.flags, "#", "")
 		}
 		return fmt.Sprintf(specification.goFormat(verb), uint64(integer)), nil
-	case 'a', 'A', 'e', 'E', 'f', 'F', 'g', 'G':
+	case 'a', 'A', 'e', 'E', 'f', 'g', 'G':
 		number, err := call.NumberArgument(argument)
 		if err != nil {
 			return "", err
