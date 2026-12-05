@@ -14,6 +14,8 @@ type Error struct {
 	cause error
 	// handled says the message handler of an enclosing xpcall has already been given this error.
 	handled bool
+	// trace is the stack the error was raised at, when nothing in the script stood to catch it.
+	trace *stackTrace
 }
 
 // the text is built only when asked for: an error a host inspects by value never pays for it.
@@ -125,6 +127,9 @@ type executionFailure struct {
 	// absent marks the stand-in for no error at all, with which a coroutine that did not fail
 	// is closed: a __close handler is then given no error value, not nil for one.
 	absent bool
+	// trace is the stack at the place the failure was first seen with no protected call to
+	// catch it.
+	trace *stackTrace
 }
 
 func (failure *executionFailure) describe() error {
@@ -192,7 +197,7 @@ func (thread *executionThread) describeWrappedFailure(err error) *executionFailu
 func (thread *executionThread) exportError(err error) error {
 	failure, ok := err.(*executionFailure)
 	if !ok {
-		return err
+		return thread.stoppedAt(err)
 	}
 	root, err := thread.Retain(failure.value)
 	if err != nil {
@@ -203,7 +208,7 @@ func (thread *executionThread) exportError(err error) error {
 	if raised := failure.raised; raised != nil && raised.value.Kind() == StringKind {
 		raised.describe()
 	}
-	return &Error{root: root, cause: failure.describe(), handled: failure.handled}
+	return &Error{root: root, cause: failure.describe(), handled: failure.handled, trace: failure.trace}
 }
 
 // raisedPosition is the frame executionError would name for a raised value: the function that

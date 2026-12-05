@@ -68,6 +68,8 @@ Host callbacks can call Lua through their active `CallContext.Call`, sharing exe
 `CallContext.Context`; see [contexts](documentation/architecture/contexts.md).
 Errors escaping to Go own an `Error` root that must be closed
 when handled or discarded. See [calls and error ownership](documentation/architecture/continuations.md).
+`lua.Traceback` gives the stack a script had when an error ended it, a limit or a context included; see
+[tracebacks](documentation/architecture/tracebacks.md).
 
 An optional differential test runs the same source against an explicitly selected C Lua 5.5 interpreter:
 

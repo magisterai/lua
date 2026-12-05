@@ -75,6 +75,8 @@ type State struct {
 	// many of them can be done.
 	watches []*contextWatch
 	watched int
+	// stopped is the stack at which an error nothing catches stopped the call in progress.
+	stopped *stackTrace
 }
 
 func NewState() *State {

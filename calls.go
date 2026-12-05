@@ -177,7 +177,7 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 	if depth == 0 {
 		thread.executing = true
 		thread.remaining, thread.suspended, thread.stackExhausted = thread.instructionLimit, 0, false
-		thread.interrupted = nil
+		thread.interrupted, thread.stopped = nil, nil
 		thread.slice = budgetSlice{}
 		thread.armSlice()
 	}

@@ -59,7 +59,7 @@ func (state *State) Resume(coroutine Value, arguments, destination []Value) (res
 	top := thread.stackTop
 	thread.executing = true
 	thread.remaining, thread.suspended, thread.stackExhausted = thread.instructionLimit, 0, false
-	thread.interrupted = nil
+	thread.interrupted, thread.stopped = nil, nil
 	thread.slice = budgetSlice{}
 	thread.armSlice()
 	defer func() {
@@ -75,9 +75,13 @@ func (state *State) Resume(coroutine Value, arguments, destination []Value) (res
 	start, count, err := thread.resume(coroutine, top, len(arguments))
 	if err != nil {
 		if thread.interrupted != nil {
-			return destination, true, thread.interrupted
+			return destination, true, state.stoppedAt(thread.interrupted)
 		}
 		if failure, failed := err.(*executionFailure); failed {
+			// a coroutine that failed keeps its stack, and it is the host that resumed it.
+			if failure.trace == nil && object.thread != nil {
+				failure.trace = object.thread.stackTraced()
+			}
 			return destination, true, thread.exportError(failure)
 		}
 		// the coroutine could not be resumed at all, and is as it was.
@@ -118,7 +122,7 @@ func (state *State) CloseCoroutine(coroutine Value) error {
 	}
 	thread.executing = true
 	thread.remaining, thread.suspended, thread.stackExhausted = thread.instructionLimit, 0, false
-	thread.interrupted = nil
+	thread.interrupted, thread.stopped = nil, nil
 	thread.slice = budgetSlice{}
 	thread.armSlice()
 	roots := len(thread.hostRoots)

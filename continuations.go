@@ -135,25 +135,27 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 				return 0, 0, err
 			}
 			if executionInterrupted(err) {
-				thread.interrupted = err
-				return 0, 0, thread.executionError(err)
+				return 0, 0, thread.interrupt(err)
 			}
 			failure := thread.describeFailure(err)
 			thread.pendingFailure = failure
 			// the frames are all still here, which is what a message handler is called to look at.
 			if failure, err = thread.handle(failure); err != nil {
-				thread.interrupted = err
-				return 0, 0, thread.executionError(err)
+				return 0, 0, thread.interrupt(err)
 			}
 			thread.pendingFailure = failure
 			position := thread.protectedFrame(boundary)
 			if position < 0 {
+				// nothing in the script catches the error, so its stack is kept for the host. a
+				// coroutine's error goes to whatever resumed it.
+				if failure.trace == nil && thread.protectedDepth == 0 && thread.resumer == nil {
+					failure.trace = thread.traceFor(failure)
+				}
 				// a coroutine that fails keeps its variables until it is closed.
 				if len(thread.closing) != 0 && boundary < len(thread.frames) && (boundary != 0 || thread.resumer == nil) {
 					first := &thread.frames[boundary]
 					if failure, err = thread.closeOnError(first.base-int(first.variableCount), failure); err != nil {
-						thread.interrupted = err
-						return 0, 0, thread.executionError(err)
+						return 0, 0, thread.interrupt(err)
 					}
 					thread.pendingFailure = failure
 				}

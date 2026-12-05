@@ -24,8 +24,8 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   [the design note](documentation/architecture/io-os-libraries.md#differences-from-c-lua). `os.exit` cannot
   close the state, `os.setlocale` knows the C locale only, and `os.clock` of the local system is time passed,
   not processor time. The commands of `io.popen` and `os.execute` need `/bin/sh`.
-- **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from C Lua's are in
-  [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
+- **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from
+  C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no C modules. `package.cpath` is searched and a file found there is an error, and
   `package.loadlib` says there are none. `require`, `loadfile` and `dofile` read a file through a function the
   host supplies, and without one `require` finds only what is preloaded.
@@ -59,8 +59,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   `C stack overflow`. A chain of operators that group to the right, `a .. b .. c` or `a ^ b ^ c`, is nesting;
   one that groups to the left, or a chain of field accesses, is as long as the program likes, up to 65,536
   links.
-- **Tracebacks for a host.** A script takes a traceback with `xpcall` and `debug.traceback`. An error that
-  reaches the host carries one position, not a stack, and the host has no message handler of its own to set.
+- **A message handler for a host.** An error that reaches the host has its
+  [stack](documentation/architecture/tracebacks.md), but the host has no handler of its own to set, which
+  would run where the error was raised and could read the variables there. It calls `xpcall` for that.
 
 ## Embedding
 

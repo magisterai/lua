@@ -235,7 +235,9 @@ func (thread *executionThread) receiveHostError(err error) error {
 		if invalid := thread.validate(value); invalid != nil {
 			return invalid
 		}
-		thread.pendingFailure = &executionFailure{value: value, cause: err, handled: failure.handled}
+		thread.pendingFailure = &executionFailure{
+			value: value, cause: err, handled: failure.handled, trace: failure.trace,
+		}
 		failure.Close()
 		return thread.pendingFailure
 	case *raisedError:

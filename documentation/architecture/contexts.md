@@ -19,7 +19,8 @@ if errors.Is(err, context.DeadlineExceeded) {
 
 The error matches `lua.ErrContextDone`, what the context itself reports (`context.Canceled` or
 `context.DeadlineExceeded`), and the cause the context was cancelled with. It reads as the cause does, after
-the position the script had reached: `job.lua:12:3: context deadline exceeded`.
+the position the script had reached: `job.lua:12:3: context deadline exceeded`. `lua.Traceback` gives the
+stack it had there; see [tracebacks](tracebacks.md).
 
 A context ends a call the way the instruction limit does. No `pcall` in the script catches the error, no
 `__close` handler and no message handler runs for it, and a coroutine it stops is dead. The state is as usable

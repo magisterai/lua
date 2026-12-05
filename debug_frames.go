@@ -1,10 +1,6 @@
 package lua
 
-import (
-	"strconv"
-
-	"magisterai/lua/internal/bytecode"
-)
+import "magisterai/lua/internal/bytecode"
 
 // what follows describes the activations of a thread for the debug library and for tracebacks.
 // a level counts frames from the top of a thread's stack: level 0 is the function running.
@@ -39,29 +35,43 @@ func (frame *callFrame) currentLine() int {
 // "constant", "metamethod", "for iterator") and the name. both are empty when nothing can tell:
 // a function called by host code or by a tail call was named by no instruction that is left.
 func (thread *executionThread) calledAs(index int) (kind, name string) {
+	caller, position, kind, name := thread.callSite(index)
+	if caller != nil {
+		return caller.calledBy(position)
+	}
+	return kind, name
+}
+
+// callSite finds what says how the function of the frame at index was called: the instruction
+// of its caller that called it, or the thread itself, for what no instruction calls.
+func (thread *executionThread) callSite(index int) (caller *loadedRoutine, position int, kind, name string) {
 	if index+1 == thread.finalizing {
-		return "metamethod", "__gc"
+		return nil, 0, "metamethod", "__gc"
 	}
 	if thread.frames[index].marks&frameCloser != 0 {
-		return "metamethod", "close"
+		return nil, 0, "metamethod", "close"
 	}
 	if index+1 == thread.hook.frame {
-		return "hook", "?"
+		return nil, 0, "hook", "?"
 	}
 	if index <= 0 || thread.frames[index].tail {
-		return "", ""
+		return nil, 0, "", ""
 	}
-	caller := &thread.frames[index-1]
-	if caller.routine == nil || caller.instruction <= 0 {
-		return "", ""
+	frame := &thread.frames[index-1]
+	if frame.routine == nil || frame.instruction <= 0 {
+		return nil, 0, "", ""
 	}
-	position := caller.instruction - 1
-	instruction := caller.routine.Instructions[position]
+	return frame.routine, frame.instruction - 1, "", ""
+}
+
+// calledBy is the name the instruction at a position calls a function by.
+func (routine *loadedRoutine) calledBy(position int) (kind, name string) {
+	instruction := routine.Instructions[position]
 	switch operation := instruction.Operation(); {
 	case operation == bytecode.GenericForCall:
 		return "for iterator", "for iterator"
 	case operation.Calls():
-		return caller.routine.objectName(position, instruction.Destination(), 0)
+		return routine.objectName(position, instruction.Destination(), 0)
 	}
 	if event := instructionEvent(instruction); event != eventCount {
 		return "metamethod", eventNames[event][2:]
@@ -78,69 +88,4 @@ func (state *State) functionSource(function Value) (source, short string, first,
 	}
 	return object.code.program.ChunkName, object.routine.Source, object.routine.LineDefined,
 		object.routine.LastLineDefined
-}
-
-// describeFunction is how a traceback names the function of a frame: by how it was called, as
-// the main chunk, by where a library installed it, or by where it was defined.
-func (thread *executionThread) describeFunction(index int) string {
-	frame := &thread.frames[index]
-	if kind, name := thread.calledAs(index); kind != "" {
-		return kind + " '" + name + "'"
-	}
-	if frame.routine != nil && frame.routine.LineDefined == 0 {
-		return "main chunk"
-	}
-	if installed, known := thread.libraries.functionNames[frame.function]; known {
-		return "function '" + installed + "'"
-	}
-	if frame.routine != nil {
-		return "function <" + frame.routine.Source + ":" + strconv.Itoa(frame.routine.LineDefined) + ">"
-	}
-	return "?"
-}
-
-// the reference shows the first ten and the last eleven levels of a deep stack.
-const (
-	tracebackFirstLevels = 10
-	tracebackLastLevels  = 11
-)
-
-// traceback appends the stack of a thread from a level down, in the reference's form.
-func (thread *executionThread) traceback(text []byte, level int64) []byte {
-	text = append(text, "stack traceback:"...)
-	depth := int64(len(thread.frames) - thread.unwound)
-	shown := int64(-1)
-	if depth-1-level > tracebackFirstLevels+tracebackLastLevels {
-		shown = tracebackFirstLevels
-	}
-	for ; level >= 0 && level < depth; level++ {
-		if shown == 0 {
-			// the reference counts one level fewer than it leaves out, and so does this.
-			resume := depth - tracebackLastLevels
-			text = append(text, "\n\t...\t(skipping "...)
-			text = strconv.AppendInt(text, resume-level-1, 10)
-			text = append(text, " levels)"...)
-			level = resume - 1
-			shown--
-			continue
-		}
-		shown--
-		frame, index := thread.frameAt(level)
-		text = append(text, "\n\t"...)
-		if line := frame.currentLine(); line > 0 {
-			text = append(text, frame.routine.Source...)
-			text = append(text, ':')
-			text = strconv.AppendInt(text, int64(line), 10)
-		} else if frame.routine != nil {
-			text = append(text, frame.routine.Source...)
-		} else {
-			text = append(text, "[C]"...)
-		}
-		text = append(text, ": in "...)
-		text = append(text, thread.describeFunction(index)...)
-		if frame.tail {
-			text = append(text, "\n\t(...tail calls...)"...)
-		}
-	}
-	return text
 }

@@ -18,6 +18,7 @@ program can expect and does not get is listed in [what is missing](../../TODO.md
 | Memory and collection | `memory.go`, `collection.go`, `incremental.go`, `collection_*.go`, `finalizers.go` |
 | The libraries | `base*.go`, `coroutine_library.go`, `debug_*.go`, `package_library.go`; package `library` for six |
 | Hooks and contexts | `debug_hooks.go`, `contexts.go`, and `budget_slices.go`, which stops a thread for both |
+| What a debugger reads | `debug_frames.go`, `debug_variables.go`, and `tracebacks.go`, for a host as well |
 | Source to instructions | `internal/syntax`, `internal/compiler`, `internal/bytecode` |
 
 Three ideas recur. A rule is written once: the interpreter applies a small inlined form of it and the complete
@@ -70,7 +71,7 @@ How each part works:
   [collection and weak references](collection.md)
 - Execution: [execution and bytecode](execution.md), [call continuations](continuations.md),
   [host calls in place](host-calls.md), [coroutines](coroutines.md), [stack overflow](stack-overflow.md),
-  [contexts](contexts.md)
+  [contexts](contexts.md), [tracebacks for a host](tracebacks.md)
 - Speed: [fast paths](fast-paths.md), [slot hints and float results](slot-hints.md)
 - Language and libraries: [source compilation and embedding](source.md),
   [core language and base library](core-language.md), [memory limits, loops, and metamethods](language-features.md),

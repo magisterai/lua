@@ -103,7 +103,7 @@ func (thread *executionThread) unwatch(watch *contextWatch) {
 	}
 	watch.running = false
 	if watch.failure != nil && thread.interrupted != nil && errors.Is(thread.interrupted, watch.failure) {
-		thread.interrupted = nil
+		thread.interrupted, state.stopped = nil, nil
 		thread.settle()
 	}
 }
