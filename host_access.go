@@ -268,11 +268,19 @@ func (thread *executionThread) spendSlowly(cost uint64) error {
 		// that works for long comes here every so often, which is where it learns that the
 		// context of its call is done.
 		thread.disarmSlice()
-		err := thread.contextDone()
+		done := thread.contextDone()
+		err := done
 		if err == nil {
 			err = thread.spendSlowly(cost)
 		}
 		thread.armSlice()
+		if slice := &thread.slice; done != nil && slice.armed {
+			// a function need not look at what its charge returned: the last charge of a pattern
+			// match is not looked at. the thread is left with nothing to run on, so that its
+			// next instruction stops it too.
+			slice.reserve += thread.remaining
+			slice.granted, thread.remaining = 0, 0
+		}
 		return err
 	}
 	if thread.suspended != 0 {

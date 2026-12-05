@@ -167,6 +167,10 @@ func TestNothingInAScriptOutlivesItsContext(test *testing.T) {
 		"a function that charges for its work": `stop() work() note("returned")`,
 		"a pattern that takes forever": `stop()
 			note(tostring(string.find(string.rep("a", 60), string.rep("a*", 60) .. "b")))`,
+		// each match is short, and the charge it ends with is one nothing looks at.
+		"a charge nothing looks at": `local subject = string.rep("a", 30)
+			stop()
+			while true do string.find(subject, "(a*)*b") end`,
 		"a coroutine":          `coroutine.wrap(function() stop() while true do end end)() note("resumed")`,
 		"a hook that counts":   `debug.sethook(function() end, "", 1000000000) stop() while true do end`,
 		"a hook at every line": `debug.sethook(function() end, "l") stop() while true do end`,
