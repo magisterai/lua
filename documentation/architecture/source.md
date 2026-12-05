@@ -113,10 +113,14 @@ runtime errors carry the source name, line, and byte column; wrapped runtime err
 
 Locals occupy stable registers within their scope. Temporary registers are reused after expressions/statements,
 and scope exit releases local registers. Capture descriptors distinguish an enclosing local from an enclosing
-upvalue. Only captured locals get shared cells. Multiple assignment computes table/key addresses and all right-hand
-values before writing destinations. A single local assignment writes directly to its destination after evaluating
-its inputs. Calls, constructors, and short-circuit expressions use separate temporary storage until their result
-is complete. Runtime result instructions publish only on success, preserving captured locals after an error.
+upvalue. Only captured locals get shared cells. An assignment computes all its values before it writes, and reads
+what it stores into as late as the reference does: a local that is the table or the key is read where it lives
+when the store is made, and so is the environment of a global and an upvalue indexed by a constant name. So in
+`t[1] = f()` a call that assigns to `t` decides which table gets the value. Only a variable that a later target of
+the same assignment assigns, as in `t[i], t = 1, 2`, is copied first. A single local assignment writes directly
+to its destination after evaluating its inputs. Calls, constructors, and short-circuit expressions use separate
+temporary storage until their result is complete. Runtime result instructions publish only on success,
+preserving captured locals after an error.
 Calls receive an explicit required result count, or an open result request.
 Parentheses force a single result. Only the final expression expands in calls, returns, and table list fields.
 

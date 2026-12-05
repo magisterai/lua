@@ -6,12 +6,21 @@ import (
 )
 
 // a table target's key is a register, or a constant pool index when constantKey is set.
+//
+// the reference reads what an assignment stores into as late as it can. a local that is the
+// table or the key is read where it lives when the store is made, so a value that assigns to
+// the local decides where the store goes. read is a variable whose value is the table and which
+// is likewise read only once the values have been computed: the environment of a global, or an
+// upvalue indexed by a constant name. global is then the name to load as the key, when the key
+// is a register.
 type assignmentTarget struct {
 	binding     variableBinding
 	table       int
 	key         int
 	isTable     bool
 	constantKey bool
+	read        *variableBinding
+	global      string
 }
 
 func (compiler *functionCompiler) target(expression syntax.Expression) assignmentTarget {
@@ -23,24 +32,81 @@ func (compiler *functionCompiler) target(expression syntax.Expression) assignmen
 			return assignmentTarget{binding: found.binding}
 		}
 		compiler.requireAssignable(name, variableBinding{constant: compiler.globalConstant(name.Text, found, at)})
-		table := compiler.reserve(1, at)
-		compiler.read(compiler.environment(name.Text, at), table, at)
+		environment := compiler.environment(name.Text, at)
+		result := assignmentTarget{table: compiler.reserve(1, at), isTable: true, read: &environment, global: name.Text}
 		if key, constant := compiler.smallText(name.Text, at); constant {
-			return assignmentTarget{table: table, key: key, isTable: true, constantKey: true}
+			result.key, result.constantKey = key, true
+		} else {
+			result.key = compiler.reserve(1, at)
 		}
-		key := compiler.reserve(1, at)
-		compiler.constant(key, bytecode.TextConstant(name.Text), at)
-		return assignmentTarget{table: table, key: key, isTable: true}
+		return result
 	}
 	index := expression.(*syntax.Index)
-	table := compiler.reserve(1, at)
-	compiler.expression(index.Table, table, 1)
-	if key, constant := compiler.smallConstant(index.Key); constant {
-		return assignmentTarget{table: table, key: key, isTable: true, constantKey: true}
+	result := assignmentTarget{isTable: true}
+	if register, local := compiler.localRegister(index.Table); local {
+		result.table = register
+	} else {
+		result.table = compiler.reserve(1, at)
+		if binding, late := compiler.namedUpvalue(index); late {
+			result.read = &binding
+		} else {
+			compiler.expression(index.Table, result.table, 1)
+		}
 	}
-	key := compiler.reserve(1, at)
-	compiler.expression(index.Key, key, 1)
-	return assignmentTarget{table: table, key: key, isTable: true}
+	if key, constant := compiler.smallConstant(index.Key); constant {
+		result.key, result.constantKey = key, true
+	} else {
+		result.key = compiler.operand(index.Key)
+	}
+	return result
+}
+
+// namedUpvalue reports whether an index is an upvalue indexed by a constant name, and which.
+func (compiler *functionCompiler) namedUpvalue(index *syntax.Index) (variableBinding, bool) {
+	name, named := index.Table.(*syntax.Name)
+	key, literal := index.Key.(*syntax.Literal)
+	if !named || !literal || key.Kind != syntax.StringLiteral {
+		return variableBinding{}, false
+	}
+	binding, found := compiler.lookup(name.Text, false)
+	return binding, found && binding.upvalue
+}
+
+// separate keeps a store from reading a variable that a later target of the same assignment
+// assigns: in t[i], t = 1, 2 the first target is the table t was. the variable is copied before
+// any value is computed and the earlier targets read the copy, as in the reference.
+func (compiler *functionCompiler) separate(targets []assignmentTarget, expressions []syntax.Expression) {
+	for later := 1; later < len(targets); later++ {
+		if targets[later].isTable {
+			continue
+		}
+		assigned, copied := targets[later].binding, -1
+		copyOnce := func() int {
+			if copied < 0 {
+				at := expressions[later].Position()
+				copied = compiler.reserve(1, at)
+				compiler.read(assigned, copied, at)
+			}
+			return copied
+		}
+		for earlier := 0; earlier < later; earlier++ {
+			target := &targets[earlier]
+			switch {
+			case !target.isTable:
+			case target.read != nil:
+				if target.read.upvalue == assigned.upvalue && target.read.index == assigned.index {
+					target.table, target.read = copyOnce(), nil
+				}
+			case !assigned.upvalue:
+				if target.table == assigned.index {
+					target.table = copyOnce()
+				}
+				if !target.constantKey && target.key == assigned.index {
+					target.key = copyOnce()
+				}
+			}
+		}
+	}
 }
 
 func (compiler *functionCompiler) statement(statement syntax.Statement) {
@@ -70,10 +136,17 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 		for index, target := range statement.Targets {
 			targets[index] = compiler.target(target)
 		}
+		compiler.separate(targets, statement.Targets)
 		first := compiler.reserve(len(targets), at)
 		compiler.values(statement.Values, first, len(targets), at)
 		for index := len(targets) - 1; index >= 0; index-- {
 			target := targets[index]
+			if target.read != nil {
+				compiler.read(*target.read, target.table, at)
+			}
+			if target.global != "" && !target.constantKey {
+				compiler.constant(target.key, bytecode.TextConstant(target.global), at)
+			}
 			if target.constantKey {
 				compiler.operation(bytecode.SetTableConstant, target.table, target.key, first+index, at)
 			} else if target.isTable {
