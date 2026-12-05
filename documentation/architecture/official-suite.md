@@ -34,13 +34,16 @@ Nineteen files of 26 finish: `attrib.lua`, `big.lua`, `bitwise.lua`, `calls.lua`
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| The registry has no table of hooks; a file has a user value | db | difference |
+| The registry has no table of hooks | db | difference |
 | A coroutine closing itself from a host callback | coroutine | missing |
 | A `__close` handler that yields while an error unwinds | locals | missing |
 | The iterator of `gmatch` has no upvalue | closure | difference |
 | Equal strings are one object | literals, pm, strings | difference, deliberate |
 
-Each file stops at its first obstacle, so more may lie behind these. `closure.lua` stops eighteen lines from
+Each file stops at its first obstacle, so more may lie behind these. `db.lua` asks the registry for the
+table C Lua keeps its hooks in, which this runtime keeps in each thread; behind that it reads the arguments
+and results of a call from a call hook, through the `ftransfer` and `ntransfer` of `debug.getinfo`, which are
+not filled in. `closure.lua` stops eighteen lines from
 its end, and `locals.lua` two hundred from its. `errors.lua`, which finishes, checks about 250 error messages.
 
 `pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings,

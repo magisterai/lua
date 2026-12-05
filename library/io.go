@@ -153,7 +153,7 @@ func newFile(state *lua.State, metatable lua.Value, handle *fileHandle) (lua.Val
 	if err != nil {
 		return lua.Nil(), err
 	}
-	value, err := state.NewUserdata(handle, fileBytes)
+	value, err := state.NewUserdata(handle, fileBytes, 0)
 	if err != nil {
 		return lua.Nil(), err
 	}

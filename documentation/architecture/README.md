@@ -86,7 +86,7 @@ Records of the reviews that shaped it, kept as they were written:
 ## Conformance boundaries
 
 The language and every standard library are complete apart from the points in [what is missing](../../TODO.md).
-Every run compares 2,276 chunks with the results C Lua 5.5.1 gave for them, and nineteen of the 26 files of
+Every run compares 2,277 chunks with the results C Lua 5.5.1 gave for them, and nineteen of the 26 files of
 [C Lua's own suite](official-suite.md) finish.
 
 Shared semantic fallback paths must precede specialized instructions. Metamethods, error unwinding, yield/resume,

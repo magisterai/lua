@@ -10,11 +10,11 @@ func TestUserdataUnderCollectionSteps(test *testing.T) {
 		state.collection.stress = stress
 		finalized := 0
 		wrap, err := state.NewHostFunction(func(call CallContext) (int, error) {
-			userdata, err := state.NewUserdata(call.argument(0), 32)
+			userdata, err := state.NewUserdata(call.argument(0), 32, 1)
 			if err != nil {
 				return 0, err
 			}
-			if err := state.SetUserValue(userdata, call.argument(1)); err != nil {
+			if err := state.SetUserValue(userdata, 0, call.argument(1)); err != nil {
 				return 0, err
 			}
 			if err := state.SetFinalizer(userdata, func(*State, Value) error { finalized++; return nil }); err != nil {

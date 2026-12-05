@@ -82,7 +82,7 @@ func userdataEnvironment(test *testing.T, state *lua.State) lua.Value {
 				if err != nil {
 					return 0, err
 				}
-				userdata, err := call.State().NewUserdata(&counter{count: int(start)}, 64)
+				userdata, err := call.State().NewUserdata(&counter{count: int(start)}, 64, 1)
 				if err != nil {
 					return 0, err
 				}
@@ -176,7 +176,7 @@ func TestAUserdataIsCollected(test *testing.T) {
 	state := lua.NewState()
 	defer state.Close()
 	before, _ := state.MemoryUsage()
-	userdata, err := state.NewUserdata(&counter{count: 1}, 1<<20)
+	userdata, err := state.NewUserdata(&counter{count: 1}, 1<<20, 2)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestAUserdataIsCollected(test *testing.T) {
 	}
 	metatable, _ := state.NewTable(0)
 	attached, _ := state.NewTable(0)
-	if err := errors.Join(state.SetMetatable(userdata, metatable), state.SetUserValue(userdata, attached)); err != nil {
+	if err := errors.Join(state.SetMetatable(userdata, metatable), state.SetUserValue(userdata, 1, attached)); err != nil {
 		test.Fatal(err)
 	}
 	finalized := 0
@@ -206,7 +206,7 @@ func TestAUserdataIsCollected(test *testing.T) {
 		test.Fatal(err)
 	}
 	found, _ := state.Metatable(userdata)
-	value, _ := state.UserValue(userdata)
+	value, _ := state.UserValue(userdata, 1)
 	if _, alive := state.Userdata(userdata); !alive || found != metatable || value != attached || finalized != 0 {
 		test.Fatal("a userdata that is held lost something")
 	}
@@ -232,7 +232,7 @@ func TestAUserdataIsCollected(test *testing.T) {
 	if err := state.SetMemoryLimit(1 << 20); err != nil {
 		test.Fatal(err)
 	}
-	if _, err := state.NewUserdata(nil, 2<<20); !errors.Is(err, lua.ErrMemoryLimit) {
+	if _, err := state.NewUserdata(nil, 2<<20, 0); !errors.Is(err, lua.ErrMemoryLimit) {
 		test.Fatalf("a userdata larger than the limit: %v", err)
 	}
 }

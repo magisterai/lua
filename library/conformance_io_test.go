@@ -232,6 +232,9 @@ func init() {
 			table.sort(names)
 			return clean(table.concat(names, " "), getmetatable(file).__name, type(getmetatable(file).__gc),
 				type(getmetatable(file).__close), pcall(methods.read, 5), pcall(methods.close))`,
+		`local file = with("x")
+			return clean(debug.setuservalue(file, 10), debug.getuservalue(file), debug.getuservalue(file, 1),
+				select("#", debug.getuservalue(file)), debug.setuservalue(io.stdout, {}, 0), debug.getuservalue(file, 2^40))`,
 		`local names = {}
 			for key in pairs(io) do names[#names + 1] = key end
 			table.sort(names)

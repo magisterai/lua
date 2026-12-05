@@ -196,17 +196,21 @@ func debugGetRegistry(call CallContext) (int, error) {
 	return call.setResults(registry)
 }
 
-// a full userdata has one user value, as one made by the reference's lua_newuserdata has.
+// a full userdata has the user values its host made it with, numbered from one for a script.
 func debugGetUserValue(call CallContext) (int, error) {
 	number, err := call.OptionalInteger(1, 1)
 	if err != nil {
 		return 0, err
 	}
 	userdata := call.argument(0)
-	if userdata.Kind() != UserdataKind || number != 1 {
+	if userdata.Kind() != UserdataKind {
 		return call.setResults(Nil())
 	}
-	return call.setResults(call.thread.userdata.at(userdata.index()).value.userValue, Boolean(true))
+	kept := call.thread.userdata.at(userdata.index()).value.userValues
+	if number < 1 || number > int64(len(kept)) {
+		return call.setResults(Nil())
+	}
+	return call.setResults(kept[number-1], Boolean(true))
 }
 
 func debugSetUserValue(call CallContext) (int, error) {
@@ -221,11 +225,13 @@ func debugSetUserValue(call CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if number != 1 {
+	index := int(min(max(number-1, -1), maximumUserValues))
+	switch err := call.thread.SetUserValue(userdata, index, call.argument(1)); err {
+	case nil:
+		return call.setResults(userdata)
+	case ErrNoUserValue:
 		return call.setResults(Nil())
-	}
-	if err := call.thread.SetUserValue(userdata, call.argument(1)); err != nil {
+	default:
 		return 0, err
 	}
-	return call.setResults(userdata)
 }

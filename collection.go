@@ -242,7 +242,9 @@ func (tracer *collector) drain(budget int) {
 		case UserdataKind:
 			userdata := &tracer.state.userdata.find(value).value
 			tracer.mark(userdata.metatable)
-			tracer.mark(userdata.userValue)
+			for _, kept := range userdata.userValues {
+				tracer.mark(kept)
+			}
 		case ThreadKind:
 			tracer.state.markThread(&tracer.state.coroutines.find(value).value)
 		case FunctionKind:

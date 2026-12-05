@@ -55,7 +55,7 @@ func openFilesOf(state *lua.State, create bool) (*openFiles, error) {
 		return nil, nil
 	}
 	open := &openFiles{handles: map[*fileHandle]struct{}{}}
-	value, err := state.NewUserdata(open, 64)
+	value, err := state.NewUserdata(open, 64, 0)
 	if err != nil {
 		return nil, err
 	}

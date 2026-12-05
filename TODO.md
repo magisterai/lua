@@ -26,8 +26,10 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   [the design note](documentation/architecture/io-os-libraries.md#differences-from-c-lua). `os.exit` cannot
   close the state, `os.setlocale` knows the C locale only, and `os.clock` of the local system is time passed,
   not processor time. The commands of `io.popen` and `os.execute` need `/bin/sh`.
-- **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from
-  C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
+- **debug**: no interactive `debug.debug`. A call or return hook cannot read what is passed or returned:
+  `ftransfer` and `ntransfer` are zero. Hooks are kept in each thread, not in a table of the registry. The
+  few places where a listing of locals or of lines differs from C Lua's are in
+  [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no C modules. `package.cpath` is searched and a file found there is an error, and
   `package.loadlib` says there are none. `require`, `loadfile` and `dofile` read a file through a function the
   host supplies, and without one `require` finds only what is preloaded.
@@ -70,7 +72,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   but nothing takes a `context.Context` or a deadline, so a host cannot cancel a script from another goroutine
   or bound it by wall-clock time.
 - **Host functions cannot yield.**
-- **A full userdata has one user value**, where C Lua lets the host choose how many.
 - **The module path** in `go.mod` (`magisterai/lua`) does not match the repository name (`lua-go`).
 
 ## Performance
