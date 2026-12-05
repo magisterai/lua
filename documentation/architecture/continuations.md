@@ -72,11 +72,19 @@ catch; see [stack overflow](stack-overflow.md). The instruction and memory limit
 invocation and cannot be caught by pcall or discarded by a callback. Invalid or foreign handles, closed states,
 and inactive contexts are also embedding interruptions. Host callback wall-clock time is not bounded.
 
+## A host function that returns what it called returns
+
+`pairs` with a `__pairs` handler and `dofile` call a function and return its results as their own. Calling it
+as a callback would nest a Go call, across which nothing can yield. Their frame is instead marked as waiting,
+the function is entered as a frame of its own, and when it returns its results are the waiting frame's, which
+then returns them: `continueWith` in `base.go`. So a `__pairs` handler and a file run by `dofile` can yield, as
+in C Lua, and both functions appear in a traceback.
+
 ## Message handlers
 
 `xpcall` calls its message handler where the error is raised, before any frame is discarded. That is the point
-of a handler: it can look at the functions that failed, as `debug.traceback` does. The handler's result becomes the error value, and only then are to-be-closed variables closed, with
-that value, and the frames unwound.
+of a handler: it can look at the functions that failed, as `debug.traceback` does. The handler's result becomes
+the error value, and only then are to-be-closed variables closed, with that value, and the frames unwound.
 
 The handler an error goes to is that of the nearest protected call below it, if that call is an `xpcall`. A
 `pcall` in between has none. The search crosses host functions: a library function that calls a script's

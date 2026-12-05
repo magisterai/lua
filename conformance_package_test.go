@@ -1,10 +1,8 @@
 package lua
 
 func init() {
-	// the reference also looks for C modules, and its paths are those of the machine it was built
-	// for: each chunk leaves the two searchers both runtimes have and sets the paths itself.
-	const setup = `while #package.searchers > 2 do table.remove(package.searchers) end
-			package.path, package.cpath = "./?.lua;./?/init.lua", ""
+	// the reference's paths are those of the machine it was built for: each chunk sets its own.
+	const setup = `package.path, package.cpath = "./?.lua;./?/init.lua", "./?.so;./lib/?.so"
 			`
 	chunks := []string{
 		`return pcall(require, "no_such_module")`,

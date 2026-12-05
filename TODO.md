@@ -25,13 +25,13 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   opt-in for the embedder.
 - **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from
   C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
-- **package**: no C modules, so `package.cpath` is empty and `package.loadlib` says there are none. `require`
-  reads a module's file through a function the host supplies, and without one finds only what is preloaded.
+- **package**: no C modules. `package.cpath` is searched and a file found there is an error, and
+  `package.loadlib` says there are none. `require`, `loadfile` and `dofile` read a file through a function the
+  host supplies, and without one `require` finds only what is preloaded.
 
 ## Base library
 
-- `dofile` and `loadfile` are deliberately absent: a state reads no files. `require` is in the package
-  library, which reads through the host.
+- `dofile`, `loadfile` and `require` are in the package library, which reads through the host.
 - `warn` delivers to a handler the host sets and writes nothing itself. Errors in finalizers are not warnings
   here: they are reported to the host through `CollectionStats.Warnings`.
 - `collectgarbage` has one collector. `"generational"` is accepted as a mode name over the incremental

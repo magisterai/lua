@@ -3,7 +3,7 @@
 		"passed": false,
 		"printed": 1,
 		"position": "attrib.lua:9",
-		"reason": "module 'io' not found:\n\tno field package.preload['io']\n\tno file './io.lua'\n\tno file './io/init.lua'"
+		"reason": "module 'io' not found:\n\tno field package.preload['io']\n\tno file './io.lua'\n\tno file './io/init.lua'\n\tno file './io.so'"
 	},
 	"big.lua": {
 		"passed": true,

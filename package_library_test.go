@@ -80,7 +80,7 @@ func TestRequireReportsWhatItCouldNotLoad(test *testing.T) {
 	}
 	for index, expected := range []string{
 		"module 'missing' not found:\n\tno field package.preload['missing']\n\tno file './missing.lua'\n" +
-			"\tno file './missing/init.lua'",
+			"\tno file './missing/init.lua'\n\tno file './missing.so'",
 		"error loading module 'broken' from file './broken.lua':\n\t./broken.lua:1: unexpected symbol near '='",
 		"raised while loading",
 		"error loading module 'huge' from file './huge.lua':\n\tchunk exceeds the source size limit",
@@ -144,5 +144,55 @@ func TestThePackageLibraryIsChosenLikeAnyOther(test *testing.T) {
 	const expected = "bad argument #1 to 'package.searchpath' (string expected, got no value)"
 	if text := hostText(test, state, results[0]); text != expected {
 		test.Fatalf("a function of the package table is named %q", text)
+	}
+}
+
+// loadfile and dofile read a file of lua through the host, as require does, and a state whose
+// host reads no files has none to find.
+func TestFilesOfLuaAreReadThroughTheHost(test *testing.T) {
+	source := &modules{read: map[string]int{}, files: map[string]string{
+		"main.lua":     "local a, b = ...; return 'main', a, b",
+		"script":       "#!/usr/bin/lua\nreturn debug.getinfo(1, 'l').currentline",
+		"broken.lua":   "local x = = 1",
+		"failing.lua":  `error("raised in the file")`,
+		"yielding.lua": "local got = coroutine.yield('from the file'); return got .. ' back'",
+		"global.lua":   "return x",
+		"marked.lua":   "\xef\xbb\xbfreturn 'after the mark'",
+	}}
+	state, environment := newEnvironment(test, lua.Base, lua.Coroutine, lua.Debug, library.String,
+		lua.Package(source.open))
+	results, err := runHostSource(test, state, environment, `local function message(...) return (select(2, pcall(...))) end
+		local co = coroutine.wrap(dofile)
+		local chunk = string.dump(loadfile("main.lua"))
+		return tostring(select("#", dofile("main.lua"))), (select(2, loadfile("main.lua")("x", "y"))),
+			tostring(dofile("script")),
+			(select(2, loadfile("broken.lua"))), message(dofile, "broken.lua"), message(dofile, "failing.lua"),
+			(select(2, loadfile("missing.lua"))), message(dofile, "missing.lua"), co("yielding.lua"), co("sent"),
+			loadfile("global.lua", "t", {x = "from the environment given"})(), (select(2, loadfile("main.lua", "b"))),
+			message(loadfile, "main.lua", "B"), dofile("marked.lua"), type(loadfile("main.lua")), message(loadfile, {})`)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for index, expected := range []string{
+		"3", "x", "2", "broken.lua:1: unexpected symbol near '='", "broken.lua:1: unexpected symbol near '='",
+		"failing.lua:1: raised in the file", "cannot open missing.lua: no such file",
+		"cannot open missing.lua: no such file", "from the file", "sent back", "from the environment given",
+		"attempt to load a text chunk (mode is 'b')", "bad argument #2 to 'loadfile' (invalid mode)", "after the mark",
+		"function", "bad argument #1 to 'loadfile' (string expected, got table)",
+	} {
+		if text := hostText(test, state, results[index]); text != expected {
+			test.Errorf("result %d is %q, expected %q", index, text, expected)
+		}
+	}
+	bare, bareEnvironment := newEnvironment(test, lua.Base, lua.Package(nil))
+	results, err = runHostSource(test, bare, bareEnvironment, `return (select(2, loadfile("/etc/passwd"))),
+		select(2, pcall(dofile, "/etc/passwd"))`)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for index := range results {
+		if text := hostText(test, bare, results[index]); text != "cannot open /etc/passwd: No such file or directory" {
+			test.Errorf("without a way to read files, result %d is %q", index, text)
+		}
 	}
 }

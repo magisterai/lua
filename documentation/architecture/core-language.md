@@ -74,7 +74,8 @@ When a metamethod turns out not to be callable, the message names it: `attempt t
 
 `lua.Base` installs `assert`, `collectgarbage`, `error`, `getmetatable`, `ipairs`, `load`, `next`, `pairs`,
 `pcall`, `print`, `rawequal`, `rawget`, `rawlen`, `rawset`, `select`, `setmetatable`, `tonumber`, `tostring`,
-`type`, `xpcall`, `_G`, and `_VERSION`. There is no `dofile`, `loadfile`, or `require`: a state reads no files.
+`type`, `xpcall`, `_G`, and `_VERSION`. `dofile`, `loadfile` and `require` read files, which a state does only
+through its host: they are in the [package library](source.md#modules).
 
 - **`print`** writes to the writer set with `State.SetOutput`. A new state writes to the process's standard
   output; an embedder that must not print sets another writer or nil.

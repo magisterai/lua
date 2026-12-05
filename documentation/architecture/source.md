@@ -74,9 +74,10 @@ The environment is an ordinary table, which the host can go on to edit with `Sta
 
 ### Modules
 
-`lua.Package(read)` is the package library: `require` and the table `package`. A state reads no files, so
-`read` is how the host lets a module be found. `require` makes file names of a module's name with
-`package.path`, as C Lua does, and asks `read` for each until one exists:
+`lua.Package(read)` is the package library: `require`, `loadfile`, `dofile` and the table `package`. A state
+reads no files, so `read` is how the host lets a file of Lua be found. `loadfile` and `dofile` ask it for the
+name they are given. `require` makes file names of a module's name with `package.path`, as C Lua does, and asks
+`read` for each until one exists:
 
 ```go
 modules := lua.Package(os.ReadFile)                                    // files beside the program
@@ -88,7 +89,10 @@ embedded := lua.Package(func(name string) ([]byte, error) {            // or fil
 The path is `./?.lua;./?/init.lua` until a host or a script sets another. With a nil `read`, `require` finds
 only what `package.preload` and `package.loaded` hold, which is where a host puts modules of its own. The
 libraries an environment is made with are in `package.loaded`, so `require("string")` returns the table.
-Compiling a module is charged to the instruction budget as `load` charges it. There are no C modules.
+Compiling a module is charged to the instruction budget as `load` charges it. There are no C modules:
+`package.cpath` is searched, so that a module not found is reported with the names the reference lists, and a
+file found there is an error. A file's first line is skipped when it begins with `#`, and the chunk `dofile`
+runs can yield.
 
 Two things are per state and not per environment. A string has the methods and arithmetic of the string library
 opened last, in every environment of the state: a script that must have none needs a state in which the library
