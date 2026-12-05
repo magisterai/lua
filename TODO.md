@@ -44,10 +44,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   constant, a `goto` without a label) is found only after the whole chunk has parsed, so a chunk with such an
   error followed by a syntax error reports the syntax error; C Lua reports whichever comes first.
 - **Lines within a statement.** An instruction is on the line C Lua gives it, so an error in a statement that
-  spans lines names the reference's line, and a line hook is given the reference's lines. Two shapes still
-  differ for a hook, because the instructions differ: C Lua copies each operand of a concatenation, so a
-  concatenation of locals on several lines gives a line for each where this runtime gives one; and a generic
-  loop whose `do` is on a line of its own gives the line of its expressions once more on entry.
+  spans lines names the reference's line, and a line hook is given the reference's lines. One shape still
+  differs for a hook: a generic loop whose `do` is on a line of its own gives the line of its expressions
+  once more on entry.
 - **Limits on a function** are the reference's and worded as it words them, though those the compiler finds,
   on registers and upvalues, lack the token its messages end with. Nesting is refused near 200 levels in both,
   not always at the same level, and here with `chunk has too many syntax levels` where C Lua 5.5 says
@@ -86,8 +85,9 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - **Metamethods that are functions** cost about three times C's: `__index`, `__add`, `__lt`, and `__call`
   handlers at 29 to 45 ns against 9 to 15. An instruction's rule fails, and the fallback finds and enters the
   handler; the remaining cost is in that detour.
-- **Concatenating three or more values** with `..` makes an intermediate string for each pair, where C Lua
-  joins the whole run at once. `a .. b .. c` is 2.7 times C's.
+- **A chain of concatenations is one instruction**, as in C Lua, and has not been measured in pairs: a rough
+  timing has three values at twice C's time where they took three times, and eight at 1.4 times for 4.4.
+  Two values written on one line are joined by the older instruction, at 1.8 times C's.
 - **The float loop** pays for moving each operand from an integer register to a floating-point one. Go does
   not load a value's payload as a float, and doing so by hand needs `unsafe`.
 - **Showing that a receiver lacks a method** still costs one hash probe on every method call.

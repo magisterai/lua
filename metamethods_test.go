@@ -8,6 +8,21 @@ import (
 )
 
 var metamethodCases = []sourceCase{
+	{"concatenation chain", `local made = 0
+		local function object(name)
+			made = made + 1
+			return setmetatable({name = name, filler = {made}}, {__concat = function(a, b)
+				local left = type(a) == "table" and a.name or tostring(a)
+				local right = type(b) == "table" and b.name or tostring(b)
+				return object(left .. "|" .. right .. "|" .. made)
+			end})
+		end
+		local text = ""
+		for round = 1, 20 do
+			local joined = "x" .. object("A") .. round .. "y" .. object("B") .. 1.5 .. round * 2 .. object("C") .. "end"
+			text = text .. joined.name .. ";" .. round .. "," .. #text .. "\n"
+		end
+		return text, made`, nil},
 	{"index function", `local proxy=setmetatable({present=1},{__index=function(_,key) return key.."!" end})
 		return proxy.present,proxy.missing,rawget(proxy,"missing")`, nil},
 	{"index table chain", `local base={a=1}; local middle=setmetatable({b=2},{__index=base})

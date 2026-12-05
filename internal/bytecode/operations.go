@@ -80,6 +80,9 @@ const (
 	// under consecutive keys. the register below them holds the key of the first and is moved on
 	// past the last, so a constructor of any length needs no constant for a key.
 	SetList
+	// ConcatenateRun joins so many values of consecutive registers into its destination, as the
+	// reference's instruction does. Concatenate is left for two values written on one line.
+	ConcatenateRun
 
 	// OperationCount is one more than the last operation.
 	OperationCount
@@ -169,9 +172,12 @@ var shapes = [OperationCount]shape{
 	Not:         computes("Not", register),
 	Length:      computes("Length", register),
 	Concatenate: computes("Concatenate", register, register),
-	Equal:       computes("Equal", register, register),
-	LessThan:    computes("LessThan", register, register),
-	LessEqual:   computes("LessEqual", register, register),
+	// the values are joined where they stand, so the registers from the first operand up are
+	// written too: nothing reads them again.
+	ConcatenateRun: computes("ConcatenateRun", register, count),
+	Equal:          computes("Equal", register, register),
+	LessThan:       computes("LessThan", register, register),
+	LessEqual:      computes("LessEqual", register, register),
 
 	GetTable:         computes("GetTable", register, register),
 	GetTableConstant: computes("GetTableConstant", register, constant),

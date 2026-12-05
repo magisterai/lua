@@ -495,13 +495,16 @@ activation:
 					continue
 				}
 			default:
-				// SetList is not a case of its own: as one more case of this switch it made the
-				// loop that reads a field 4% slower, and here 2%.
-				if err = errUnknownOperation; instruction.Operation() == bytecode.SetList {
+				// these are not cases of their own: as one more case of this switch SetList made
+				// the loop that reads a field 4% slower, and here 2%.
+				switch err = errUnknownOperation; instruction.Operation() {
+				case bytecode.SetList:
 					err = thread.setList(frame, instruction, registers[destination], base+instruction.Left())
-					if err == nil {
-						continue
-					}
+				case bytecode.ConcatenateRun:
+					err = thread.concatenateRun(frame, instruction)
+				}
+				if err == nil {
+					continue
 				}
 			}
 			if err != nil {

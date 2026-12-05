@@ -167,6 +167,33 @@ the items that wait.
 Storing at the brace is also what the reference's lines require: a hook is given the lines of a constructor
 spread over several, the closing brace among them, as C Lua gives them.
 
+## Concatenation
+
+A chain of concatenations, `a .. b .. c`, is one instruction, as in the reference. Each value is copied to
+the next of a run of registers, and `ConcatenateRun` joins the run from the right: every stretch of strings
+and numbers at once, into one new string, where an instruction for each operator made a string for each
+pair. Two values written on one line keep the older instruction, `Concatenate`, which joins them where they
+stand and copies nothing. Parentheses on the right change nothing, `a .. (b .. c)` is the same chain; on the
+left they make a value, as in the reference.
+
+**The instruction can stop part of the way and go on.** A value that is neither a string nor a number is
+left, with the value before it, to the `__concat` handler of one of them, whose result takes their place. The
+handler is a frame of its own, so it may yield, and several may run in one chain. Room for a result may only
+be found by a collection, and a finalizer may be due first. Each time the instruction runs again from its
+beginning, and must know how far it got. The values left are always the first so many, so their count is all
+there is to know: it is kept in the register of the last operand, which holds nothing once any two values have
+become one, and the frame is marked as having a concatenation part of the way. A hook is not told of the
+instruction twice.
+
+Copying the operands is also what the reference's lines require: in a concatenation of locals written over
+several lines, a hook is given the line of each, as C Lua gives them. An error names the variable a value
+was copied from, as before.
+
+`concatenation_test.go` runs a chain with handlers that make garbage under 327 limits of memory and under
+budgets of instructions from one up, and each run ends with the limit's error or the chain's result. Leaving
+out the count, counting the handler's two values as two, and telling the hook again each make a test fail or
+hang.
+
 ## Constant expressions
 
 An arithmetic or bitwise operator applied to numbers that are written out is computed while compiling:

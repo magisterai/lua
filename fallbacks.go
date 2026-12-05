@@ -70,6 +70,9 @@ func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.I
 	if instruction.Operation() == bytecode.NumericForPrepare {
 		return Nil(), true, thread.coerceLoopOperands(frame, instruction, cause)
 	}
+	if instruction.Operation() == bytecode.ConcatenateRun {
+		return Nil(), true, thread.concatenationFallback(frame, instruction, cause)
+	}
 	// a float with no integer value fails a bitwise operator unless numbers have a metatable,
 	// whose handler for the operator is then asked first.
 	unrepresentable := cause == ErrIntegerRepresentation
@@ -166,7 +169,8 @@ var operationEvents = func() (events [bytecode.OperationCount]metaEvent) {
 		bytecode.Modulo: eventModulo, bytecode.Power: eventPower, bytecode.Negate: eventNegate,
 		bytecode.BitAnd: eventBitAnd, bytecode.BitOr: eventBitOr, bytecode.BitXor: eventBitXor,
 		bytecode.ShiftLeft: eventShiftLeft, bytecode.ShiftRight: eventShiftRight, bytecode.BitNot: eventBitNot,
-		bytecode.Concatenate: eventConcatenate, bytecode.Length: eventLength, bytecode.Equal: eventEqual,
+		bytecode.Concatenate: eventConcatenate, bytecode.ConcatenateRun: eventConcatenate,
+		bytecode.Length: eventLength, bytecode.Equal: eventEqual,
 		bytecode.LessThan: eventLessThan, bytecode.LessEqual: eventLessEqual,
 	} {
 		events[operation] = event

@@ -173,6 +173,8 @@ func validateRoutine(routine Routine, functionCount int) error {
 			valid = valid && (right > 0 || left > 0)
 		case SetList:
 			valid = valid && right > 0 && left > 0 && left+right <= routine.Registers
+		case ConcatenateRun:
+			valid = valid && right > 1 && left+right <= routine.Registers
 		}
 		if branches {
 			target := next + displacement

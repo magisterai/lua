@@ -16,6 +16,9 @@ const (
 	// function's results as its own: pairs with a __pairs handler, and dofile. the callee is a
 	// frame like any other, so it can yield where a callback of a host function cannot.
 	continuationResultsWaiting
+	// a lua frame whose concatenation is part of the way: its instruction runs again, and finds
+	// in the register of its last operand how many values are left to join.
+	continuationConcatenate
 )
 
 func (thread *executionThread) finish(start, count, boundary int) (bool, int, int) {
@@ -52,6 +55,12 @@ func (thread *executionThread) finish(start, count, boundary int) (bool, int, in
 	case continuationComparison:
 		caller.continuation = continuationNone
 		thread.completeComparison(caller, thread.stack[frame.returnBase].Truth())
+		end = caller.base + caller.routine.Registers
+	case continuationConcatenate:
+		// the handler's value stands where the two it joined began, and the instruction runs
+		// again for the values that are left.
+		caller.instruction--
+		thread.hook.again = thread.hook.mask != 0
 		end = caller.base + caller.routine.Registers
 	default:
 		if frame.expectedResults < 0 {

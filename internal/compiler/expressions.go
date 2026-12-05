@@ -193,6 +193,16 @@ func (compiler *functionCompiler) binary(expression *syntax.Binary, destination 
 		}
 		return
 	}
+	if expression.Operator == syntax.Concatenate {
+		// two values written on one line are joined where they stand. any other concatenation is
+		// the reference's instruction over copies of its operands, which is one instruction for
+		// a chain of any length, and gives a hook the lines the reference gives it.
+		operands, operators := concatenation(expression)
+		if len(operands) > 2 || operands[1].LastToken().Line != at.Line {
+			compiler.concatenate(operands, operators, destination)
+			return
+		}
+	}
 	left := compiler.firstOperandAt(expression.Left, destination, at)
 	switch expression.Operator {
 	case syntax.Equal, syntax.NotEqual, syntax.Less, syntax.LessEqual, syntax.Greater, syntax.GreaterEqual:
@@ -223,6 +233,46 @@ func (compiler *functionCompiler) binary(expression *syntax.Binary, destination 
 	if operator == syntax.NotEqual {
 		compiler.operation(bytecode.Not, destination, destination, 0, at)
 	}
+}
+
+// concatenation is the chain of values a concatenation joins, and where each operator between
+// them stands. the operator groups to the right, so the chain is the right operands of
+// concatenations, in parentheses or not; one on the left is a value like any other.
+func concatenation(expression *syntax.Binary) (operands []syntax.Expression, operators []syntax.Position) {
+	for {
+		operands, operators = append(operands, expression.Left), append(operators, expression.Position())
+		right := expression.Right
+		for {
+			parenthesized, ok := right.(*syntax.Parenthesized)
+			if !ok {
+				break
+			}
+			right = parenthesized.Value
+		}
+		chained, ok := right.(*syntax.Binary)
+		if !ok || chained.Operator != syntax.Concatenate {
+			return append(operands, expression.Right), operators
+		}
+		expression = chained
+	}
+}
+
+// concatenate compiles a chain of values to join. each is copied to the next register when the
+// operator after it has been read, and the last when it has been read itself; the instruction
+// is on the line of the last operator, as in the reference.
+func (compiler *functionCompiler) concatenate(operands []syntax.Expression, operators []syntax.Position,
+	destination int) {
+	at := operators[0]
+	first := compiler.reserve(len(operands), at)
+	for index, operand := range operands {
+		discharge := operand.LastToken()
+		if index < len(operators) {
+			discharge = operators[index]
+		}
+		compiler.expressionAt(operand, first+index, 1, discharge)
+	}
+	compiler.operation(bytecode.ConcatenateRun, destination, first, len(operands),
+		placed(at, operators[len(operators)-1]))
 }
 
 // Like C Lua, local operands remain register references until the consuming instruction.
