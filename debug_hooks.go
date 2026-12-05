@@ -11,9 +11,13 @@ import (
 // loop has no check for it: a thread with a hook runs its budget a slice at a time, one
 // instruction for the events that depend on where execution is, and the hook is called where a
 // slice is spent.
+//
+// the function is not kept here. as in the reference, it is in a table of the registry that has
+// the threads for its keys, and is looked up there for each event: a thread that was made by a
+// hooked one has its events and count and no function, and a script that changes the table
+// changes what is called.
 type hookState struct {
-	function Value
-	mask     uint8
+	mask uint8
 	// count is how many instructions pass between count events, and countdown how many are left.
 	count, countdown int
 	// running is set while the hook function runs, which is not itself hooked.
@@ -26,6 +30,57 @@ type hookState struct {
 	// again says the instruction the thread stands at is being run a second time, after a
 	// collection made room for it: the hook has been told of it already.
 	again bool
+	// transferFirst and transferCount say where the values are that the call or return being
+	// announced passes, as the debug library numbers the variables of that function.
+	transferFirst, transferCount int
+}
+
+// hookTableName is the reference's name for the table of hook functions in the registry.
+const hookTableName = "_HOOKKEY"
+
+// identity is the value a thread is known by: its coroutine, or the main thread's.
+func (thread *executionThread) identity() Value {
+	if thread == &thread.State.thread {
+		return thread.State.mainCoroutine()
+	}
+	return thread.self
+}
+
+// hookTable is the registry's table of hook functions, or nil when there is none and none is
+// to be made. its keys are weak and it is its own metatable, as in the reference.
+func (state *State) hookTable(create bool) (Value, error) {
+	if state.libraries.registry.Kind() == NilKind && !create {
+		return Nil(), nil
+	}
+	registry, err := state.Registry()
+	if err != nil {
+		return Nil(), err
+	}
+	name := state.intern(hookTableName)
+	table, err := state.rawGet(registry, name)
+	if err != nil || table.Kind() == TableKind || !create {
+		return table, err
+	}
+	if table, err = state.NewTable(0); err != nil {
+		return Nil(), err
+	}
+	if err = state.rawSet(table, state.intern("__mode"), state.intern("k")); err == nil {
+		err = state.SetMetatable(table, table)
+	}
+	if err == nil {
+		err = state.rawSet(registry, name, table)
+	}
+	return table, err
+}
+
+// hookFunction is the function to call for an event of this thread, or nil.
+func (thread *executionThread) hookFunction() Value {
+	table, err := thread.hookTable(false)
+	if err != nil || table.Kind() != TableKind {
+		return Nil()
+	}
+	function, _ := thread.rawGet(table, thread.identity())
+	return function
 }
 
 const (
@@ -80,7 +135,7 @@ func (thread *executionThread) hookEvents(index int) error {
 	hook := &thread.hook
 	if hook.count > 0 && hook.countdown <= 0 {
 		hook.countdown = hook.count
-		if err := thread.callHook("count", -1); err != nil {
+		if err := thread.callHook("count", -1, 0, 0); err != nil {
 			return err
 		}
 	}
@@ -98,7 +153,12 @@ func (thread *executionThread) hookEvents(index int) error {
 			if frame.tail {
 				event = "tail call"
 			}
-			if err := thread.callHook(event, -1); err != nil {
+			// what a call passes is its arguments: for a lua function, those its parameters name.
+			passed := int(frame.top)
+			if routine != nil {
+				passed = routine.Parameters
+			}
+			if err := thread.callHook(event, -1, 1, passed); err != nil {
 				return err
 			}
 		}
@@ -107,48 +167,64 @@ func (thread *executionThread) hookEvents(index int) error {
 		// pcall and xpcall return in a step of their own, after what they called.
 		if frame := &thread.frames[index]; frame.continuation == continuationProtectedReady &&
 			frame.marks&frameUnwinder == 0 && hook.mask&hookReturn != 0 {
-			return thread.callHook("return", -1)
+			return thread.callHook("return", -1, 1, int(frame.top))
 		}
 		return nil
 	}
-	if hook.mask&hookLine != 0 && len(routine.Positions) != 0 {
+	if hook.mask&hookLine != 0 {
 		if len(thread.frames) < hook.depth {
 			// back in a caller: the call it made is where the line was last looked at.
 			hook.position = position - 1
 		}
-		line := routine.Positions[position].Line
-		previous := min(max(hook.position, 0), len(routine.Positions)-1)
-		if entering || position <= hook.position || line != routine.Positions[previous].Line {
-			if err := thread.callHook("line", int(line)); err != nil {
+		// a function loaded without its lines still gives the event, with no line, where it
+		// would whatever the lines were: on entry and at a jump back.
+		line, changed := -1, false
+		if len(routine.Positions) != 0 {
+			previous := min(max(hook.position, 0), len(routine.Positions)-1)
+			line = int(routine.Positions[position].Line)
+			changed = routine.Positions[position].Line != routine.Positions[previous].Line
+		}
+		if entering || position <= hook.position || changed {
+			if err := thread.callHook("line", line, 0, 0); err != nil {
 				return err
 			}
 		}
 		hook.position = position
 	}
-	operation := routine.Instructions[position].Operation()
-	if hook.mask&hookReturn != 0 && (operation == bytecode.Return || operation == bytecode.ReturnAll) {
-		return thread.callHook("return", -1)
+	if hook.mask&hookReturn == 0 {
+		return nil
+	}
+	// what a return passes is in the registers the instruction names.
+	switch instruction := routine.Instructions[position]; instruction.Operation() {
+	case bytecode.Return:
+		return thread.callHook("return", -1, routine.variableNumber(instruction.Destination()), instruction.Left())
+	case bytecode.ReturnAll:
+		frame = &thread.frames[index]
+		count, _ := thread.openCount(frame, frame.base+instruction.Destination())
+		return thread.callHook("return", -1, routine.variableNumber(instruction.Destination()), count)
 	}
 	return nil
 }
 
-// hostReturned gives the return event of a host function, which returns in the step that ran it.
-func (thread *executionThread) hostReturned() error {
+// hostReturned gives the return event of a host function, which returns in the step that ran
+// it, with so many results at the bottom of its frame.
+func (thread *executionThread) hostReturned(results int) error {
 	hook := &thread.hook
 	if hook.mask&hookReturn == 0 || hook.running {
 		return nil
 	}
 	thread.disarmSlice()
-	err := thread.callHook("return", -1)
+	err := thread.callHook("return", -1, 1, results)
 	thread.armSlice()
 	return err
 }
 
 // callHook runs the hook function above the frame the event is about, with the thread's whole
 // budget. an error it raises is an error of the code it interrupted.
-func (thread *executionThread) callHook(event string, line int) error {
+func (thread *executionThread) callHook(event string, line, first, count int) error {
 	hook := &thread.hook
-	if hook.function.Kind() != FunctionKind {
+	function := thread.hookFunction()
+	if function.Kind() != FunctionKind {
 		return nil
 	}
 	argument := Nil()
@@ -157,9 +233,10 @@ func (thread *executionThread) callHook(event string, line int) error {
 	}
 	outer := hook.frame
 	hook.running, hook.frame = true, len(thread.frames)+1
+	hook.transferFirst, hook.transferCount = first, count
 	// the hook function runs unhooked, and sliced only for a context.
 	thread.armSlice()
-	err := thread.nestedCall(hook.function, thread.intern(event), argument)
+	err := thread.nestedCall(function, thread.intern(event), argument)
 	thread.disarmSlice()
 	hook.running, hook.frame = false, outer
 	if err == nil {
@@ -171,30 +248,36 @@ func (thread *executionThread) callHook(event string, line int) error {
 	return thread.receiveHostError(err)
 }
 
-// setHook installs or, with a nil function or an empty mask, removes a thread's hook.
-func (thread *executionThread) setHook(function Value, mask uint8, count int) {
+// setHook installs or, with a nil function or an empty mask, removes a thread's hook. the
+// function is recorded under the thread's value whether or not the mask lets it be called.
+func (thread *executionThread) setHook(identity, function Value, mask uint8, count int) error {
+	table, err := thread.hookTable(true)
+	if err == nil {
+		err = thread.rawSet(table, identity, function)
+	}
+	if err != nil {
+		return err
+	}
 	hook := &thread.hook
 	thread.disarmSlice()
 	if function.Kind() != FunctionKind || mask == 0 {
-		function, mask, count = Nil(), 0, 0
+		mask, count = 0, 0
 	}
-	hook.function, hook.mask, hook.count, hook.countdown, hook.again = function, mask, count, count, false
+	hook.mask, hook.count, hook.countdown, hook.again = mask, count, count, false
 	// the function that is setting the hook is on top: returning from it is not a new line.
 	hook.depth, hook.position = len(thread.frames), 0
-	if thread.marking {
-		thread.barrier(function)
-	}
 	if thread.State.current == thread && thread.executing || thread.resumer != nil {
 		thread.armSlice()
 	}
+	return nil
 }
 
 func debugSetHook(call CallContext) (int, error) {
 	thread, offset := call.debugThread()
+	identity := thread.identity()
 	function := call.argument(offset)
 	if function.Kind() == NilKind {
-		thread.setHook(Nil(), 0, 0)
-		return 0, nil
+		return 0, thread.setHook(identity, Nil(), 0, 0)
 	}
 	events, err := call.StringArgument(offset + 1)
 	if err != nil {
@@ -216,10 +299,12 @@ func debugSetHook(call CallContext) (int, error) {
 	if count > 0 {
 		mask |= hookCount
 	}
-	thread.setHook(function, mask, int(max(min(count, 1<<30), 0)))
+	if err := thread.setHook(identity, function, mask, int(max(min(count, 1<<30), 0))); err != nil {
+		return 0, err
+	}
 	if thread == call.thread && mask&hookReturn != 0 {
 		// the function that set the hook returns under it, as in the reference.
-		return 0, thread.hostReturned()
+		return 0, thread.hostReturned(0)
 	}
 	return 0, nil
 }
@@ -239,5 +324,5 @@ func debugGetHook(call CallContext) (int, error) {
 			events = append(events, event.letter)
 		}
 	}
-	return call.setResults(hook.function, call.thread.intern(string(events)), Integer(int64(hook.count)))
+	return call.setResults(thread.hookFunction(), call.thread.intern(string(events)), Integer(int64(hook.count)))
 }

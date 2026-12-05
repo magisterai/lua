@@ -82,6 +82,12 @@ func (call CallContext) SetResult(index int, value Value) error {
 
 func (call CallContext) State() *State { return call.thread.State }
 
+// capturedFew is what a host function that captures one or two values keeps them in.
+type capturedFew struct {
+	cells    [2]upvalue
+	pointers [2]*upvalue
+}
+
 // NewHostFunction makes a Lua function of a go one. the values in captured live as long as the
 // function does, and the function reads them with CallContext.Captured. a function keeps what it
 // needs this way: a value it only remembered in a go variable could be collected under it.
@@ -101,9 +107,16 @@ func (state *State) NewHostFunction(function HostFunction, captured ...Value) (V
 	if err := state.reserveForHost(functionBytes + len(captured)*captureBytes); err != nil {
 		return Nil(), err
 	}
-	if len(captured) != 0 {
-		cells := make([]upvalue, len(captured))
-		object.upvalues = make([]*upvalue, len(captured))
+	if count := len(captured); count != 0 && count <= len(capturedFew{}.cells) {
+		// one or two values and the pointers to them are one allocation.
+		few := new(capturedFew)
+		object.upvalues = few.pointers[:count]
+		for index, value := range captured {
+			few.cells[index].value, few.pointers[index] = value, &few.cells[index]
+		}
+	} else if count != 0 {
+		cells := make([]upvalue, count)
+		object.upvalues = make([]*upvalue, count)
 		for index, value := range captured {
 			cells[index].value, object.upvalues[index] = value, &cells[index]
 		}

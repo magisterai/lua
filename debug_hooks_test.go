@@ -65,7 +65,8 @@ func TestLimitsHoldUnderAHook(test *testing.T) {
 	}
 }
 
-// the hook function is kept alive by the thread it is set on, and coroutines keep their own.
+// the hook function is kept alive by the thread it is set on, in a table whose keys are weak,
+// and coroutines keep their own.
 func TestHooksUnderCollection(test *testing.T) {
 	state := newTestState(test)
 	state.collection.stress = true
@@ -73,6 +74,7 @@ func TestHooksUnderCollection(test *testing.T) {
 		debug.sethook(function(event, line) lines = lines + 1; local junk = {line} end, "l")
 		collectgarbage()
 		local co = coroutine.wrap(function()
+			debug.sethook(function(event, line) lines = lines + 1; local junk = {line} end, "l")
 			for i = 1, 3 do
 				coroutine.yield(i)
 			end

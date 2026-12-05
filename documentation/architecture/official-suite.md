@@ -28,22 +28,17 @@ allocator, two that need gigabytes, and two that are modules.
 
 ## Record
 
-Twenty-one files of 26 finish: `attrib.lua`, `big.lua`, `bitwise.lua`, `calls.lua`, `code.lua`,
-`constructs.lua`, `coroutine.lua`, `cstack.lua`, `errors.lua`, `events.lua`, `files.lua`, `gc.lua`, `gengc.lua`,
-`goto.lua`, `locals.lua`, `math.lua`, `nextvar.lua`, `sort.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`. What
-stops the rest, by cause:
+Twenty-three files of 26 finish: `attrib.lua`, `big.lua`, `bitwise.lua`, `calls.lua`, `closure.lua`,
+`code.lua`, `constructs.lua`, `coroutine.lua`, `cstack.lua`, `db.lua`, `errors.lua`, `events.lua`, `files.lua`,
+`gc.lua`, `gengc.lua`, `goto.lua`, `locals.lua`, `math.lua`, `nextvar.lua`, `sort.lua`, `tpack.lua`, `utf8.lua`,
+and `vararg.lua`. The three that do not stop for one cause, which is deliberate:
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| The registry has no table of hooks | db | difference |
-| The iterator of `gmatch` has no upvalue | closure | difference |
 | Equal strings are one object | literals, pm, strings | difference, deliberate |
 
-Each file stops at its first obstacle, so more may lie behind these. `db.lua` asks the registry for the
-table C Lua keeps its hooks in, which this runtime keeps in each thread; behind that it reads the arguments
-and results of a call from a call hook, through the `ftransfer` and `ntransfer` of `debug.getinfo`, which are
-not filled in. `closure.lua` stops eighteen lines from its end. `errors.lua`, which finishes, checks about 250
-error messages.
+Each file stops at its first obstacle, so more may lie behind it. `errors.lua`, which finishes, checks about
+250 error messages.
 
 `pm.lua` stops where it checks that `gsub` returns a new string object, by comparing `%p` of two equal strings,
 `literals.lua` where it checks that two long strings built apart are two objects, and `strings.lua` at the
@@ -97,3 +92,10 @@ chunks had not asked:
   interruption does.
 - **The message handler of a suspended `xpcall`** was called for an error raised by a `__close` handler while
   the coroutine was being closed from outside. Those frames will not run again, and the handler is not theirs.
+- **Hooks in the registry.** `db.lua` asks the registry for the table C Lua keeps hook functions in. They were
+  fields of each thread; they are in that table now, which also showed that a coroutine was calling the hook
+  of the thread that made it, where in C Lua it has that thread's events and no function.
+- **What a call passes.** A call or return hook reads the arguments and the results through `ftransfer` and
+  `ntransfer`, which were zero.
+- **A line event with no line.** A function loaded without its lines gave no line events at all.
+- **The iterator of `gmatch`** had no upvalues, and `closure.lua` asks for the identity of its first.

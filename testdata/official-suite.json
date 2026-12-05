@@ -16,10 +16,8 @@
 		"printed": 9
 	},
 	"closure.lua": {
-		"passed": false,
-		"printed": 2,
-		"position": "closure.lua:261",
-		"reason": "assertion failed!"
+		"passed": true,
+		"printed": 3
 	},
 	"code.lua": {
 		"passed": true,
@@ -38,10 +36,8 @@
 		"printed": 17
 	},
 	"db.lua": {
-		"passed": false,
-		"printed": 2,
-		"position": "db.lua:328",
-		"reason": "attempt to index a nil value"
+		"passed": true,
+		"printed": 8
 	},
 	"errors.lua": {
 		"passed": true,

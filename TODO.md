@@ -24,9 +24,7 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   [the design note](documentation/architecture/io-os-libraries.md#differences-from-c-lua). `os.exit` cannot
   close the state, `os.setlocale` knows the C locale only, and `os.clock` of the local system is time passed,
   not processor time. The commands of `io.popen` and `os.execute` need `/bin/sh`.
-- **debug**: no interactive `debug.debug`. A call or return hook cannot read what is passed or returned:
-  `ftransfer` and `ntransfer` are zero. Hooks are kept in each thread, not in a table of the registry. The
-  few places where a listing of locals or of lines differs from C Lua's are in
+- **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from C Lua's are in
   [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no C modules. `package.cpath` is searched and a file found there is an error, and
   `package.loadlib` says there are none. `require`, `loadfile` and `dofile` read a file through a function the
@@ -99,7 +97,8 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   fails the timing gate at random and should be replaced or given aligned buffers.
 - Calls with a variable number of arguments or results, and tail calls, to a host function still take the
   general entry, not the in-place one.
-- `gmatch` allocates three times for each loop it starts.
+- `gmatch` allocates four times for each loop it starts, once for the subject and pattern its function
+  captures as the reference's does.
 - Concatenation with `..` is not charged to the instruction budget by length, unlike the string library.
 - No benchmark exercises bitwise operators, `goto`, to-be-closed variables, finalizers, `load`, or the table
   and math libraries, and the revision that added those two libraries has not been fuzzed.

@@ -55,10 +55,10 @@ func (state *State) newCoroutine(function Value) Value {
 	thread := &executionThread{
 		State: state, frameLimit: state.thread.configuredFrameLimit(), marking: state.thread.marking,
 	}
-	// a coroutine starts with the hook of the thread that made it, as in the reference.
+	// a coroutine starts with the events and count of the thread that made it, as in the
+	// reference, and with no function to give them to until it is given a hook of its own.
 	if creator := state.current; creator != nil && creator.hook.mask != 0 {
-		thread.hook = hookState{function: creator.hook.function, mask: creator.hook.mask, count: creator.hook.count,
-			countdown: creator.hook.count}
+		thread.hook = hookState{mask: creator.hook.mask, count: creator.hook.count, countdown: creator.hook.count}
 	}
 	state.charge(coroutineOverheadBytes)
 	value := state.coroutines.allocate(coroutineObject{thread: thread, function: function}, ThreadKind, state.owner)

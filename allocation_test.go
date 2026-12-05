@@ -67,9 +67,9 @@ func TestWarmedSourceCallsDoNotAllocate(test *testing.T) {
 	}
 }
 
-// gmatch creates a function, with its state, for every loop. formatting grows its buffer when a
-// result first exceeds it.
-var allowedWorkloadAllocations = map[string]float64{"StringGmatch": 3.1 * 512, "StringFormat": 0.1 * 1024}
+// gmatch creates a function, with its state and the two values it captures, for every loop.
+// formatting grows its buffer when a result first exceeds it.
+var allowedWorkloadAllocations = map[string]float64{"StringGmatch": 4.1 * 512, "StringFormat": 0.1 * 1024}
 
 func TestWarmedExtendedWorkloadsDoNotAllocate(test *testing.T) {
 	for _, specification := range extendedWorkloads(false) {

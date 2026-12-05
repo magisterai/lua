@@ -204,7 +204,8 @@ func (thread *executionThread) advanceHost(boundary int) (done bool, start, coun
 		return false, 0, 0, errors.New("host returned invalid result count")
 	}
 	if thread.hook.mask != 0 {
-		if err := thread.hostReturned(); err != nil {
+		frame.top = int32(count)
+		if err := thread.hostReturned(count); err != nil {
 			return false, 0, 0, err
 		}
 		frame = &thread.frames[position]

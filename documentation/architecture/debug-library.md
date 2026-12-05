@@ -68,8 +68,13 @@ stack; see [message handlers](continuations.md#message-handlers).
 ## Hooks
 
 A hook is a function called as a thread runs: when a function is called or returns, when execution reaches a
-new line, and every so many instructions. Each thread has its own, and a coroutine starts with that of the
-thread that made it.
+new line, and every so many instructions. Each thread has its own events and count.
+
+**The functions are in a table of the registry**, `_HOOKKEY`, with the threads for keys, as in C Lua: the keys
+are weak, and the table is its own metatable. `debug.sethook` records the function there and the function is
+looked up for each event, so what a script puts in the table by hand is what is called. A coroutine starts
+with the events and count of the thread that made it and with no entry in the table: until it is given a hook
+of its own it calls nothing, and `debug.gethook` in it returns nil for the function.
 
 **The interpreter loop has no check for hooks.** A thread already stops when its instruction budget is spent,
 which the loop must test on every instruction. A thread with a hook is handed its budget a slice at a time and
@@ -87,6 +92,14 @@ itself runs. `budget_slices.go` is the slicing, which a call under a [context](c
   return into a caller is not a new line.
 - **Count** is given when that many instructions have been charged since the last one.
 
+**What a call or a return passes** can be read from its hook. `debug.getinfo(2, "r")` gives `ftransfer` and
+`ntransfer`: the number of the first value, as `debug.getlocal` numbers the variables of that function, and how
+many there are. A call passes its arguments, for a Lua function those its parameters name. A return passes its
+results, which `getlocal` shows as temporaries. Outside a call or return hook both are zero.
+
+A function loaded without its lines still gives line events, with nil for the line: on entry and at each jump
+back, where the event would come whatever the lines were.
+
 The hook function runs as a nested call with the thread's whole budget, and is not itself hooked. An error it
 raises is an error of the code it interrupted. While it runs, level 2 is the function the event is about, at
 the instruction it is about to run.
@@ -103,6 +116,8 @@ the instruction it is about to run.
 - **A generic loop has two hidden variables, or three when it may have a closing value**, which is when its
   expressions end in a call. C Lua always has three. They are listed in the reference's order, before the
   loop's own variables.
+- **The results of a host function are at the bottom of its frame**, where its arguments were, so in a return
+  hook `ftransfer` is 1 for one. In C Lua the results follow the arguments.
 - **A host function has no upvalues unless it was created with captured values.** The iterator `gmatch`
-  returns has some in C Lua and none here.
+  returns captures its subject and its pattern, where C Lua's has a third for its state.
 - **A global Lua function that host code calls** is named by where it was defined. C Lua finds its global name.

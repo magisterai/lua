@@ -136,7 +136,8 @@ func (pool *matchers) find(call lua.CallContext) (int, error)  { return pool.sea
 func (pool *matchers) match(call lua.CallContext) (int, error) { return pool.search(call, false) }
 
 // gmatch returns a new function for every call. the iteration state lives in the go closure,
-// which holds go strings and so nothing the collector needs to trace.
+// which holds go strings and so nothing the collector needs to trace. the function captures the
+// subject and the pattern all the same, as the reference's does: the debug library shows them.
 func (pool *matchers) globalMatch(call lua.CallContext) (int, error) {
 	source, pattern, start, err := findArguments(call)
 	if err != nil {
@@ -158,7 +159,7 @@ func (pool *matchers) globalMatch(call lua.CallContext) (int, error) {
 			}
 		}
 		return 0, nil
-	})
+	}, call.Argument(0), call.Argument(1))
 	if err != nil {
 		return 0, err
 	}

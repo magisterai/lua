@@ -7,6 +7,22 @@ import (
 	"magisterai/lua/internal/bytecode"
 )
 
+// hiddenVarargTable says the debug library lists a variable for this function's vararg table,
+// after the parameters, that has no register: the reference gives every function with varargs
+// one, and here an unnamed one needs none.
+func (routine *loadedRoutine) hiddenVarargTable() bool {
+	return routine.Variadic && routine.LineDefined != 0 && !routine.NamedVarargs
+}
+
+// variableNumber is the number localVariable knows a register by when no named variable is in
+// the way.
+func (routine *loadedRoutine) variableNumber(register int) int {
+	if routine.hiddenVarargTable() && register >= routine.Parameters {
+		return register + 2
+	}
+	return register + 1
+}
+
 // localVariable finds the variable of a frame that the debug library numbers: the locals in
 // scope where the frame is, in the order declared, then whatever else its registers hold, as
 // "(temporary)". a negative number is a vararg. slot is where the value is on the stack, or -1
@@ -28,9 +44,8 @@ func (thread *executionThread) localVariable(index int, number int64) (name stri
 		}
 		return "(vararg)", frame.base - int(frame.variableCount) + int(-number) - 1, true
 	}
-	if routine.Variadic && routine.LineDefined != 0 && !routine.NamedVarargs {
-		// the reference gives every function with varargs a variable for their table, after the
-		// parameters. here an unnamed one takes no register, so it is listed without a value.
+	if routine.hiddenVarargTable() {
+		// the variable for the vararg table is listed without a value.
 		switch after := int64(routine.Parameters) + 1; {
 		case number == after:
 			return "(vararg table)", -1, true
@@ -58,7 +73,10 @@ func (thread *executionThread) localVariable(index int, number int64) (name stri
 	limit := frame.base + routine.Registers
 	if index == len(thread.frames)-1 {
 		limit = min(limit, thread.stackTop)
-	} else if next := thread.frames[index+1].returnBase; next >= frame.base && next < limit {
+	} else if next := thread.frames[index+1].returnBase; next >= frame.base &&
+		(next < limit || index+2 == thread.hook.frame) {
+		// a hook function is called above everything the function has in use, which may be
+		// more results than it has registers.
 		limit = next
 	}
 	if number < 1 || int64(frame.base)+number-1 >= int64(limit) {

@@ -61,6 +61,12 @@ func init() {
 		collect + `local out = "";
 			for k, v in ("a=1, b=2"):gmatch("(%w+)=(%w+)") do out = out .. k .. v end; return out`,
 		collect + `local out = ""; for p in ("abc"):gmatch("()") do out = out .. p end; return out`,
+		// the iterator captures its subject and its pattern, under names that are empty.
+		`local iterator = string.gmatch("x y", "%a")
+			local first, subject = debug.getupvalue(iterator, 1)
+			local second, pattern = debug.getupvalue(iterator, 2)
+			return first, subject, second, pattern, debug.upvalueid(iterator, 1) ~= nil,
+				debug.upvalueid(iterator, 1) ~= debug.upvalueid(iterator, 2), iterator(), iterator(), iterator()`,
 		collect + `local out = ""; for s in ("abc"):gmatch("") do out = out .. "[" .. s .. "]" end; return out`,
 		collect + `local out = ""; for s in ("abc"):gmatch(".-") do out = out .. "[" .. s .. "]" end; return out`,
 		collect + `local out = "";

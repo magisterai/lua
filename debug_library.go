@@ -114,9 +114,13 @@ func (thread *executionThread) functionInformation(function Value, index int, op
 			}
 			set("namewhat", state.intern(""))
 		case 'r':
-			// values are in transfer only inside a call or return hook, and there are no hooks.
-			set("ftransfer", Integer(0))
-			set("ntransfer", Integer(0))
+			// values are in transfer only for the function a call or return hook is about.
+			first, count := 0, 0
+			if hook := &thread.hook; index >= 0 && index+2 == hook.frame {
+				first, count = hook.transferFirst, hook.transferCount
+			}
+			set("ftransfer", Integer(int64(first)))
+			set("ntransfer", Integer(int64(count)))
 		case 't':
 			set("istailcall", Boolean(index >= 0 && thread.frames[index].tail))
 			extra := 0

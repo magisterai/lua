@@ -149,7 +149,6 @@ func (state *State) markExecution(thread *executionThread) {
 	for _, record := range thread.unwinds {
 		tracer.mark(record.failure.value)
 	}
-	tracer.mark(thread.hook.function)
 }
 
 func (state *State) markThread(coroutine *coroutineObject) {
