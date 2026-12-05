@@ -86,13 +86,15 @@ no longer interrupted and the error is like any other.
   about it can be interrupted. [Commands](io-os-libraries.md#commands-and-contexts) are stopped.
 - **Finalizers and `State.Close` run under no context.** The instruction limit bounds them.
 - **Noticing takes up to a slice.** A context that is done is seen within 16,384 instructions, or at the next
-  charge of a function that works for long. How long that is, and what the slicing costs a call that has a
-  context, has not been measured yet.
+  charge of a function that works for long. [Measured](../../performance/conformance.md#contexts), a script
+  goes on for 7 to 21 µs in loops and calls, and for up to a millisecond inside string functions, whose work
+  a unit of the budget buys more of. A call under a context takes 16 ns longer to begin, and runs as fast.
 
 ## Verification
 
-`contexts_test.go` ends a script from inside, so that nothing depends on how long anything takes: thirteen
+`contexts_test.go` ends a script from inside, so that nothing depends on how long anything takes: fourteen
 ways a script might outlive its context, among them a protected call, a variable to close, a coroutine, each
-kind of hook, a metamethod and a pattern that backtracks. Others cover a deadline, a cancellation from
+kind of hook, a metamethod, a pattern that backtracks, and a loop of short matches, each of which ends with
+a charge that nothing looks at. Others cover a deadline, a cancellation from
 another goroutine under the race detector, a host function that limits part of a script, and that a context
 changes neither the instructions charged nor the events of a hook.

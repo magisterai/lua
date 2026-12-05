@@ -46,7 +46,7 @@ func (compiler *functionCompiler) scopedBody(statements []syntax.Statement, unti
 		}
 		binding := labelBinding{
 			name: label.Name, target: len(compiler.routine.Instructions), locals: len(compiler.locals),
-			register: compiler.next, line: label.Position().Line,
+			register: compiler.next, line: int(label.Position().Line),
 		}
 		trailing := !untilFollows
 		for _, following := range statements[index+1:] {

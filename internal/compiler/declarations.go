@@ -32,7 +32,10 @@ func (compiler *functionCompiler) local(statement *syntax.Local) {
 			})
 		}
 		if known {
-			compiler.declare(localBinding{name: statement.Names[len(names)], constant: true, fixed: true, value: fixed})
+			compiler.source.fixed = append(compiler.source.fixed, fixed)
+			compiler.declare(localBinding{
+				name: statement.Names[len(names)], constant: true, fixed: int32(len(compiler.source.fixed)),
+			})
 		}
 	}
 	if statement.Recursive {

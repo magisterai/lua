@@ -20,14 +20,14 @@ const (
 type tracedFrame struct {
 	// routine is the function's code, nil for a host function, and line the line it was at.
 	routine *loadedRoutine
-	line    int32
-	tail    bool
 	// the instruction that called the function, when one did. working out the name it called by
 	// reads the caller's code, and is left for when the text is made.
-	position int32
 	caller   *loadedRoutine
-	// kind and name are how the function was called when the thread says and no instruction does.
-	kind, name string
+	position int32
+	line     int32
+	tail     bool
+	// origin is how the function was called when the thread says and no instruction does.
+	origin callOrigin
 	// installed is the name a library gave the function.
 	installed string
 }
@@ -36,8 +36,7 @@ type stackTrace struct {
 	frames []tracedFrame
 	// the frames from gap on are the last of a deep stack: a count of levels left out goes
 	// before them. gap is -1 for a stack shown whole.
-	gap     int
-	skipped int64
+	gap, skipped int32
 }
 
 // trace copies the stack of a thread from a level down into frames, which is grown as needed.
@@ -50,7 +49,7 @@ func (thread *executionThread) trace(frames []tracedFrame, level int64) stackTra
 	count, resume := depth-level, depth
 	if count > tracebackFirstLevels+tracebackLastLevels+1 {
 		// the reference counts one level fewer than it leaves out, and so does this.
-		trace.gap, trace.skipped = tracebackFirstLevels, count-tracebackFirstLevels-tracebackLastLevels-1
+		trace.gap, trace.skipped = tracebackFirstLevels, int32(count-tracebackFirstLevels-tracebackLastLevels-1)
 		count, resume = tracebackFirstLevels+tracebackLastLevels, level+tracebackFirstLevels
 	}
 	if int64(cap(trace.frames)) < count {
@@ -61,13 +60,14 @@ func (thread *executionThread) trace(frames []tracedFrame, level int64) stackTra
 			level = depth - tracebackLastLevels
 		}
 		frame, index := thread.frameAt(level)
-		traced := tracedFrame{routine: frame.routine, line: int32(frame.currentLine()), tail: frame.tail}
-		caller, position, kind, name := thread.callSite(index)
-		traced.caller, traced.position, traced.kind, traced.name = caller, int32(position), kind, name
-		if kind == "" && (frame.routine == nil || frame.routine.LineDefined != 0) {
+		caller, position, origin := thread.callSite(index)
+		trace.frames = trace.frames[:len(trace.frames)+1]
+		traced := &trace.frames[len(trace.frames)-1]
+		traced.routine, traced.line, traced.tail = frame.routine, int32(frame.currentLine()), frame.tail
+		traced.caller, traced.position, traced.origin = caller, int32(position), origin
+		if origin == originNone && (frame.routine == nil || frame.routine.LineDefined != 0) {
 			traced.installed = thread.libraries.functionNames[frame.function]
 		}
-		trace.frames = append(trace.frames, traced)
 	}
 	return trace
 }
@@ -75,7 +75,7 @@ func (thread *executionThread) trace(frames []tracedFrame, level int64) stackTra
 // describe is how a traceback names the function of a frame: by how it was called, as the main
 // chunk, by where a library installed it, or by where it was defined.
 func (frame *tracedFrame) describe(text []byte) []byte {
-	kind, name := frame.kind, frame.name
+	kind, name := originNames[frame.origin][0], originNames[frame.origin][1]
 	if frame.caller != nil {
 		kind, name = frame.caller.calledBy(int(frame.position))
 	}
@@ -99,9 +99,9 @@ func (frame *tracedFrame) describe(text []byte) []byte {
 func (trace *stackTrace) append(text []byte) []byte {
 	text = append(text, "stack traceback:"...)
 	for index := range trace.frames {
-		if index == trace.gap {
+		if index == int(trace.gap) {
 			text = append(text, "\n\t...\t(skipping "...)
-			text = append(strconv.AppendInt(text, trace.skipped, 10), " levels)"...)
+			text = append(strconv.AppendInt(text, int64(trace.skipped), 10), " levels)"...)
 		}
 		frame := &trace.frames[index]
 		text = append(text, "\n\t"...)
@@ -129,10 +129,39 @@ func (thread *executionThread) traceback(text []byte, level int64) []byte {
 	return trace.append(text)
 }
 
-// stackTraced is the stack of a thread where it stands, kept for an error.
+// stackTraced is the stack of a thread where it stands, kept for an error. the copy is one
+// allocation, the frames with their header: every error that reaches the host makes one, and
+// most stacks are a few functions deep.
 func (thread *executionThread) stackTraced() *stackTrace {
-	trace := thread.trace(nil, 0)
-	return &trace
+	var trace *stackTrace
+	switch depth := len(thread.frames) - thread.unwound; {
+	case depth <= 2:
+		block := new(struct {
+			stackTrace
+			frames [2]tracedFrame
+		})
+		trace, block.stackTrace.frames = &block.stackTrace, block.frames[:0]
+	case depth <= 4:
+		block := new(struct {
+			stackTrace
+			frames [4]tracedFrame
+		})
+		trace, block.stackTrace.frames = &block.stackTrace, block.frames[:0]
+	case depth <= 8:
+		block := new(struct {
+			stackTrace
+			frames [8]tracedFrame
+		})
+		trace, block.stackTrace.frames = &block.stackTrace, block.frames[:0]
+	default:
+		block := new(struct {
+			stackTrace
+			frames [tracebackFirstLevels + tracebackLastLevels]tracedFrame
+		})
+		trace, block.stackTrace.frames = &block.stackTrace, block.frames[:0]
+	}
+	*trace = thread.trace(trace.frames, 0)
+	return trace
 }
 
 // traceFor is the stack an error that nothing catches is given: where it stands, unless it is

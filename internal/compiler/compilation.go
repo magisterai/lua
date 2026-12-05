@@ -12,6 +12,9 @@ type sourceCompilation struct {
 	name       string
 	routines   []bytecode.Routine
 	arithmetic Arithmetic
+	// fixed are the values of the chunk's compile-time constants: a binding holds one more than
+	// the place of its value here. most chunks have none, and then no name is looked up for one.
+	fixed []bytecode.Constant
 }
 
 // a localBinding is a local variable, or with global set a global declaration, which owns no
@@ -26,10 +29,9 @@ type localBinding struct {
 	virtual bool
 	closing bool
 	global  bool
-	// fixed marks a compile-time constant: the name stands for value wherever it is written,
-	// and owns no register.
-	fixed bool
-	value bytecode.Constant
+	// fixed marks a compile-time constant, by one more than the place of its value among the
+	// chunk's: the name stands for the value wherever it is written, and owns no register.
+	fixed int32
 }
 
 type variableBinding struct {
@@ -77,7 +79,7 @@ func Compile(name, source string, arithmetic Arithmetic) (program *bytecode.Prog
 		var failure *syntax.Error
 		if errors.As(err, &failure) {
 			return nil, &bytecode.SourceError{
-				Location: bytecode.SourceLocation{Source: name, Line: failure.At.Line, Column: failure.At.Column},
+				Location: bytecode.SourceLocation{Source: name, Line: int(failure.At.Line), Column: int(failure.At.Column)},
 				Cause:    errors.New(failure.Message),
 			}
 		}
@@ -121,7 +123,7 @@ func (compilation *sourceCompilation) function(parent *functionCompiler, declare
 		captureNames: make(map[string]int), constants: make(map[bytecode.Constant]int),
 	}
 	if parent != nil {
-		compiler.routine.LineDefined, compiler.routine.LastLineDefined = declared.At.Line, declared.End.Line
+		compiler.routine.LineDefined, compiler.routine.LastLineDefined = int(declared.At.Line), int(declared.End.Line)
 	}
 	compilation.routines = append(compilation.routines, bytecode.Routine{})
 	if len(compilation.routines) > 1<<16 {
@@ -195,7 +197,7 @@ func (compiler *functionCompiler) fail(at syntax.Position, message string) {
 }
 
 func (compiler *functionCompiler) location(at syntax.Position) bytecode.SourceLocation {
-	return bytecode.SourceLocation{Source: compiler.source.name, Line: at.Line, Column: at.Column}
+	return bytecode.SourceLocation{Source: compiler.source.name, Line: int(at.Line), Column: int(at.Column)}
 }
 
 func (compiler *functionCompiler) reserve(count int, at syntax.Position) int {

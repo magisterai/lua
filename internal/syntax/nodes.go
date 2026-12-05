@@ -4,9 +4,9 @@ package syntax
 import "fmt"
 
 type Position struct {
-	Offset int
-	Line   int
-	Column int
+	Offset int32
+	Line   int32
+	Column int32
 }
 
 type Error struct {

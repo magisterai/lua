@@ -30,38 +30,51 @@ func (frame *callFrame) currentLine() int {
 	return int(frame.routine.Positions[max(frame.instruction-1, 0)].Line)
 }
 
+// a callOrigin is a way a function comes to run that no instruction of a caller explains.
+type callOrigin uint8
+
+const (
+	originNone callOrigin = iota
+	originFinalizer
+	originCloser
+	originHook
+)
+
+// originNames are the kind and name the reference gives each origin.
+var originNames = [...][2]string{{"", ""}, {"metamethod", "__gc"}, {"metamethod", "close"}, {"hook", "?"}}
+
 // calledAs says how the function of the frame at index was called, in the reference's terms:
 // what kind of name it was called by ("global", "local", "method", "field", "upvalue",
 // "constant", "metamethod", "for iterator") and the name. both are empty when nothing can tell:
 // a function called by host code or by a tail call was named by no instruction that is left.
 func (thread *executionThread) calledAs(index int) (kind, name string) {
-	caller, position, kind, name := thread.callSite(index)
+	caller, position, origin := thread.callSite(index)
 	if caller != nil {
 		return caller.calledBy(position)
 	}
-	return kind, name
+	return originNames[origin][0], originNames[origin][1]
 }
 
 // callSite finds what says how the function of the frame at index was called: the instruction
 // of its caller that called it, or the thread itself, for what no instruction calls.
-func (thread *executionThread) callSite(index int) (caller *loadedRoutine, position int, kind, name string) {
+func (thread *executionThread) callSite(index int) (caller *loadedRoutine, position int, origin callOrigin) {
 	if index+1 == thread.finalizing {
-		return nil, 0, "metamethod", "__gc"
+		return nil, 0, originFinalizer
 	}
 	if thread.frames[index].marks&frameCloser != 0 {
-		return nil, 0, "metamethod", "close"
+		return nil, 0, originCloser
 	}
 	if index+1 == thread.hook.frame {
-		return nil, 0, "hook", "?"
+		return nil, 0, originHook
 	}
 	if index <= 0 || thread.frames[index].tail {
-		return nil, 0, "", ""
+		return nil, 0, originNone
 	}
 	frame := &thread.frames[index-1]
 	if frame.routine == nil || frame.instruction <= 0 {
-		return nil, 0, "", ""
+		return nil, 0, originNone
 	}
-	return frame.routine, frame.instruction - 1, "", ""
+	return frame.routine, frame.instruction - 1, originNone
 }
 
 // calledBy is the name the instruction at a position calls a function by.

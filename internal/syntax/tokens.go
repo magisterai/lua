@@ -20,7 +20,7 @@ type token struct {
 // reported is the position the reference has in mind once it has read this token: where the
 // token begins, on the line where it ends.
 func (current *token) reported() Position {
-	return Position{Offset: current.at.Offset, Line: int(current.line), Column: current.at.Column}
+	return Position{Offset: current.at.Offset, Line: current.line, Column: current.at.Column}
 }
 
 // near is the text that follows "near" in an error message about this token. a string is shown
@@ -61,7 +61,7 @@ type lexer struct {
 }
 
 func (scanner *lexer) position() Position {
-	return Position{Offset: scanner.offset, Line: scanner.line, Column: scanner.column}
+	return Position{Offset: int32(scanner.offset), Line: int32(scanner.line), Column: int32(scanner.column)}
 }
 
 // fail reports an error at the line the scanner has reached, as the reference does. near is
@@ -70,7 +70,7 @@ func (scanner *lexer) fail(message, near string) {
 	if near != "" {
 		message += " near " + near
 	}
-	panic(&Error{At: Position{Offset: scanner.offset, Line: scanner.line, Column: scanner.column}, Message: message})
+	panic(&Error{At: Position{Offset: int32(scanner.offset), Line: int32(scanner.line), Column: int32(scanner.column)}, Message: message})
 }
 
 func (scanner *lexer) peek(distance int) byte {

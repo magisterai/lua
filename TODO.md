@@ -73,8 +73,14 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 30 shared workloads is 1.88 times C. The largest gaps: the float loop 3.04, host reentry
-  2.53, host calls 2.45, Lua calls 2.42, closure calls 2.21, `string.sub` 2.17, varargs 2.14, and array writes 2.11.
+- The median over the 30 shared workloads is 1.88 times C. The largest gaps: the float loop 3.06, Lua calls
+  2.42, host reentry 2.39, host calls 2.36, closure calls 2.17, a string method 2.15, tail calls 2.13, and
+  varargs 2.11.
+- **Compiling is 14 to 17% slower than before the reference's lines and debug information were recorded**,
+  and an error that reaches the host 45% slower for the copy of its stack; see
+  [the measurements](performance/conformance.md).
+- **`table.insert` and `table.remove` at the front** move each element by a call across the package
+  boundary, and their speed varies by a third with how the code around them is laid out.
 - **Calls are the largest remaining gap.** A Lua call and return cost about 10 ns against C's 4. The cost is
   spread evenly over entering the frame, returning, and reloading the interpreter's state, with no single hot
   spot; closing it needs a different frame design, not tuning.

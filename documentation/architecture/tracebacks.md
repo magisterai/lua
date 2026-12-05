@@ -41,7 +41,8 @@ script raises the value again, the stack is that of the place it did so.
 **The text is not made when the error is.** Where an error is found to have nothing to catch it, in the one
 place every such error passes, what the text will say is copied out of the frames: for each function its code,
 its line, and the instruction of its caller that called it. A deep stack gives the first ten and the last
-eleven levels, as the reference shows them, so the copy is at most twenty-one records.
+eleven levels, as the reference shows them, so the copy is at most twenty-one records, in one allocation
+with their header.
 `debug.traceback` makes the same copy, on the Go stack, and writes it out at once.
 
 The text is made from the copy when it is asked for. Finding the name a function was called by reads its
@@ -81,4 +82,5 @@ after the error and the state are closed. Eleven scripts with errors in methods,
 coroutines and library functions were run by the `lua` program too, and its traceback is the same but for its
 last line.
 
-What taking the copy costs an error that reaches the host has not been measured yet.
+[Measured](../../performance/conformance.md#errors), the copy costs an error that reaches the host about
+50 ns and one allocation, and making the text of a stack of twelve functions about 600 ns more.

@@ -71,14 +71,31 @@ type unwinding struct {
 func (thread *executionThread) catch(position int, failure *executionFailure) error {
 	if last := len(thread.unwinds) - 1; last >= 0 && thread.unwinds[last].position == position {
 		thread.unwinds[last].failure = failure
-	} else {
-		thread.unwinds = append(thread.unwinds, unwinding{position: position, failure: failure, extent: position + 1})
+		return thread.closeNext()
 	}
+	// most failed calls held no variable to close, and those need no record of an unwinding.
+	if last := len(thread.closing) - 1; last < 0 || thread.closing[last] < thread.frames[position].base {
+		thread.deliver(position, failure)
+		return nil
+	}
+	thread.unwinds = append(thread.unwinds, unwinding{position: position, failure: failure, extent: position + 1})
 	return thread.closeNext()
 }
 
+// deliver gives the protected call at a frame its results for an error: false and the error.
+func (thread *executionThread) deliver(position int, failure *executionFailure) {
+	base := thread.frames[position].base
+	thread.unwind(position+1, base+2)
+	thread.settle()
+	thread.protectedDepth--
+	thread.stack[base], thread.stack[base+1] = Boolean(false), failure.value
+	frame := &thread.frames[position]
+	frame.top, frame.continuation = 2, continuationProtectedReady
+	thread.pendingFailure = nil
+}
+
 // closeNext enters the handler of the innermost variable the failed frames still hold, or with
-// none left gives the protected call its results: false and the error.
+// none left gives the protected call its results.
 func (thread *executionThread) closeNext() error {
 	record := &thread.unwinds[len(thread.unwinds)-1]
 	base := thread.frames[record.position].base
@@ -87,13 +104,7 @@ func (thread *executionThread) closeNext() error {
 		position, failure := record.position, record.failure
 		thread.unwound -= record.hidden
 		record.failure, thread.unwinds = nil, thread.unwinds[:len(thread.unwinds)-1]
-		thread.unwind(position+1, base+2)
-		thread.settle()
-		thread.protectedDepth--
-		thread.stack[base], thread.stack[base+1] = Boolean(false), failure.value
-		frame := &thread.frames[position]
-		frame.top, frame.continuation = 2, continuationProtectedReady
-		thread.pendingFailure = nil
+		thread.deliver(position, failure)
 		return nil
 	}
 	value := thread.stack[thread.closing[last]]

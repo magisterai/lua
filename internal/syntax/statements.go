@@ -122,7 +122,7 @@ func (reader *parser) accept(kind tokenKind) bool {
 // fail reports a syntax error at the current token, which the message names.
 func (reader *parser) fail(message string) {
 	current := reader.current()
-	panic(&Error{At: Position{Offset: current.at.Offset, Line: int(current.line), Column: current.at.Column},
+	panic(&Error{At: Position{Offset: current.at.Offset, Line: current.line, Column: current.at.Column},
 		Message: message + " near " + current.near(reader.scanner.source)})
 }
 
@@ -130,7 +130,7 @@ func (reader *parser) fail(message string) {
 // message names no token.
 func (reader *parser) reject(message string) {
 	current := reader.current()
-	panic(&Error{At: Position{Offset: current.at.Offset, Line: int(current.line), Column: current.at.Column},
+	panic(&Error{At: Position{Offset: current.at.Offset, Line: current.line, Column: current.at.Column},
 		Message: message})
 }
 
@@ -138,7 +138,7 @@ func (reader *parser) reject(message string) {
 // line is that of the last token read, as the reference's is.
 func (reader *parser) rejectMeaning(message string) {
 	last := reader.token(max(reader.index-1, 0))
-	panic(&Error{At: Position{Offset: last.at.Offset, Line: int(last.line), Column: last.at.Column}, Message: message})
+	panic(&Error{At: Position{Offset: last.at.Offset, Line: last.line, Column: last.at.Column}, Message: message})
 }
 
 func expected(kind tokenKind) string {

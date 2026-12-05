@@ -4,9 +4,18 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Conformance work
+
+The current [results](conformance.md) measure the 31 revisions that brought the debug library, the io and os
+libraries, contexts, tracebacks and the reference's lines, none of which had been measured. The interpreter's
+programs are as fast or faster, and array writes 19% faster. Compiling is 14 to 17% slower and an error that
+reaches the host 45%, each for a feature and each after about half of what it had cost was taken back. A call
+under a context costs 16 ns to begin and nothing while it runs. Against C Lua 5.5.1 the median over the 30
+shared workloads is 1.88 times C, unchanged. Measuring found a script that outlived its context, now fixed.
+
 ## Restructuring
 
-The current [results](restructuring.md) measure revisions that rearranged the code without changing what it
+The earlier [results](restructuring.md) measure revisions that rearranged the code without changing what it
 does. Renumbering the operations had made interpreter loops 5 to 10% slower, and they are back where they were.
 Moving four libraries onto the exported interface had made the table functions up to 93% slower; they are now 5
 to 20% slower, and a host's own table reads and writes are about 40% faster. Compiling is 5 to 8% faster.

@@ -73,12 +73,18 @@ func (thread *executionThread) watch(ctx context.Context) (*contextWatch, error)
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	watch := &contextWatch{ctx: ctx, done: ctx.Done(), running: true}
+	state := thread.State
+	// a call whose context ended nothing leaves its watch for the next call.
+	watch := state.spareWatch
+	if watch == nil {
+		watch = new(contextWatch)
+	}
+	state.spareWatch = nil
+	*watch = contextWatch{ctx: ctx, done: ctx.Done(), running: true}
 	if err := watch.ended(); err != nil {
 		watch.running = false
 		return nil, err
 	}
-	state := thread.State
 	// a thread that is running is sliced anew, for a slice it holds may be a long one.
 	thread.disarmSlice()
 	state.watches = append(state.watches, watch)
@@ -102,7 +108,13 @@ func (thread *executionThread) unwatch(watch *contextWatch) {
 		state.watched--
 	}
 	watch.running = false
-	if watch.failure != nil && thread.interrupted != nil && errors.Is(thread.interrupted, watch.failure) {
+	if watch.failure == nil {
+		// no error refers to the watch, so it can serve again. it lets go of its context.
+		*watch = contextWatch{}
+		state.spareWatch = watch
+		return
+	}
+	if thread.interrupted != nil && errors.Is(thread.interrupted, watch.failure) {
 		thread.interrupted, state.stopped = nil, nil
 		thread.settle()
 	}

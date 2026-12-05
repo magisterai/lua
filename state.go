@@ -75,6 +75,8 @@ type State struct {
 	// many of them can be done.
 	watches []*contextWatch
 	watched int
+	// spareWatch is the watch of a call that has returned, kept for the next one.
+	spareWatch *contextWatch
 	// stopped is the stack at which an error nothing catches stopped the call in progress.
 	stopped *stackTrace
 }

@@ -48,12 +48,19 @@ func (compiler *functionCompiler) fold(expression syntax.Expression) syntax.Expr
 // function or one around it. it resolves the name as declared does and changes nothing: a name
 // is looked at here before it is known whether anything will read it.
 func (compiler *functionCompiler) fixed(name string) (bytecode.Constant, bool) {
+	values := compiler.source.fixed
+	if len(values) == 0 {
+		return bytecode.Constant{}, false
+	}
 	for ; compiler != nil; compiler = compiler.parent {
 		for position := len(compiler.locals) - 1; position >= 0; position-- {
 			local := &compiler.locals[position]
 			if local.name == name {
 				// any other declaration of the name, a global one too, hides a constant.
-				return local.value, local.fixed
+				if local.fixed == 0 {
+					return bytecode.Constant{}, false
+				}
+				return values[local.fixed-1], true
 			}
 		}
 		if _, captured := compiler.captureNames[name]; captured {
@@ -96,11 +103,37 @@ func (compiler *functionCompiler) numeral(expression syntax.Expression) (bytecod
 	if folded {
 		return constant, true
 	}
-	if compiler.unfolded == nil {
-		compiler.unfolded = make(map[syntax.Expression]struct{})
+	// an operator on two names or literals is seen through at a glance, and is not remembered.
+	if chained(expression) {
+		if compiler.unfolded == nil {
+			compiler.unfolded = make(map[syntax.Expression]struct{})
+		}
+		compiler.unfolded[expression] = struct{}{}
 	}
-	compiler.unfolded[expression] = struct{}{}
 	return bytecode.Constant{}, false
+}
+
+// chained reports whether an operand of an operator is itself an operator.
+func chained(expression syntax.Expression) bool {
+	operator := func(operand syntax.Expression) bool {
+		for {
+			switch inner := operand.(type) {
+			case *syntax.Parenthesized:
+				operand = inner.Value
+				continue
+			case *syntax.Unary, *syntax.Binary:
+				return true
+			}
+			return false
+		}
+	}
+	switch expression := expression.(type) {
+	case *syntax.Unary:
+		return operator(expression.Operand)
+	case *syntax.Binary:
+		return operator(expression.Left) || operator(expression.Right)
+	}
+	return false
 }
 
 func (compiler *functionCompiler) computed(expression syntax.Expression) (bytecode.Constant, bool) {
