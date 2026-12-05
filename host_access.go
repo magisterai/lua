@@ -261,11 +261,11 @@ func (thread *executionThread) spend(bytes int) error {
 // spendSlowly is the rest of spend, kept apart so that the usual case inlines into every
 // library function.
 func (thread *executionThread) spendSlowly(cost uint64) error {
-	if thread.hook.armed {
+	if thread.slice.armed {
 		// a hooked thread holds a slice of its budget: the charge is against all of it.
-		thread.disarmHook()
+		thread.disarmSlice()
 		err := thread.spendSlowly(cost)
-		thread.armHook()
+		thread.armSlice()
 		return err
 	}
 	if thread.suspended != 0 {

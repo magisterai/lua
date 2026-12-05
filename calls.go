@@ -165,8 +165,8 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 		thread.executing = true
 		thread.remaining, thread.suspended, thread.stackExhausted = thread.instructionLimit, 0, false
 		thread.interrupted = nil
-		thread.hook.slice, thread.hook.reserve, thread.hook.armed = 0, 0, false
-		thread.armHook()
+		thread.slice = budgetSlice{}
+		thread.armSlice()
 	}
 	activation, roots := thread.activeHost, len(thread.hostRoots)
 	pending, boundary, protected := thread.pendingFailure, thread.boundary, thread.protectedDepth

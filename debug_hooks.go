@@ -7,22 +7,15 @@ import (
 )
 
 // a hook is a function a script asks to have called as a thread runs: when a function is called
-// or returns, when execution reaches a new line, and every so many instructions.
-//
-// the interpreter loop has no check for it. a thread stops when its instruction budget is spent,
-// which it must test anyway; so a thread with a hook is handed its budget a slice at a time, one
-// instruction for the events that depend on where execution is, and the rest is kept in reserve.
-// when a slice runs out the thread stops as if out of budget, and that is where the hook is
-// called. a thread without a hook never comes here.
+// or returns, when execution reaches a new line, and every so many instructions. the interpreter
+// loop has no check for it: a thread with a hook runs its budget a slice at a time, one
+// instruction for the events that depend on where execution is, and the hook is called where a
+// slice is spent.
 type hookState struct {
 	function Value
 	mask     uint8
 	// count is how many instructions pass between count events, and countdown how many are left.
 	count, countdown int
-	// armed says the budget is divided: slice is the part of it the thread was given to run
-	// with, and reserve the rest. a thread with no hook, or inside one, has its whole budget.
-	armed          bool
-	slice, reserve uint64
 	// running is set while the hook function runs, which is not itself hooked.
 	running bool
 	// position is the instruction the line event last looked at, in the function it was in, and
@@ -51,66 +44,9 @@ const (
 	frameUnwound
 )
 
-// budget is the instructions the running call has left, whoever holds them.
-func (thread *executionThread) budget() uint64 { return thread.remaining + thread.hook.reserve }
-
-// lendBudget hands the running call's budget to a thread about to run in its place, and
-// takeBudget takes back what that thread left.
-func (thread *executionThread) lendBudget(other *executionThread) {
-	thread.disarmHook()
-	other.hook.slice, other.hook.reserve, other.hook.armed = 0, 0, false
-	other.remaining = thread.remaining
-	other.armHook()
-}
-
-func (thread *executionThread) takeBudget(other *executionThread) {
-	other.disarmHook()
-	thread.remaining = other.remaining
-	thread.armHook()
-}
-
-// armHook divides a hooked thread's budget so that it stops before its next instruction, or for a
-// hook that only counts, when the count is up. nothing has yet looked at where the thread is.
-func (thread *executionThread) armHook() { thread.armHookAfter(0) }
-
-// armHookAfter lets the thread run so many instructions first: one, once the hook has dealt with
-// the instruction the thread stands at.
-func (thread *executionThread) armHookAfter(instructions uint64) {
-	hook := &thread.hook
-	if hook.mask == 0 || hook.running || hook.armed {
-		return
-	}
-	if hook.mask&(hookCall|hookReturn|hookLine) == 0 {
-		instructions = uint64(max(hook.countdown, 1))
-	}
-	hook.slice = min(instructions, thread.remaining)
-	hook.reserve = thread.remaining - hook.slice
-	thread.remaining, hook.armed = hook.slice, true
-}
-
-// disarmHook gives a thread its whole budget back, counting what it used of its slice.
-func (thread *executionThread) disarmHook() {
-	hook := &thread.hook
-	if !hook.armed {
-		return
-	}
-	hook.countdown -= int(hook.slice - min(hook.slice, thread.remaining))
-	thread.remaining += hook.reserve
-	hook.slice, hook.reserve, hook.armed = 0, 0, false
-}
-
-// stopForHook is where a hooked thread arrives when its slice is spent: before the next
-// instruction of a lua function, or before a host function is run. it gives the events that are
-// due and sends the thread on with another slice.
+// stopForHook gives the events that are due where a hooked thread's slice was spent.
 func (thread *executionThread) stopForHook() error {
 	hook := &thread.hook
-	thread.disarmHook()
-	if thread.remaining == 0 {
-		if err := thread.memoryError(); err != nil {
-			return err
-		}
-		return ErrInstructionLimit
-	}
 	index := len(thread.frames) - 1
 	frame := &thread.frames[index]
 	lua := frame.routine != nil
@@ -129,11 +65,11 @@ func (thread *executionThread) stopForHook() error {
 	}
 	if err != nil {
 		// the thread goes on under its hook wherever the error is caught.
-		thread.armHook()
+		thread.armSlice()
 		return err
 	}
 	hook.depth = len(thread.frames)
-	thread.armHookAfter(1)
+	thread.armSliceAfter(1)
 	return errResume
 }
 
@@ -199,9 +135,9 @@ func (thread *executionThread) hostReturned() error {
 	if hook.mask&hookReturn == 0 || hook.running {
 		return nil
 	}
-	thread.disarmHook()
+	thread.disarmSlice()
 	err := thread.callHook("return", -1)
-	thread.armHook()
+	thread.armSlice()
 	return err
 }
 
@@ -232,7 +168,7 @@ func (thread *executionThread) callHook(event string, line int) error {
 // setHook installs or, with a nil function or an empty mask, removes a thread's hook.
 func (thread *executionThread) setHook(function Value, mask uint8, count int) {
 	hook := &thread.hook
-	thread.disarmHook()
+	thread.disarmSlice()
 	if function.Kind() != FunctionKind || mask == 0 {
 		function, mask, count = Nil(), 0, 0
 	}
@@ -243,7 +179,7 @@ func (thread *executionThread) setHook(function Value, mask uint8, count int) {
 		thread.barrier(function)
 	}
 	if thread.State.current == thread && thread.executing || thread.resumer != nil {
-		thread.armHook()
+		thread.armSlice()
 	}
 }
 
