@@ -101,7 +101,7 @@ activation:
 				}
 				err = thread.definedError(constants[instruction.Index()])
 			case bytecode.CreateTable:
-				result, err = thread.pacedTable()
+				result, err = thread.pacedTable(instruction.Index())
 			// a float result is stored from where it was computed. sent through the common result
 			// path it would cross to an integer register and back on every iteration of a loop.
 			case bytecode.Add:
@@ -490,9 +490,8 @@ activation:
 				if err = thread.tableVarargs(frame, base+destination, -1, registers[instruction.Left()]); err == nil {
 					continue activation
 				}
-			case bytecode.SetListAll:
-				if err = thread.setList(frame, registers[destination], base+instruction.Left(),
-					instruction.Right()); err == nil {
+			case bytecode.SetListAll, bytecode.SetList:
+				if err = thread.setList(frame, instruction, registers[destination], base+instruction.Left()); err == nil {
 					continue
 				}
 			default:

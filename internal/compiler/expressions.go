@@ -272,49 +272,80 @@ func (compiler *functionCompiler) firstOperandAt(expression syntax.Expression, d
 	return destination
 }
 
+// listBatch is how many list items a constructor collects in registers before it stores them,
+// which is the reference's number.
+const listBatch = 50
+
 // table compiles a constructor. the table is made before the brace is read. a list item is
 // asked for when the separator after it has been read, or the closing brace after the last, and
-// is stored there; a field with a key is stored when its value has been read.
+// waits in a register; the items are stored fifty at a time and when the brace closes, by one
+// instruction, as in the reference. a field with a key is stored when its value has been read.
 func (compiler *functionCompiler) table(table *syntax.Table, destination int) {
 	at := table.Position()
 	created := at
 	if table.Before.Line != 0 {
 		created = placed(at, table.Before)
 	}
-	compiler.operation(bytecode.CreateTable, destination, 0, 0, created)
-	first := compiler.next
-	arrayIndex := 1
+	// the table is made with room for its list items, as many as the instruction can say.
+	listed := 0
 	for index, field := range table.Fields {
-		compiler.next = first
-		key, constant := 0, false
-		stored := placed(at, field.Value.LastToken())
-		if field.Key == nil {
-			stored = placed(at, field.Value.NextToken())
-			if index == len(table.Fields)-1 {
-				stored = placed(at, table.LastToken())
-			}
-			if index == len(table.Fields)-1 && multipleResults(field.Value) {
-				value := compiler.reserve(1, at)
-				compiler.expression(field.Value, value, -1)
-				compiler.operation(bytecode.SetListAll, destination, value, arrayIndex, stored)
-				continue
-			}
-			key = compiler.constantIndex(bytecode.Integer(int64(arrayIndex)), at)
-			if constant = key < 256; !constant {
+		if field.Key == nil && !(index == len(table.Fields)-1 && multipleResults(field.Value)) {
+			listed++
+		}
+	}
+	compiler.ensure(destination+1, at)
+	compiler.emit(bytecode.EncodeIndexed(bytecode.CreateTable, uint8(destination), uint16(min(listed, 65535))), created)
+	first := compiler.next
+	// a constructor with list items keeps the key of the next one to store in a register, and
+	// the items that wait above it. one whose only list item is a call or the varargs needs
+	// neither: its values are stored from the key 1.
+	keyRegister, pending := -1, 0
+	if listed != 0 {
+		keyRegister = compiler.reserve(1, at)
+		compiler.constant(keyRegister, bytecode.Integer(1), created)
+	}
+	for index, field := range table.Fields {
+		last := index == len(table.Fields)-1
+		compiler.next = max(first, keyRegister+1+pending)
+		if field.Key != nil {
+			key, constant := compiler.smallConstant(field.Key)
+			if !constant {
 				key = compiler.reserve(1, at)
-				compiler.constant(key, bytecode.Integer(int64(arrayIndex)), stored)
+				compiler.expression(field.Key, key, 1)
 			}
-			arrayIndex++
-		} else if key, constant = compiler.smallConstant(field.Key); !constant {
-			key = compiler.reserve(1, at)
-			compiler.expression(field.Key, key, 1)
+			stored := placed(at, field.Value.LastToken())
+			value := compiler.reserve(1, at)
+			compiler.expressionAt(field.Value, value, 1, stored)
+			if constant {
+				compiler.operation(bytecode.SetTableConstant, destination, key, value, stored)
+			} else {
+				compiler.operation(bytecode.SetTable, destination, key, value, stored)
+			}
+			continue
+		}
+		stored := placed(at, field.Value.NextToken())
+		if last {
+			stored = placed(at, table.LastToken())
 		}
 		value := compiler.reserve(1, at)
-		compiler.expressionAt(field.Value, value, 1, stored)
-		if constant {
-			compiler.operation(bytecode.SetTableConstant, destination, key, value, stored)
-		} else {
-			compiler.operation(bytecode.SetTable, destination, key, value, stored)
+		if last && multipleResults(field.Value) {
+			compiler.expression(field.Value, value, -1)
+			if keyRegister < 0 {
+				compiler.operation(bytecode.SetListAll, destination, value, 1, stored)
+			} else {
+				// the items that wait are stored with the values, which follow them.
+				compiler.operation(bytecode.SetListAll, destination, keyRegister+1, 0, stored)
+			}
+			pending = 0
+			continue
 		}
+		compiler.expressionAt(field.Value, value, 1, stored)
+		if pending++; pending == listBatch {
+			compiler.operation(bytecode.SetList, destination, keyRegister+1, pending, stored)
+			pending = 0
+		}
+	}
+	if pending != 0 {
+		compiler.operation(bytecode.SetList, destination, keyRegister+1, pending, placed(at, table.LastToken()))
 	}
 }

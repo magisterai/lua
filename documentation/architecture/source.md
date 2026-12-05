@@ -151,6 +151,22 @@ and when a closure observes a local after failed assignment. The compiler does n
 intermediate representation or a register-allocation pass across control-flow blocks.
 Source benchmarks intentionally measure the emitted instructions rather than substituting hand-written bytecode.
 
+## Table constructors
+
+A constructor makes its table with room for the list items it writes out, evaluates them into consecutive
+registers, and stores them with one instruction: `SetList` for fifty at a time and for those left when the
+brace closes, as in the reference, and `SetListAll` when the list ends in a call or `...`, whose values follow
+the items that wait. The register below the items holds the key of the first, and the instruction moves it on,
+so a list of any length needs no constant for a key: a list of more than 65,536 items did not compile while
+each item had one, nor did a list of more than 255 that ended in a call.
+
+The instruction clears the registers it stored from. An item left in a register that nothing reads again
+would keep alive what only a weak table still refers to. A field with a key is stored as it is read, above
+the items that wait.
+
+Storing at the brace is also what the reference's lines require: a hook is given the lines of a constructor
+spread over several, the closing brace among them, as C Lua gives them.
+
 ## Constant expressions
 
 An arithmetic or bitwise operator applied to numbers that are written out is computed while compiling:

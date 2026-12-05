@@ -1,6 +1,10 @@
 package lua
 
-import "math"
+import (
+	"math"
+
+	"magisterai/lua/internal/bytecode"
+)
 
 // Interpreter operands are live, same-state values established by checked host boundaries
 // and the verifier. Dynamic Lua types and key rules still need checking here.
@@ -205,17 +209,37 @@ func (state *State) write(tableValue, key, value Value, raw bool) error {
 	return state.store(table, key, value)
 }
 
-// setList stores an open result list starting at stack index first into consecutive array keys.
-func (thread *executionThread) setList(frame *callFrame, tableValue Value, first, key int) error {
-	count, err := thread.openCount(frame, first)
-	if err != nil {
-		return err
+// setList stores the list items of a constructor, which begin at stack index first, under
+// consecutive keys: for SetList as many as the instruction says, and for SetListAll an open
+// result list to its end. the key of the first is the instruction's own, or with none there
+// the integer in the register below the items, which is moved on past the last one stored.
+func (thread *executionThread) setList(frame *callFrame, instruction bytecode.Instruction, tableValue Value,
+	first int) error {
+	count, key := instruction.Right(), 0
+	if instruction.Operation() == bytecode.SetListAll {
+		var err error
+		key = count
+		if count, err = thread.openCount(frame, first); err != nil {
+			return err
+		}
+	}
+	held := key == 0
+	if held {
+		key = int(thread.stack[first-1].payload)
 	}
 	for index := 0; index < count; index++ {
 		if err := thread.rawSet(tableValue, Integer(int64(key+index)), thread.stack[first+index]); err != nil {
 			return err
 		}
 	}
+	// the key moves on only when every item is stored: an instruction that ran out of memory
+	// part of the way is run again from its first item.
+	if held {
+		thread.stack[first-1] = Integer(int64(key + count))
+	}
+	// the table has the items now. left in registers nothing reads again, they would keep alive
+	// what only a weak table still refers to.
+	clear(thread.stack[first : first+count])
 	return nil
 }
 

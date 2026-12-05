@@ -48,9 +48,15 @@ headroom instead of chasing those local capacity savings. Failed measurements ar
 ## Length and iteration
 
 Array length is a storage boundary, not a Lua sequence length. A valid Lua border can lie in either partition.
-If the final array position is absent, binary search finds adjacent present/absent endpoints within the array.
-Otherwise, exponential search finds an absent integer key beyond it, then binary search finds a border.
-The integer maximum is handled explicitly so doubling and successor checks cannot overflow.
+The search of the array part is the reference's: it begins at the border last found, looks at the four
+positions on either side, and halves the rest of the way, down from an absent position or up to an absent
+last one. A table made with room, by a constructor or `table.create`, begins in the middle, as there. With
+the last array position present, exponential search finds an absent integer key beyond it, then binary
+search finds a border. The integer maximum is handled explicitly so doubling and successor checks cannot
+overflow.
+
+Where the search begins is observable in a table with holes, which has several borders: `#{1, 2, 3, 4, 5, 6,
+nil, nil, nil, 10}` is 6 in the reference and here, and was 10 when the search began at the end.
 
 This search does not assume a sequence without holes: it maintains endpoint facts and can return any valid
 border. Tables with holes can have several valid answers. Dense sequences still return their unique length.

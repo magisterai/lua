@@ -76,6 +76,10 @@ const (
 	JumpIfTrue
 	ConsumeJumpIfFalse
 	ConsumeJumpIfTrue
+	// SetList stores so many list items of a constructor, which wait in consecutive registers,
+	// under consecutive keys. the register below them holds the key of the first and is moved on
+	// past the last, so a constructor of any length needs no constant for a key.
+	SetList
 
 	// OperationCount is one more than the last operation.
 	OperationCount
@@ -144,7 +148,7 @@ var shapes = [OperationCount]shape{
 	LoadClosure:  loads("LoadClosure", function),
 	GetUpvalue:   computes("GetUpvalue", upvalue),
 	SetUpvalue:   acts("SetUpvalue", register, upvalue),
-	CreateTable:  computes("CreateTable"),
+	CreateTable:  loads("CreateTable", count),
 
 	Add:         computes("Add", register, register),
 	AddConstant: computes("AddConstant", register, constant),
@@ -174,6 +178,7 @@ var shapes = [OperationCount]shape{
 	SetTable:         acts("SetTable", register, register, register),
 	SetTableConstant: acts("SetTableConstant", register, constant, register),
 	SetListAll:       acts("SetListAll", register, register, count),
+	SetList:          acts("SetList", register, register, count),
 
 	Jump:               {name: "Jump", encoding: jumping},
 	JumpIfFalse:        branches("JumpIfFalse", writesNothing),

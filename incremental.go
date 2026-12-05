@@ -466,12 +466,12 @@ func (thread *executionThread) pacedClosure(enclosing Value, routine, base int) 
 }
 
 //go:noinline
-func (thread *executionThread) pacedTable() (Value, error) {
+func (thread *executionThread) pacedTable(listItems int) (Value, error) {
 	thread.pace()
 	if thread.finalizersDue() {
 		return Nil(), errFinalize
 	}
-	return thread.newTable(0), thread.memoryError()
+	return thread.newTable(listItems), thread.memoryError()
 }
 
 //go:noinline

@@ -169,7 +169,10 @@ func validateRoutine(routine Routine, functionCount int) error {
 		case LoadAllVarargs, PackVarargs, VarargIndex, UnpackAllVarargs:
 			valid = valid && routine.Variadic
 		case SetListAll:
-			valid = valid && right > 0
+			// with no key of its own the instruction reads one from the register below the values.
+			valid = valid && (right > 0 || left > 0)
+		case SetList:
+			valid = valid && right > 0 && left > 0 && left+right <= routine.Registers
 		}
 		if branches {
 			target := next + displacement

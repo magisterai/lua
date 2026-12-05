@@ -7,31 +7,29 @@ import "math"
 // endpoint and an absent upper endpoint without assuming a contiguous sequence.
 func (table *tableObject) length() int64 {
 	lower, upper := int64(0), int64(len(table.array))
-	if upper > 0 && table.array[upper-1].Kind() == NilKind {
-		// the last slot is empty, so a border lies below it, and every index tried here has a
-		// slot after it. the hint is a border if its slot is filled and the next is not.
-		if hint := int64(table.lengthHint); hint < upper && (hint == 0 || table.array[hint-1].Kind() != NilKind) {
-			if table.array[hint].Kind() == NilKind {
-				return hint
+	if upper > 0 {
+		// the search starts at the border last found, as the reference's does, and not at the
+		// end: a table with holes has several borders, and which of them is found shows.
+		const vicinity = 4
+		limit := min(max(int64(table.lengthHint), 1), upper)
+		if table.array[limit-1].Kind() == NilKind {
+			// a border lies below. it is looked for next to the hint, then by halving.
+			for step := 0; step < vicinity && limit > 1; step++ {
+				if limit--; table.array[limit-1].Kind() != NilKind {
+					return table.border(limit)
+				}
 			}
-			if table.array[hint+1].Kind() == NilKind {
-				table.lengthHint = uint32(hint + 1)
-				return hint + 1
-			}
-			lower = hint + 1
+			return table.border(table.borderBetween(0, limit))
 		}
-		for upper-lower > 1 {
-			middle := lower + (upper-lower)/2
-			if table.array[middle-1].Kind() == NilKind {
-				upper = middle
-			} else {
-				lower = middle
+		for step := 0; step < vicinity && limit < upper; step++ {
+			if limit++; table.array[limit-1].Kind() == NilKind {
+				return table.border(limit - 1)
 			}
 		}
-		if lower <= math.MaxUint32 {
-			table.lengthHint = uint32(lower)
+		if table.array[upper-1].Kind() == NilKind {
+			return table.border(table.borderBetween(limit, upper))
 		}
-		return lower
+		table.border(upper)
 	}
 	if len(table.entries.slots) == 0 {
 		// nothing is hashed, so nothing lies past the array part.
@@ -54,6 +52,28 @@ func (table *tableObject) length() int64 {
 	for upper-lower > 1 {
 		middle := lower + (upper-lower)/2
 		if table.get(Integer(middle)).Kind() == NilKind {
+			upper = middle
+		} else {
+			lower = middle
+		}
+	}
+	return lower
+}
+
+// border remembers a border found inside the array part, and returns it.
+func (table *tableObject) border(found int64) int64 {
+	if found <= math.MaxUint32 {
+		table.lengthHint = uint32(found)
+	}
+	return found
+}
+
+// borderBetween halves the way to a border of the array part between an index that is zero or
+// holds a value and one that holds none.
+func (table *tableObject) borderBetween(lower, upper int64) int64 {
+	for upper-lower > 1 {
+		middle := lower + (upper-lower)/2
+		if table.array[middle-1].Kind() == NilKind {
 			upper = middle
 		} else {
 			lower = middle
