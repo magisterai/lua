@@ -155,8 +155,7 @@ func coroutineYieldable(call CallContext) (int, error) {
 		}
 		thread = coroutine.thread
 	}
-	yieldable := thread != &thread.State.thread && thread.boundary == 0 && thread.hostDepth == 0
-	return call.setResults(Boolean(yieldable))
+	return call.setResults(Boolean(thread.yieldable()))
 }
 
 func coroutineRunningThread(call CallContext) (int, error) {

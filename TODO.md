@@ -69,7 +69,8 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   script that runs, a function that charges for its work, and a wait for a command. A script that waits in
   `io.read` for a file to have something, standard input above all, waits on. A command that is stopped is the
   shell alone: what the shell started lives on.
-- **Host functions cannot yield.**
+- **A host function that yields cannot go on afterwards.** `CallContext.Yield` is the function's last act,
+  and what the resume passes are its results. C Lua's `lua_yieldk` names a function to continue in.
 - **The module path** in `go.mod` (`magisterai/lua`) does not match the repository name (`lua-go`).
 
 ## Performance

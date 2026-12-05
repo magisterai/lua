@@ -140,3 +140,25 @@ func (state *State) CloseCoroutine(coroutine Value) error {
 	}
 	return nil
 }
+
+// Yield suspends the coroutine a host function is running in, as coroutine.yield does for a
+// script. The values go to whatever resumed the coroutine, a script or State.Resume, and what
+// the next resume passes become the results of the function. The function returns what Yield
+// returns and does nothing after it:
+//
+//	func await(call lua.CallContext) (int, error) {
+//		return call.Yield(call.Argument(0))
+//	}
+//
+// It fails where coroutine.yield fails: outside a coroutine, and in a function that a host
+// function called with CallContext.Call. Yieldable tells beforehand.
+func (call CallContext) Yield(values ...Value) (int, error) {
+	count, err := call.Return(values...)
+	if err != nil {
+		return 0, err
+	}
+	return call.yieldValues(count)
+}
+
+// Yieldable reports whether Yield can suspend the function that asks.
+func (call CallContext) Yieldable() bool { return call.active() && call.thread.yieldable() }

@@ -82,6 +82,28 @@ therefore for a host that is not itself being called: a host function running in
 is an `*Error`; it keeps its stack until it is closed or collected, so `debug.traceback` can still show where
 it failed.
 
+## Host functions that yield
+
+A host function suspends the coroutine it runs in with `CallContext.Yield`, which is `coroutine.yield` for Go.
+The values go to whatever resumed the coroutine, and what the next resume passes are the function's results:
+
+```go
+// fetch hands a request to the host, and returns to the script what the host answers with.
+func fetch(call lua.CallContext) (int, error) {
+    return call.Yield(call.Argument(0))
+}
+```
+
+This is how a script waits for something without a goroutine being parked for it. The script calls `fetch`
+as any function; the host, which runs the script as a coroutine, is given the request by `State.Resume`, does
+the work however it likes, and resumes with the answer.
+
+**The function ends at the yield.** It returns what `Yield` returns and runs nothing after it, because the Go
+call it was running in is gone once the coroutine is suspended; there is nothing to come back into. The frame
+it leaves on the coroutine's stack is the one `coroutine.yield` leaves, so resuming, closing, hooks and
+tracebacks treat the two alike. `Yield` fails where `coroutine.yield` does, in the same words: outside a
+coroutine, and in a function that a host function called. `CallContext.Yieldable` tells beforehand.
+
 ## Collection
 
 A coroutine is a collected object. What it holds is its stack, the functions it is running, and an error on its
@@ -114,6 +136,9 @@ runs into the memory limit; one that abandons them does not, since they are coll
   moving a value between holders at each point of it, once for each of the three rules above; check that the
   budget is shared, that memory returns exactly after abandoned coroutines are collected, that a limit inside
   nested coroutines leaves the state clean, and that a state closes with coroutines suspended.
+- `host_yield_test.go` yields from host functions: to a script and to a host that answers, with more values
+  out than came in and with none, through a protected call, a hundred times with a collector step between,
+  under a hook, under the context of each resume, and at the two places it is refused.
 - Of 24 rules deliberately broken, 20 make a test fail and one breaks the build. Three do not, and stay: marking
   the chain of running coroutines, which the stacks of their resumers already reach; closing captured variables
   at collection, whose absence would show only in Go's own memory; and rooting an error value across the release

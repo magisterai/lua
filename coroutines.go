@@ -184,16 +184,25 @@ func (thread *executionThread) finishResume(coroutine *coroutineObject, child *e
 // yield suspends the running coroutine from inside the host function at the top of its stack.
 // the values in that function's frame go to the resume, and what the next resume passes comes
 // back as the function's results.
-func (call CallContext) yield() (int, error) {
+func (call CallContext) yield() (int, error) { return call.yieldValues(call.argumentCount) }
+
+// yieldValues yields the first so many values of the function's frame.
+func (call CallContext) yieldValues(count int) (int, error) {
 	thread := call.thread
 	switch {
 	case thread.self.Kind() == NilKind || thread == &thread.State.thread:
 		return 0, errYieldOutside
-	case thread.boundary != 0 || thread.hostDepth != 0:
+	case !thread.yieldable():
 		return 0, errYieldAcrossHost
 	}
-	thread.transferBase, thread.transferCount = call.base, call.argumentCount
+	thread.transferBase, thread.transferCount = call.base, count
 	return 0, errYield
+}
+
+// yieldable says a thread can yield where it stands: it is a coroutine, and every function it
+// has running is a frame of its outermost run of the loop, with no go call between them.
+func (thread *executionThread) yieldable() bool {
+	return thread != &thread.State.thread && thread.boundary == 0 && thread.hostDepth == 0
 }
 
 // stopped is the error a coroutine died of, or nil. a coroutine that is suspended did not fail,
