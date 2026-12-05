@@ -104,3 +104,36 @@ func binaryArithmetic(operation bytecode.Operation, left, right Value) (Value, e
 	}
 	return Nil(), errUnknownOperation
 }
+
+// foldArithmetic computes an instruction applied to numeric constants for the compiler, with
+// the functions that compute it for a program: a constant expression is then what the program
+// would have found. it reports false where the program would find an error.
+func foldArithmetic(operation bytecode.Operation, left, right bytecode.Constant) (bytecode.Constant, bool) {
+	first, second := constantNumber(left), constantNumber(right)
+	var result Value
+	var err error
+	switch operation {
+	case bytecode.Negate:
+		result, err = negateValue(first)
+	case bytecode.BitNot:
+		result, err = bitNotValue(first)
+	default:
+		result, err = binaryArithmetic(operation, first, second)
+	}
+	switch {
+	case err != nil:
+		return bytecode.Constant{}, false
+	case result.Kind() == IntegerKind:
+		return bytecode.Integer(int64(result.payload)), true
+	case result.Kind() == FloatKind:
+		return bytecode.Float(math.Float64frombits(result.payload)), true
+	}
+	return bytecode.Constant{}, false
+}
+
+func constantNumber(constant bytecode.Constant) Value {
+	if constant.Kind == bytecode.FloatLiteral {
+		return Float(math.Float64frombits(constant.Payload))
+	}
+	return Integer(int64(constant.Payload))
+}

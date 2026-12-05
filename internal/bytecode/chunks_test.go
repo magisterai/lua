@@ -20,7 +20,7 @@ return outer, function(...t) return t.n end`
 
 // what is written is what is read: every field of every routine.
 func TestChunksRoundTrip(test *testing.T) {
-	program, err := compiler.Compile("chunk.lua", chunkSource)
+	program, err := compiler.Compile("chunk.lua", chunkSource, nil)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestChunksRoundTrip(test *testing.T) {
 
 // a function taken out of its program is a program whose routines are that function's alone.
 func TestExtractRenumbersRoutines(test *testing.T) {
-	program, err := compiler.Compile("chunk.lua", chunkSource)
+	program, err := compiler.Compile("chunk.lua", chunkSource, nil)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestExtractRenumbersRoutines(test *testing.T) {
 
 // a chunk cut anywhere is refused, and never read past its end.
 func TestTruncatedChunksAreRefused(test *testing.T) {
-	program, err := compiler.Compile("chunk.lua", chunkSource)
+	program, err := compiler.Compile("chunk.lua", chunkSource, nil)
 	if err != nil {
 		test.Fatal(err)
 	}

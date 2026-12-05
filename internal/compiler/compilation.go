@@ -9,8 +9,9 @@ import (
 )
 
 type sourceCompilation struct {
-	name     string
-	routines []bytecode.Routine
+	name       string
+	routines   []bytecode.Routine
+	arithmetic Arithmetic
 }
 
 // a localBinding is a local variable, or with global set a global declaration, which owns no
@@ -57,13 +58,16 @@ type functionCompiler struct {
 	labels      []labelBinding
 	gotos       []pendingGoto
 	depth       int
+	// unfolded holds the operators found not to be constants; see numeral.
+	unfolded map[syntax.Expression]struct{}
 }
 
 // the reference's words for a function with more values alive at once than registers.
 var errRegisterLimit = errors.New("too many registers (limit is 256)")
 
-// Compile builds an immutable, state-independent program from Lua source.
-func Compile(name, source string) (program *bytecode.Program, err error) {
+// Compile builds an immutable, state-independent program from Lua source. arithmetic computes
+// what an operator applied to constants comes to; without one no such operator is computed.
+func Compile(name, source string, arithmetic Arithmetic) (program *bytecode.Program, err error) {
 	chunk, err := syntax.Parse(source)
 	if err != nil {
 		var failure *syntax.Error
@@ -75,10 +79,11 @@ func Compile(name, source string) (program *bytecode.Program, err error) {
 		}
 		return nil, err
 	}
-	return compileChunk(name, chunk)
+	return compileChunk(name, chunk, arithmetic)
 }
 
-func compileChunk(name string, chunk *syntax.Function) (program *bytecode.Program, err error) {
+func compileChunk(name string, chunk *syntax.Function, arithmetic Arithmetic) (program *bytecode.Program,
+	err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			if sourceError, ok := failure.(*bytecode.SourceError); ok {
@@ -88,7 +93,7 @@ func compileChunk(name string, chunk *syntax.Function) (program *bytecode.Progra
 			}
 		}
 	}()
-	compilation := &sourceCompilation{name: name}
+	compilation := &sourceCompilation{name: name, arithmetic: arithmetic}
 	compiler := compilation.function(nil, chunk, false)
 	compiler.routine.Captures = []bytecode.Capture{{Index: 0, Name: "_ENV"}}
 	compiler.captureNames["_ENV"] = 0

@@ -148,8 +148,33 @@ the compiler the instruction an operator compiles to, by indexing a table with t
 
 Differential cases verify C Lua's observable behavior when a call mutates a local used elsewhere in an expression,
 and when a closure observes a local after failed assignment. The compiler does not have a general optimizing
-intermediate representation, constant folding, or a register-allocation pass across control-flow blocks.
+intermediate representation or a register-allocation pass across control-flow blocks.
 Source benchmarks intentionally measure the emitted instructions rather than substituting hand-written bytecode.
+
+## Constant expressions
+
+An arithmetic or bitwise operator applied to numbers that are written out is computed while compiling:
+`2 * 3 + 1` is the constant 7, `-5` a constant and not a negation, and `t[1 + 1]` a read with a constant key.
+`not` of a constant is a constant too. The rules are the reference's, so that an error says of a value what
+the reference says of it:
+
+- only numbers are computed, never a string that would convert to one, and no comparison or concatenation;
+- a division or remainder by zero is left for the program, where it is an error for integers;
+- an operation that would fail, such as a shift by `2.5`, is left to fail when it runs;
+- a float result that is zero or not a number is left too, since a constant must not lose the sign of a zero.
+
+**The compiler does not do the arithmetic itself.** It is handed the functions the interpreter computes with,
+so a constant is by construction the value the instruction would have produced: `internal/compiler/folding.go`
+decides what is computed, and `foldArithmetic` in the runtime computes it. A test compares every operator on
+twenty-nine operands at the edges of both number types, written with constants and with variables, for the
+same value, type and sign or the same error.
+
+The constant stands where the expression stood, so the instruction that loads it is on the line a literal's
+would be. An expression is as deep for this as for the instructions it would become, so a chain of constants
+past 65,536 links is refused as any chain is.
+
+One rule of naming came out of this. An error calls a key `'integer index'` only when it is an integer from 0
+to 255, the keys C Lua has an instruction for; any other number is `'?'`, where every integer was named.
 
 ## Lines
 

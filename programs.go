@@ -18,7 +18,7 @@ func Compile(name, source string) (*Program, error) {
 // compileChunk compiles source under the name its messages show, and keeps the chunk name that
 // name was made from for a debugger to report.
 func compileChunk(display, chunkName, source string) (*Program, error) {
-	code, err := compiler.Compile(display, source)
+	code, err := compiler.Compile(display, source, foldArithmetic)
 	if err != nil {
 		return nil, err
 	}

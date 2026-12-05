@@ -57,7 +57,11 @@ func (routine *loadedRoutine) objectName(position, register, depth int) (kind, n
 		case bytecode.StringLiteral:
 			name = constant.Text
 		case bytecode.IntegerLiteral:
-			name = "integer index"
+			// the reference has an instruction for an integer key that fits its operand, and
+			// names only such a key.
+			if constant.Payload <= 255 {
+				name = "integer index"
+			}
 		}
 		return routine.accessKind(setter, instruction.Left(), depth), name
 	case bytecode.GetTable:

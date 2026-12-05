@@ -51,6 +51,7 @@ func (compiler *functionCompiler) expression(expression syntax.Expression, desti
 
 func (compiler *functionCompiler) expressionAt(expression syntax.Expression, destination, wanted int,
 	discharge syntax.Position) {
+	expression = compiler.fold(expression)
 	at := expression.Position()
 	late := placed(at, discharge)
 	compiler.depth++
@@ -101,13 +102,13 @@ func (compiler *functionCompiler) expressionAt(expression syntax.Expression, des
 	case *syntax.Parenthesized:
 		// the closing parenthesis asks for a field or a global, and leaves a constant or a local
 		// for whoever uses the value.
-		inner := discharge
-		if _, local := compiler.localRegister(expression.Value); !local {
-			if _, literal := expression.Value.(*syntax.Literal); !literal {
+		inner, value := discharge, compiler.fold(expression.Value)
+		if _, local := compiler.localRegister(value); !local {
+			if _, literal := value.(*syntax.Literal); !literal {
 				inner = expression.LastToken()
 			}
 		}
-		compiler.expressionAt(expression.Value, destination, 1, inner)
+		compiler.expressionAt(value, destination, 1, inner)
 	case *syntax.Unary:
 		operand := compiler.operand(expression.Operand)
 		if expression.Operator == syntax.Not {

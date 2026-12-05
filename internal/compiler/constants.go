@@ -16,7 +16,7 @@ func (compiler *functionCompiler) smallConstant(expression syntax.Expression) (i
 	if parenthesized, ok := expression.(*syntax.Parenthesized); ok {
 		return compiler.smallConstant(parenthesized.Value)
 	}
-	if literal, ok := expression.(*syntax.Literal); ok {
+	if literal, ok := compiler.fold(expression).(*syntax.Literal); ok {
 		index := compiler.constantIndex(literalConstant(literal), literal.Position())
 		return index, index < 256
 	}

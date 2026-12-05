@@ -28,6 +28,7 @@ var operations = [...]bytecode.Operation{
 // discharge is the token the reference has read when it tests the condition, which is the
 // condition's own last token, or the operator after it when it is the left side of and or or.
 func (compiler *functionCompiler) branch(expression syntax.Expression, whenTrue bool, discharge syntax.Position) []int {
+	expression = compiler.fold(expression)
 	at := placed(expression.Position(), discharge)
 	switch condition := expression.(type) {
 	case *syntax.Parenthesized:
