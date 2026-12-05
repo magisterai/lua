@@ -282,6 +282,7 @@ func (command *pipedCommand) Read(buffer []byte) (int, error)  { return command.
 func (command *pipedCommand) Write(buffer []byte) (int, error) { return command.written.Write(buffer) }
 func (command *pipedCommand) Close() error                     { return nil }
 func (command *pipedCommand) Wait() (Exit, error)              { return command.exit, command.failure }
+func (command *pipedCommand) Stop() error                      { return nil }
 
 func TestCommandsAreTheHosts(test *testing.T) {
 	commands := map[string]*pipedCommand{

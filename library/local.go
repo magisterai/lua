@@ -1,6 +1,7 @@
 package library
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -26,8 +27,9 @@ func LocalSystem() System {
 			}
 			return file.Name(), file.Close()
 		},
-		Execute: func(command string) (Exit, error) {
-			shell := exec.Command("/bin/sh", "-c", command)
+		Execute: func(ctx context.Context, command string) (Exit, error) {
+			// the shell is killed when the context is done.
+			shell := exec.CommandContext(ctx, "/bin/sh", "-c", command)
 			shell.Stdin, shell.Stdout, shell.Stderr = os.Stdin, os.Stdout, os.Stderr
 			return exitOf(shell.Run())
 		},
@@ -113,3 +115,16 @@ func (process *localProcess) Close() error {
 }
 
 func (process *localProcess) Wait() (Exit, error) { return exitOf(process.command.Wait()) }
+
+// Stop kills the shell and closes this end of its pipe: what the shell started may live on and
+// hold the other end, and a read must not wait for it.
+func (process *localProcess) Stop() error {
+	err := process.command.Process.Kill()
+	if process.output != nil {
+		err = errors.Join(err, process.output.Close())
+	}
+	if process.input != nil {
+		err = errors.Join(err, process.input.Close())
+	}
+	return err
+}

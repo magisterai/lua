@@ -72,6 +72,21 @@ returns the same table to a script.
 A file has only the side it was opened for. A write to a file opened for reading fails when it is made, with
 `Bad file descriptor`, and not later when a buffer is written.
 
+## Commands and contexts
+
+A script that waits for a command does not outlast the [context](contexts.md) of the call it is in.
+
+`System.Execute` is given that context, and returns when the command has ended or the context is done.
+`LocalSystem` kills the shell.
+
+A command of `io.popen` may be kept from one call to the next, so it is not tied to the call that started
+it. It is stopped only while a call is waiting on it, in a read, a write or the wait that `close` makes, and
+for that call's context: `Process.Stop` is then called, from another goroutine, and the read returns.
+`LocalFiles` kills the shell and closes its end of the pipe.
+
+Either way the script is not ended there. It gets what `os.execute` or `read` returns for a command that was
+killed, and ends where it next runs.
+
 ## Errors
 
 A failure of the system is not an error of the script: the function returns nil, a message and a number, as in
@@ -98,6 +113,8 @@ in `System.Location`, which is UTC when the host names none.
 - **A buffer is at most 4,096 bytes** whatever size `setvbuf` names.
 - **`LocalFiles` and `LocalSystem` run commands with `/bin/sh`**, so `io.popen` and `os.execute` are for
   systems that have one.
+- **Stopping a command kills the shell alone.** What the shell started lives on until it ends by itself; a
+  script does not wait for it.
 
 ## Verification
 

@@ -151,10 +151,18 @@ func (state *State) ResumeWithContext(ctx context.Context, coroutine Value,
 // CallWithContext, or the background context when no call was given one. A host function hands
 // it to whatever it waits for.
 func (call CallContext) Context() context.Context {
-	if call.active() {
-		if watches := call.thread.watches; len(watches) != 0 {
-			return watches[len(watches)-1].ctx
-		}
+	if !call.active() {
+		return context.Background()
+	}
+	return call.thread.State.Context()
+}
+
+// Context is CallContext.Context for code that has the state and not the call: what a host
+// function calls, or a value the host gave a library. Outside a call it is the background
+// context.
+func (state *State) Context() context.Context {
+	if watches := state.watches; len(watches) != 0 {
+		return watches[len(watches)-1].ctx
 	}
 	return context.Background()
 }

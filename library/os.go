@@ -1,6 +1,7 @@
 package library
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"math"
@@ -26,9 +27,10 @@ type System struct {
 	Remove        func(name string) error
 	Rename        func(from, to string) error
 	TemporaryName func() (string, error)
-	// Execute runs a command in the system's shell for os.execute, and Exit ends the program
-	// for os.exit.
-	Execute func(command string) (Exit, error)
+	// Execute runs a command in the system's shell for os.execute, and returns when the command
+	// has ended or the context is done, which is that of the call the script is in. Exit ends
+	// the program for os.exit.
+	Execute func(ctx context.Context, command string) (Exit, error)
 	Exit    func(code int)
 }
 
@@ -187,7 +189,7 @@ func (system System) execute(call lua.CallContext) (int, error) {
 	if system.Execute == nil {
 		return 0, unsupported(call, "execute")
 	}
-	exit, err := system.Execute(command)
+	exit, err := system.Execute(call.Context(), command)
 	if err != nil {
 		return fileResult(call, err, "")
 	}

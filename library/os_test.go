@@ -1,6 +1,7 @@
 package library
 
 import (
+	"context"
 	"io/fs"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func TestTheSystemIsTheHosts(test *testing.T) {
 			return nil
 		},
 		TemporaryName: func() (string, error) { return "/scratch/name", nil },
-		Execute: func(command string) (Exit, error) {
+		Execute: func(ctx context.Context, command string) (Exit, error) {
 			executed = append(executed, command)
 			return Exit{Code: 2}, nil
 		},

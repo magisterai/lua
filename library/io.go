@@ -1,6 +1,7 @@
 package library
 
 import (
+	"context"
 	"io"
 	"os"
 
@@ -16,12 +17,55 @@ type File interface {
 }
 
 // Process is a command a script started with io.popen: its input or its output, and how it ended
-// once that is closed.
+// once that is closed. Stop ends the command at once, so that a read, a write or a wait that is
+// blocked on it returns; it is called from another goroutine, when the context of the call that
+// is waiting is done.
 type Process interface {
 	io.Reader
 	io.Writer
 	io.Closer
 	Wait() (Exit, error)
+	Stop() error
+}
+
+// a watchedProcess is a command that a call does not wait for past its context. the command is
+// stopped only while a call is waiting on it, and for that call's context: a pipe that a script
+// keeps from one call to the next outlives the context of the call that opened it.
+type watchedProcess struct {
+	Process
+	state *lua.State
+}
+
+func unwatched() bool { return true }
+
+// watch stops the command if the context of the call in progress is done before the returned
+// function is called.
+func (process *watchedProcess) watch() func() bool {
+	ctx := process.state.Context()
+	if ctx.Done() == nil {
+		return unwatched
+	}
+	return context.AfterFunc(ctx, func() { _ = process.Process.Stop() })
+}
+
+func (process *watchedProcess) Read(buffer []byte) (int, error) {
+	defer process.watch()()
+	return process.Process.Read(buffer)
+}
+
+func (process *watchedProcess) Write(buffer []byte) (int, error) {
+	defer process.watch()()
+	return process.Process.Write(buffer)
+}
+
+func (process *watchedProcess) Close() error {
+	defer process.watch()()
+	return process.Process.Close()
+}
+
+func (process *watchedProcess) Wait() (Exit, error) {
+	defer process.watch()()
+	return process.Process.Wait()
 }
 
 // Files is what the io library may reach outside the state. A state opens no files of its own:
@@ -298,10 +342,11 @@ func (files Files) run(call lua.CallContext) (int, error) {
 	if files.Run == nil {
 		return 0, unsupported(call, "popen")
 	}
-	process, err := files.Run(command, mode == "w")
+	started, err := files.Run(command, mode == "w")
 	if err != nil {
 		return fileResult(call, err, command)
 	}
+	process := &watchedProcess{Process: started, state: call.State()}
 	handle := &fileHandle{closer: process, process: process}
 	if mode == "w" {
 		handle.sink = process

@@ -31,8 +31,9 @@ sets the limit high with `State.SetLimits`.
 ## Host functions
 
 `CallContext.Context` is the context of the call in progress, or the background context when the call was
-given none. **A host function that waits is not interrupted**: it hands the context to what it waits for, a
-request or a query, and returns the error it gets.
+given none. `State.Context` is the same for code that has the state and not the call. **A host function that
+waits is not interrupted**: it hands the context to what it waits for, a request or a query, and returns the
+error it gets.
 
 A function that works for long without waiting is stopped where it charges for its work: `CallContext.Spend`
 returns the context's error once the context is done, as it returns `ErrInstructionLimit` once the budget is
@@ -79,8 +80,9 @@ no longer interrupted and the error is like any other.
 
 ## What is not covered
 
-- **`io` and `os` do not take the context.** A script blocked in `io.read`, `io.popen` or `os.execute` of
-  `LocalFiles` and `LocalSystem` waits until the file or the command lets it go.
+- **A read from a file waits.** A script blocked in `io.read` of standard input, or of a file that has
+  nothing to give yet, waits until the file lets it go: a file is anything that reads and writes, and nothing
+  about it can be interrupted. [Commands](io-os-libraries.md#commands-and-contexts) are stopped.
 - **Finalizers and `State.Close` run under no context.** The instruction limit bounds them.
 - **Noticing takes up to a slice.** A context that is done is seen within 16,384 instructions, or at the next
   charge of a function that works for long. How long that is, and what the slicing costs a call that has a

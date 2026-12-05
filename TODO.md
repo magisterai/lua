@@ -64,10 +64,10 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Embedding
 
-- **`io` and `os` do not take a call's context.** A [context](documentation/architecture/contexts.md) ends a
-  script that runs and a function that charges for its work. A script that waits in `io.read`, `io.popen` or
-  `os.execute` of `LocalFiles` and `LocalSystem` is not interrupted, because the functions a host gives those
-  libraries take no context.
+- **A read from a file is not interrupted.** A [context](documentation/architecture/contexts.md) ends a
+  script that runs, a function that charges for its work, and a wait for a command. A script that waits in
+  `io.read` for a file to have something, standard input above all, waits on. A command that is stopped is the
+  shell alone: what the shell started lives on.
 - **Host functions cannot yield.**
 - **The module path** in `go.mod` (`magisterai/lua`) does not match the repository name (`lua-go`).
 
