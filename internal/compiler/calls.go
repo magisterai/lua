@@ -83,14 +83,18 @@ func (compiler *functionCompiler) values(values []syntax.Expression, destination
 	}
 }
 
+// where names the function being compiled as the reference's messages about a limit do.
+func (compiler *functionCompiler) where() string {
+	if line := compiler.routine.LineDefined; line != 0 {
+		return "function at line " + strconv.Itoa(line)
+	}
+	return "main function"
+}
+
 func (compiler *functionCompiler) returnValues(statement *syntax.Return) {
 	at := statement.Position()
 	if len(statement.Values) >= maximumReturns {
-		where := "main function"
-		if line := compiler.routine.LineDefined; line != 0 {
-			where = "function at line " + strconv.Itoa(line)
-		}
-		compiler.fail(at, "too many returns (limit is "+strconv.Itoa(maximumReturns)+") in "+where)
+		compiler.fail(at, "too many returns (limit is "+strconv.Itoa(maximumReturns)+") in "+compiler.where())
 	}
 	// with a to-be-closed variable in scope the values are computed first, the close handlers
 	// run, and only then does the function return: so a call is not a tail call.

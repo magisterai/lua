@@ -62,4 +62,24 @@ func init() {
 		`local t = setmetatable({}, {__pairs = function(x) return debug.traceback("handler", 1) end})
 			return (pairs(t)):match("^.-in main chunk")`,
 	}
+	conformanceSources["hidden variables of a loop"] = []string{
+		`local function names()
+				local found = {}
+				for index = 1, 20 do
+					local name, value = debug.getlocal(2, index)
+					if not name then break end
+					if name ~= "(temporary)" then
+						found[#found + 1] = name .. "=" .. tostring(value):gsub("^(%a+): .*", "%1")
+					end
+				end
+				return table.concat(found, " ")
+			end
+			local seen = {}
+			for i = 2, 3 do local inner = i; seen[#seen + 1] = names() end
+			for k, v in pairs({p = 1}) do seen[#seen + 1] = names() end
+			for k in pairs(setmetatable({}, {__pairs = function(t)
+				return function(_, last) if not last then return 1 end end, t, nil, setmetatable({}, {__close = function() end})
+			end})) do seen[#seen + 1] = names() end
+			return table.unpack(seen)`,
+	}
 }

@@ -65,7 +65,9 @@ func (routine *loadedRoutine) objectName(position, register, depth int) (kind, n
 		if keyKind, keyName := routine.objectName(setter, instruction.Right(), depth+1); keyKind == "constant" {
 			name = keyName
 		}
-		return routine.accessKind(setter, instruction.Left(), depth), name
+		// a method whose name is past the constants an instruction can address is looked up as
+		// any key is, and the reference then calls it a field.
+		return routine.fieldKind(setter, instruction.Left(), depth), name
 	case bytecode.VarargIndex:
 		name = "?"
 		if keyKind, keyName := routine.objectName(setter, instruction.Left(), depth+1); keyKind == "constant" {
@@ -83,6 +85,10 @@ func (routine *loadedRoutine) accessKind(position, table, depth int) string {
 			return "method"
 		}
 	}
+	return routine.fieldKind(position, table, depth)
+}
+
+func (routine *loadedRoutine) fieldKind(position, table, depth int) string {
 	kind, name := routine.objectName(position, table, depth+1)
 	if name == "_ENV" && (kind == "local" || kind == "upvalue") {
 		return "global"

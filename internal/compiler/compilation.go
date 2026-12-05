@@ -59,7 +59,8 @@ type functionCompiler struct {
 	depth       int
 }
 
-var errRegisterLimit = errors.New("function exceeds 256 registers")
+// the reference's words for a function with more values alive at once than registers.
+var errRegisterLimit = errors.New("too many registers (limit is 256)")
 
 // Compile builds an immutable, state-independent program from Lua source.
 func Compile(name, source string) (program *bytecode.Program, err error) {

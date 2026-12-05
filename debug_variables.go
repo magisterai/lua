@@ -46,8 +46,10 @@ func (thread *executionThread) localVariable(index int, number int64) (name stri
 		}
 	}
 	if number >= 1 && number <= int64(len(active)) {
-		slices.SortFunc(active, func(left, right bytecode.LocalVariable) int {
-			return int(left.Register) - int(right.Register)
+		// the order declared: a later variable comes into scope no earlier, and variables that
+		// come into scope together are recorded in the order they were declared.
+		slices.SortStableFunc(active, func(left, right bytecode.LocalVariable) int {
+			return int(left.Start) - int(right.Start)
 		})
 		local := active[number-1]
 		return local.Name, frame.base + int(local.Register), true

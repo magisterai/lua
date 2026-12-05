@@ -92,6 +92,13 @@ func (reader *parser) reject(message string) {
 		Message: message})
 }
 
+// rejectMeaning reports an error about what was read, not about the token that comes next: its
+// line is that of the last token read, as the reference's is.
+func (reader *parser) rejectMeaning(message string) {
+	last := reader.token(max(reader.index-1, 0))
+	panic(&Error{At: Position{Offset: last.at.Offset, Line: int(last.line), Column: last.at.Column}, Message: message})
+}
+
 func expected(kind tokenKind) string {
 	switch kind {
 	case tokenName:
@@ -300,7 +307,7 @@ func (reader *parser) attribute() Attribute {
 	case "close":
 		return ToBeClosed
 	}
-	reader.reject("unknown attribute '" + name.text + "'")
+	reader.rejectMeaning("unknown attribute '" + name.text + "'")
 	return NoAttribute
 }
 
@@ -317,10 +324,10 @@ func (reader *parser) attributedNames(local bool) (names []string, attributes []
 		}
 		if attribute == ToBeClosed {
 			if !local {
-				reader.reject("global variables cannot be to-be-closed")
+				reader.rejectMeaning("global variables cannot be to-be-closed")
 			}
 			if closing++; closing > 1 {
-				reader.reject("multiple to-be-closed variables in local list")
+				reader.rejectMeaning("multiple to-be-closed variables in local list")
 			}
 		}
 		names, attributes = append(names, name.text), append(attributes, attribute)
@@ -342,7 +349,7 @@ func (reader *parser) global(node StatementNode) Statement {
 	attribute := reader.attribute()
 	if reader.accept(symbolStar) {
 		if attribute == ToBeClosed {
-			reader.reject("global variables cannot be to-be-closed")
+			reader.rejectMeaning("global variables cannot be to-be-closed")
 		}
 		return &Global{StatementNode: node, Attributes: []Attribute{attribute}, Collective: true}
 	}

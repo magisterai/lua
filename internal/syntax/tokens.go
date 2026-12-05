@@ -249,5 +249,5 @@ func (scanner *lexer) scan() token {
 		return token{kind: kind, at: at}
 	}
 	// any other byte is a token of its own, which no rule of the grammar accepts.
-	return token{kind: tokenOther, text: string(character), at: at}
+	return token{kind: tokenOther, text: string([]byte{character}), at: at}
 }

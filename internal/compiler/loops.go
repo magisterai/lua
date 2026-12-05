@@ -40,10 +40,11 @@ func (compiler *functionCompiler) numericFor(statement *syntax.NumericFor) {
 	}
 	compiler.next = state + 2
 	loop := compiler.beginLoop()
-	prepare := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForPrepare, uint8(state), 0), at)
-	start := len(compiler.routine.Instructions)
+	// the hidden variables come into scope before the loop's own, which a debugger lists after.
 	firstLocal := len(compiler.locals)
 	compiler.declareLoopState(state, 2)
+	prepare := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForPrepare, uint8(state), 0), at)
+	start := len(compiler.routine.Instructions)
 	compiler.loopBody([]string{statement.Variable}, state+2, statement.Body, at)
 	back := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForLoop, uint8(state), 0), at)
 	compiler.patch(back, start)
@@ -67,24 +68,30 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 		closer = compiler.reserve(1, at)
 	}
 	state := compiler.reserve(3, at)
+	// the hidden variables are declared in the reference's order, which is the order a debugger
+	// lists them in: the iterator, its state, and then the value to close.
 	if closer >= 0 {
 		compiler.values(values, state, 4, at)
 		compiler.move(closer, state+3, at)
+		compiler.declareLoopState(state, 2)
 		compiler.markClose(closer, "(for state)", at)
 		compiler.declare(localBinding{name: "(for state)", register: closer, closing: true})
 	} else {
 		compiler.values(values, state, 3, at)
+		compiler.declareLoopState(state, 2)
 	}
 	compiler.next = state + 2
 	compiler.ensure(state+2+max(len(statement.Names), 3), at)
 	loop := compiler.beginLoop()
 	entry := compiler.emit(bytecode.EncodeJump(0), at)
 	start := len(compiler.routine.Instructions)
-	compiler.declareLoopState(state, 2)
 	compiler.loopBody(statement.Names, state+2, statement.Body, at)
 	compiler.patch(entry, len(compiler.routine.Instructions))
-	compiler.operation(bytecode.GenericForCall, state, len(statement.Names), 0, at)
-	back := compiler.emit(bytecode.EncodeBranch(bytecode.GenericForLoop, uint8(state), 0), at)
+	// the call of the iterator is on the line its expressions begin on, as in the reference,
+	// which is where an iterator that cannot be called is reported.
+	calling := values[0].Position()
+	compiler.operation(bytecode.GenericForCall, state, len(statement.Names), 0, calling)
+	back := compiler.emit(bytecode.EncodeBranch(bytecode.GenericForLoop, uint8(state), 0), calling)
 	compiler.patch(back, start)
 	compiler.endLoop(loop)
 	if closer >= 0 {

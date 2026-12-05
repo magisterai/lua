@@ -104,4 +104,9 @@ func init() {
 		chunks[index] = setup + chunks[index]
 	}
 	conformanceSources["closing"] = chunks
+	conformanceSources["load modes"] = []string{
+		`return pcall(load, "", "", "B")`, `return pcall(load, "return 1", "=name", "tB")`,
+		`return load("return 1", "=name", "t")()`, `return load("return 1", "=name", "x")`,
+		`return load("return 1", "=name", "")`,
+	}
 }

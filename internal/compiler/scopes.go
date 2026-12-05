@@ -1,6 +1,8 @@
 package compiler
 
 import (
+	"strconv"
+
 	"magisterai/lua/internal/bytecode"
 	"magisterai/lua/internal/syntax"
 )
@@ -62,8 +64,9 @@ func (compiler *functionCompiler) declared(name string, capturing bool) declarat
 	switch outer.kind {
 	case nameLocal:
 		index := len(compiler.routine.Captures)
-		if index >= 256 {
-			compiler.fail(syntax.Position{Line: 1, Column: 1}, "function exceeds 256 captured variables")
+		if index >= maximumUpvalues {
+			compiler.fail(syntax.Position{Line: max(compiler.routine.LineDefined, 1), Column: 1},
+				"too many upvalues (limit is "+strconv.Itoa(maximumUpvalues)+") in "+compiler.where())
 		}
 		compiler.routine.Captures = append(compiler.routine.Captures, bytecode.Capture{
 			Local: !outer.binding.upvalue, Index: outer.binding.index, Name: name,
@@ -189,6 +192,9 @@ func (compiler *functionCompiler) endScope(firstLocal, firstRegister int, at syn
 }
 
 // declare brings a local or a global declaration into scope from the next instruction on.
+// the reference's limit on the variables a function captures.
+const maximumUpvalues = 255
+
 func (compiler *functionCompiler) declare(binding localBinding) {
 	binding.start = len(compiler.routine.Instructions)
 	compiler.locals = append(compiler.locals, binding)

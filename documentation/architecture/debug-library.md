@@ -101,7 +101,9 @@ the instruction it is about to run.
 - **No `debug.debug`**, which reads commands from a terminal.
 - **A constant local is listed.** C Lua gives a `<const>` local initialized with a constant no register, so
   `getlocal` does not list it there.
-- **A generic loop has two hidden variables, or three when it has a closing value.** C Lua always has three.
+- **A generic loop has two hidden variables, or three when it may have a closing value**, which is when its
+  expressions end in a call. C Lua always has three. They are listed in the reference's order, before the
+  loop's own variables.
 - **A host function has no upvalues unless it was created with captured values.** The iterator `gmatch`
   returns has some in C Lua and none here.
 - **A return that spans lines** is on the line it begins on. C Lua places it on the last.

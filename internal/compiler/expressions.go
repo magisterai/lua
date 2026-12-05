@@ -5,6 +5,10 @@ import (
 	"magisterai/lua/internal/syntax"
 )
 
+// maximumExpressionDepth bounds how deep the compiler goes into one expression. a chain such
+// as a + b + c is a tree as deep as it is long, so this is also the longest chain.
+const maximumExpressionDepth = 200
+
 func multipleResults(expression syntax.Expression) bool {
 	switch expression.(type) {
 	case *syntax.Call, *syntax.Varargs:
@@ -17,8 +21,8 @@ func multipleResults(expression syntax.Expression) bool {
 func (compiler *functionCompiler) expression(expression syntax.Expression, destination, wanted int) {
 	at := expression.Position()
 	compiler.depth++
-	if compiler.depth > 200 {
-		compiler.fail(at, "expression nesting exceeds 200")
+	if compiler.depth > maximumExpressionDepth {
+		compiler.fail(at, "chunk has too many syntax levels")
 	}
 	compiler.ensure(destination+max(1, wanted), at)
 	saved := compiler.next
