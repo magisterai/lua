@@ -10,11 +10,19 @@ type warnings struct {
 }
 
 // SetWarningHandler chooses who receives the messages of warn, each complete and without a line
-// end. Setting a handler turns warnings on, and nil turns them off. A script can turn them off
-// and on again with warn("@off") and warn("@on"), as in C Lua. The handler runs inside the call
-// that warned and must not use the state.
+// end, and the warning the runtime itself gives of an error in a finalizer, which is
+// "error in __gc (the message)" as in C Lua. Setting a handler turns warnings on, and nil turns
+// them off. A script can turn them off and on again with warn("@off") and warn("@on"). The
+// handler runs inside the call that warned and must not use the state.
 func (state *State) SetWarningHandler(handler func(message string)) {
 	state.libraries.warnings = warnings{handler: handler, on: handler != nil}
+}
+
+// warn gives the handler a message of the runtime's own, when warnings are on.
+func (state *State) warn(message string) {
+	if warnings := &state.libraries.warnings; warnings.on && warnings.handler != nil {
+		warnings.handler(message)
+	}
 }
 
 func baseWarn(call CallContext) (int, error) {

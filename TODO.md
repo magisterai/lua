@@ -23,7 +23,7 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **os**, **io**: complete over what a host gives them; see
   [the design note](documentation/architecture/io-os-libraries.md#differences-from-c-lua). `os.exit` cannot
   close the state, `os.setlocale` knows the C locale only, and `os.clock` of the local system is time passed,
-  not processor time. The commands of `io.popen` and `os.execute` need `/bin/sh`.
+  not processor time, on Windows. The commands of `io.popen` and `os.execute` need `/bin/sh`.
 - **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from
   C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no C modules. `package.cpath` is searched and a file found there is an error, and
@@ -33,8 +33,8 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 ## Base library
 
 - `dofile`, `loadfile` and `require` are in the package library, which reads through the host.
-- `warn` delivers to a handler the host sets and writes nothing itself. Errors in finalizers are not warnings
-  here: they are reported to the host through `CollectionStats.Warnings`.
+- `warn` delivers to a handler the host sets and writes nothing itself. An error in a finalizer is a warning
+  to that handler, as in C Lua, and is also reported to the host through `CollectionStats.Warnings`.
 - `collectgarbage` has one collector. `"generational"` is accepted as a mode name over the incremental
   collector, and its three parameters are stored without effect.
 

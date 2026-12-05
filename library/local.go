@@ -17,8 +17,9 @@ func LocalSystem() System {
 	started := time.Now()
 	return System{
 		Now: time.Now, Location: time.Local,
-		// the time since the library was asked for, which is what a script times itself with.
-		Clock:       func() float64 { return time.Since(started).Seconds() },
+		// the processor time of the host's process, as C's clock is; where the system is not
+		// asked for that, the time since the library was made.
+		Clock:       func() float64 { return processorTime(started) },
 		Environment: os.LookupEnv, Remove: os.Remove, Rename: os.Rename,
 		TemporaryName: func() (string, error) {
 			file, err := os.CreateTemp("", "lua_")

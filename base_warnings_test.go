@@ -71,3 +71,35 @@ func TestWarnIsBounded(test *testing.T) {
 		test.Fatalf("%d bytes of warnings for a budget of 10,000 instructions", delivered)
 	}
 }
+
+// an error in a finalizer is a warning, in the words of the reference, whether the collection
+// was asked for or came of itself. a host that reads CollectionStats still finds it there.
+func TestAnErrorInAFinalizerIsAWarning(test *testing.T) {
+	state := newTestState(test)
+	var received []string
+	state.SetWarningHandler(func(message string) { received = append(received, message) })
+	if _, err := runBaseSource(test, state, `setmetatable({}, {__gc = function() error("boom") end})
+		collectgarbage()
+		setmetatable({}, {__gc = function() error({}) end})
+		collectgarbage()
+		setmetatable({}, {__gc = function() error("plain", 0) end})
+		collectgarbage()
+		setmetatable({}, {__gc = function() error(42) end})
+		collectgarbage()
+		warn("@off")
+		setmetatable({}, {__gc = function() error("quiet") end})
+		collectgarbage()
+		warn("@on")
+		-- garbage enough for a cycle of the collector's own.
+		setmetatable({}, {__gc = function() error("automatic", 0) end})
+		for round = 1, 20000 do local garbage = {round} end`); err != nil {
+		test.Fatal(err)
+	}
+	expected := []string{
+		"error in __gc (control.lua:1: boom)", "error in __gc (error object is not a string)", "error in __gc (plain)",
+		"error in __gc (error object is not a string)", "error in __gc (automatic)",
+	}
+	if !slices.Equal(received, expected) {
+		test.Fatalf("received %q, want %q", received, expected)
+	}
+}

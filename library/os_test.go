@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"io/fs"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -107,4 +108,25 @@ func TestLocalSystemAndFiles(test *testing.T) {
 		test.Fatal(err)
 	}
 	expect(test, described(state, values), "on the disk", "true", "nil", "true", "true", "true", "true", "true", "piped")
+}
+
+// the clock of the local system counts the work of the process and not its waiting, as C's does.
+func TestTheLocalClockCountsWorkAndNotWaiting(test *testing.T) {
+	if runtime.GOOS == "windows" {
+		test.Skip("the clock is time passed on windows")
+	}
+	clock := LocalSystem().Clock
+	before := clock()
+	time.Sleep(200 * time.Millisecond)
+	if waited := clock() - before; waited > 0.1 {
+		test.Errorf("the clock went on %.3f s while the process slept for 0.2 s", waited)
+	}
+	before = clock()
+	total := 0
+	for started := time.Now(); time.Since(started) < 100*time.Millisecond; {
+		total++
+	}
+	if worked := clock() - before; worked < 0.05 || total == 0 {
+		test.Errorf("the clock went on %.3f s while the process worked for 0.1 s", worked)
+	}
 }

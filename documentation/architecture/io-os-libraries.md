@@ -107,7 +107,8 @@ in `System.Location`, which is UTC when the host names none.
   leaves the script running.
 - **`os.setlocale` knows the C locale only**, under the names `C`, `POSIX` and the empty string. Any other
   returns nil, and nothing depends on a locale.
-- **`os.clock` of `LocalSystem` is time passed**, not processor time, counted from when the library was made.
+- **`os.clock` of `LocalSystem` is the processor time of the host's process**, as C's `clock` is, on Unix
+  systems. On Windows it is the time passed since the library was made.
 - **`os.date("!%z")` is `+0000`.** C on some systems gives the local offset there.
 - **`os.tmpname` makes the file**, as the reference does where it is built for POSIX.
 - **A buffer is at most 4,096 bytes** whatever size `setvbuf` names.

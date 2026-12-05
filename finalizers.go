@@ -45,6 +45,12 @@ func (thread *executionThread) callFinalizer(value Value) (warning, interruption
 	}
 	var raised *Error
 	if errors.As(err, &raised) {
+		// the error is a warning to whoever listens for them, in the reference's words.
+		message := "error object is not a string"
+		if value, invalid := raised.Value(); invalid == nil && value.Kind() == StringKind {
+			message = thread.strings.at(value.index()).value.text
+		}
+		thread.warn("error in __gc (" + message + ")")
 		raised.Close()
 	}
 	return err, nil

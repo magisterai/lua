@@ -174,7 +174,8 @@ A table whose metatable has a `__gc` field when the metatable is assigned is mar
 C Lua. `Collect` and `Close` call the handler directly. An automatic cycle finds it inside a collector step,
 where Lua cannot be called, so the table is queued and kept alive, and the handler runs at the next allocating
 instruction or host call. The collector does not step while a handler runs. A handler shares the instruction
-budget of the call it interrupts; its errors become warnings in the next `Collect`.
+budget of the call it interrupts; an error it raises is a warning to the host's handler, `error in __gc`
+and the message as in C Lua, and is among the warnings of the next `Collect`.
 
 Finalizers made it visible that the collector kept values alive through registers that were no longer in use.
 A Lua frame waiting for a call it made now has only the registers up to the called function's marked, and the
