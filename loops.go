@@ -3,6 +3,8 @@ package lua
 import (
 	"errors"
 	"math"
+
+	"magisterai/lua/internal/bytecode"
 )
 
 var (
@@ -158,4 +160,52 @@ func (thread *executionThread) iterate(first, variables int) (entered bool, err 
 		window[3] = value
 	}
 	return false, nil
+}
+
+// coerceLoopOperands is what a numeric loop does when one of its three operands is not a number:
+// a string that spells a number stands for it, as in the reference. the loop counts in integers
+// only when its start and step are integers themselves, so a start or a step that was a string
+// makes all three floats. the instruction then runs again, and an operand that is still no
+// number is the error.
+func (thread *executionThread) coerceLoopOperands(frame *callFrame, instruction bytecode.Instruction,
+	cause error) error {
+	if failure, known := cause.(*runtimeError); !known || failure.cause != ErrLoopNumberExpected {
+		return cause
+	}
+	first := frame.base + instruction.Destination()
+	control := thread.stack[first : first+3]
+	integers := control[0].Kind() == IntegerKind && control[2].Kind() == IntegerKind
+	changed := false
+	for index, operand := range control {
+		number, spelled := thread.coerced(operand)
+		if operand.Kind() != StringKind && integers || !spelled {
+			continue
+		}
+		if value, _ := number.Number(); !integers {
+			number = Float(value)
+		}
+		if number != operand {
+			control[index], changed = number, true
+		}
+	}
+	if !changed {
+		// the message names a type as an argument error does, which the loop's own rule, having
+		// no state to ask, could not.
+		for _, operand := range []struct {
+			role  string
+			value Value
+		}{{"limit", control[1]}, {"step", control[2]}, {"initial value", control[0]}} {
+			if _, isNumber := operand.value.Number(); !isNumber {
+				return &runtimeError{
+					message: "bad 'for' " + operand.role + " (number expected, got " +
+						thread.State.namedType(operand.value) + ")",
+					cause: ErrLoopNumberExpected,
+				}
+			}
+		}
+		return cause
+	}
+	frame.instruction--
+	thread.hook.again = thread.hook.mask != 0
+	return nil
 }

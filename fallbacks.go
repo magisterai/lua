@@ -67,6 +67,9 @@ func (thread *executionThread) completeInstruction(frame *callFrame, cause error
 // with no applicable handler the original failure stands.
 func (thread *executionThread) fallback(frame *callFrame, instruction bytecode.Instruction,
 	cause error) (result Value, restart bool, err error) {
+	if instruction.Operation() == bytecode.NumericForPrepare {
+		return Nil(), true, thread.coerceLoopOperands(frame, instruction, cause)
+	}
 	// a float with no integer value fails a bitwise operator unless numbers have a metatable,
 	// whose handler for the operator is then asked first.
 	unrepresentable := cause == ErrIntegerRepresentation
