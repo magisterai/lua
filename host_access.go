@@ -199,8 +199,10 @@ func (call CallContext) Budget() uint64 {
 }
 
 // Spend charges work a host function does to the instruction budget, in instructions. A function
-// whose work grows with its input charges for it, so that the limit bounds the whole call. The
-// error it returns when the budget is spent must be returned from the function.
+// whose work grows with its input charges for it, so that the limit bounds the whole call, and
+// so that a function which works for long learns that the context of its call is done. The error
+// it returns, for a budget that is spent or a context that is done, must be returned from the
+// function.
 func (call CallContext) Spend(instructions uint64) error {
 	if !call.active() {
 		return ErrInactiveCallContext
@@ -262,9 +264,14 @@ func (thread *executionThread) spend(bytes int) error {
 // library function.
 func (thread *executionThread) spendSlowly(cost uint64) error {
 	if thread.slice.armed {
-		// a hooked thread holds a slice of its budget: the charge is against all of it.
+		// a sliced thread holds part of its budget: the charge is against all of it. a function
+		// that works for long comes here every so often, which is where it learns that the
+		// context of its call is done.
 		thread.disarmSlice()
-		err := thread.spendSlowly(cost)
+		err := thread.contextDone()
+		if err == nil {
+			err = thread.spendSlowly(cost)
+		}
 		thread.armSlice()
 		return err
 	}

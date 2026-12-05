@@ -6,6 +6,7 @@ The language is complete apart from the points in [what is missing](TODO.md): co
 integer and float arithmetic, to-be-closed variables, and an incremental collector with weak tables and finalizers.
 The base, string, table, math, utf8, coroutine, debug and package libraries are provided, each opened separately.
 A state reads no files and no clock, and every call is bounded by instruction, call-depth and memory limits.
+A call can be given a context, which ends it when it is cancelled or its deadline passes.
 
 The code is in five packages and one for tests. The root package `lua` is the runtime and the embedding interface:
 values, the heap and its collector, the interpreter, and the base and coroutine libraries, which are its own
@@ -63,6 +64,8 @@ use `State.Retain` when a host must keep an object alive across collection, and 
 output unless `State.SetOutput` names another writer. `State.SetMemoryLimit` bounds the memory a state's Lua
 values may hold.
 Host callbacks can call Lua through their active `CallContext.Call`, sharing execution limits.
+`State.CallWithContext` runs a call under a `context.Context`, and a host function reads it with
+`CallContext.Context`; see [contexts](documentation/architecture/contexts.md).
 Errors escaping to Go own an `Error` root that must be closed
 when handled or discarded. See [calls and error ownership](documentation/architecture/continuations.md).
 

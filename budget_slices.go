@@ -5,6 +5,9 @@ package lua
 // with a reason to stop is handed its budget a slice at a time and the rest is kept in reserve;
 // when the slice is spent the thread stops as if out of budget, does what it stopped for, and
 // goes on with another slice. a thread with no such reason never comes here.
+//
+// there are two reasons. a hook has events to give, some of them at every instruction. and a
+// call that was given a context looks every so often whether the context is done.
 type budgetSlice struct {
 	// armed says the budget is divided: granted is the part of it the thread was given to run
 	// with, and reserve the rest.
@@ -30,33 +33,43 @@ func (thread *executionThread) takeBudget(other *executionThread) {
 	thread.armSlice()
 }
 
-// armSlice divides the budget of a thread that has a reason to stop, so that it stops before its
-// next instruction, or for a hook that only counts, when the count is up. nothing has yet looked
-// at where the thread is.
+// armSlice divides the budget of a thread that has a reason to stop. a hooked thread stops
+// before its next instruction, or for a hook that only counts, when the count is up: nothing has
+// yet looked at where the thread is.
 func (thread *executionThread) armSlice() { thread.armSliceAfter(0) }
 
-// armSliceAfter lets the thread run so many instructions first: one, once a hook has dealt with
-// the instruction the thread stands at.
+// armSliceAfter lets a hooked thread run so many instructions first: one, once the hook has
+// dealt with the instruction the thread stands at. a hook function is not itself hooked.
 func (thread *executionThread) armSliceAfter(instructions uint64) {
 	hook, slice := &thread.hook, &thread.slice
-	if hook.mask == 0 || hook.running || slice.armed {
+	hooked, watched := hook.mask != 0 && !hook.running, thread.watched != 0
+	if slice.armed || !hooked && !watched {
 		return
 	}
-	if hook.mask&(hookCall|hookReturn|hookLine) == 0 {
+	switch {
+	case !hooked:
+		instructions = contextInterval
+	case hook.mask&(hookCall|hookReturn|hookLine) == 0:
 		instructions = uint64(max(hook.countdown, 1))
+		if watched {
+			instructions = min(instructions, contextInterval)
+		}
 	}
 	slice.granted = min(instructions, thread.remaining)
 	slice.reserve = thread.remaining - slice.granted
 	thread.remaining, slice.armed = slice.granted, true
 }
 
-// disarmSlice gives a thread its whole budget back, counting what it used of its slice.
+// disarmSlice gives a thread its whole budget back, counting what it used of its slice towards
+// the count of a hook.
 func (thread *executionThread) disarmSlice() {
 	slice := &thread.slice
 	if !slice.armed {
 		return
 	}
-	thread.hook.countdown -= int(slice.granted - min(slice.granted, thread.remaining))
+	if hook := &thread.hook; !hook.running {
+		hook.countdown -= int(slice.granted - min(slice.granted, thread.remaining))
+	}
 	thread.remaining += slice.reserve
 	*slice = budgetSlice{}
 }
@@ -71,6 +84,15 @@ func (thread *executionThread) sliceSpent() error {
 			return err
 		}
 		return ErrInstructionLimit
+	}
+	if err := thread.contextDone(); err != nil {
+		// a call from a host function may be all that ends, and the thread goes on sliced.
+		thread.armSlice()
+		return err
+	}
+	if hook := &thread.hook; hook.mask == 0 || hook.running {
+		thread.armSlice()
+		return errResume
 	}
 	return thread.stopForHook()
 }

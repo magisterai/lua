@@ -87,7 +87,8 @@ what follows is this runtime's own form. Neither runtime reads the other's chunk
 A script chooses the subject and the pattern, so the library bounds what one call can cost:
 
 - **Time.** Matching counts its steps, and 16 steps cost one unit of the instruction budget. A pattern that
-  backtracks exponentially therefore stops at the instruction limit, like a loop would. Building or scanning
+  backtracks exponentially therefore stops at the instruction limit, like a loop would. The matcher charges
+  every 65,536 steps, so it also stops when the [context](contexts.md) of its call is done. Building or scanning
   a string costs one unit per 64 bytes, so a call cannot do work bounded only by the memory limit.
 - **Memory.** Every result is reserved against the memory limit before it is built. A single string may not
   exceed 1 GiB whatever the limit: `string.rep("x", 1 << 40)` fails with `not enough memory`, an ordinary error

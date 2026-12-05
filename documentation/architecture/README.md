@@ -17,7 +17,7 @@ program can expect and does not get is listed in [what is missing](../../TODO.md
 | Coroutines, scopes, overflow | `coroutines.go`, `closing.go`, `stack_overflow.go`, `vararg_tables.go` |
 | Memory and collection | `memory.go`, `collection.go`, `incremental.go`, `collection_*.go`, `finalizers.go` |
 | The libraries | `base*.go`, `coroutine_library.go`, `debug_*.go`, `package_library.go`; package `library` for six |
-| Hooks | `debug_hooks.go`, and where the budget runs out in `memory.go` |
+| Hooks and contexts | `debug_hooks.go`, `contexts.go`, and `budget_slices.go`, which stops a thread for both |
 | Source to instructions | `internal/syntax`, `internal/compiler`, `internal/bytecode` |
 
 Three ideas recur. A rule is written once: the interpreter applies a small inlined form of it and the complete
@@ -69,7 +69,8 @@ How each part works:
 - Values and memory: [value representation and ownership](values.md), [table partitioning](table-partitioning.md),
   [collection and weak references](collection.md)
 - Execution: [execution and bytecode](execution.md), [call continuations](continuations.md),
-  [host calls in place](host-calls.md), [coroutines](coroutines.md), [stack overflow](stack-overflow.md)
+  [host calls in place](host-calls.md), [coroutines](coroutines.md), [stack overflow](stack-overflow.md),
+  [contexts](contexts.md)
 - Speed: [fast paths](fast-paths.md), [slot hints and float results](slot-hints.md)
 - Language and libraries: [source compilation and embedding](source.md),
   [core language and base library](core-language.md), [memory limits, loops, and metamethods](language-features.md),

@@ -68,9 +68,10 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Embedding
 
-- **A running call cannot be stopped from outside.** The instruction budget ends a call that runs too long,
-  but nothing takes a `context.Context` or a deadline, so a host cannot cancel a script from another goroutine
-  or bound it by wall-clock time.
+- **`io` and `os` do not take a call's context.** A [context](documentation/architecture/contexts.md) ends a
+  script that runs and a function that charges for its work. A script that waits in `io.read`, `io.popen` or
+  `os.execute` of `LocalFiles` and `LocalSystem` is not interrupted, because the functions a host gives those
+  libraries take no context.
 - **Host functions cannot yield.**
 - **The module path** in `go.mod` (`magisterai/lua`) does not match the repository name (`lua-go`).
 

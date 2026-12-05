@@ -106,6 +106,7 @@ limits; activation tokens reject expired or suspended contexts. Yielding remains
 
 The default budget is one million instructions and ten thousand frames. Hosts can set positive limits outside
 execution. These are kernel safeguards, not a complete sandbox: host callback running time is not bounded.
+A call can also be given a [context](contexts.md), which ends it when it is cancelled or its deadline passes.
 
 ## Interpreter loop
 

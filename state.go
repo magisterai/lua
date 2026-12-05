@@ -16,7 +16,9 @@
 // An error that leaves Lua is an *Error holding the value raised.
 //
 // A state is for one goroutine at a time. Scripts run on an explicit stack of frames, never on
-// the Go stack, so a deep recursion or a runaway loop ends in an error the host can handle.
+// the Go stack, so a deep recursion or a runaway loop ends in an error the host can handle. A
+// call given a context with CallWithContext also ends when the context is cancelled or its
+// deadline passes.
 package lua
 
 import (
@@ -68,6 +70,11 @@ type State struct {
 	// type. a table has its own, so that slot is unused. the two kinds of number have the same.
 	sharedMetatables [LightUserdataKind + 1]Value
 	libraries        libraryState
+
+	// watches are the contexts of the calls in progress, outermost first, and watched is how
+	// many of them can be done.
+	watches []*contextWatch
+	watched int
 }
 
 func NewState() *State {

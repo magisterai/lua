@@ -77,7 +77,7 @@ the rest is kept in reserve: one instruction for the events that depend on where
 for a hook that only counts. When the slice is spent the thread stops as if out of budget, the hook is called
 for whatever is due there, and the thread goes on with another slice. A thread without a hook never takes
 this path, and the budget a script is charged is the same with a hook as without, plus what the hook function
-itself runs.
+itself runs. `budget_slices.go` is the slicing, which a call under a [context](contexts.md) uses too.
 
 - **Call** is given at the first instruction of a function, and for a host function before it runs. A frame
   remembers that it was announced, so a loop back to a function's first instruction is not a second call.

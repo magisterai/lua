@@ -154,7 +154,10 @@ func (thread *executionThread) callHook(event string, line int) error {
 	}
 	outer := hook.frame
 	hook.running, hook.frame = true, len(thread.frames)+1
+	// the hook function runs unhooked, and sliced only for a context.
+	thread.armSlice()
 	err := thread.nestedCall(hook.function, thread.intern(event), argument)
+	thread.disarmSlice()
 	hook.running, hook.frame = false, outer
 	if err == nil {
 		return nil

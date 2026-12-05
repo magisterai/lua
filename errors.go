@@ -145,7 +145,7 @@ func executionInterrupted(err error) bool {
 	if _, raised := err.(*raisedError); raised {
 		return false
 	}
-	return errors.Is(err, ErrInstructionLimit) || errors.Is(err, ErrMemoryLimit) ||
+	return errors.Is(err, ErrInstructionLimit) || errors.Is(err, ErrMemoryLimit) || errors.Is(err, errWatched) ||
 		errors.Is(err, ErrInactiveCallContext) || errors.Is(err, ErrInvalidValue) || errors.Is(err, ErrClosedState)
 }
 

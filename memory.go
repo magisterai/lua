@@ -108,7 +108,7 @@ func (thread *executionThread) exhaustion() error {
 			return errResume
 		}
 	}
-	if hook := &thread.hook; hook.mask != 0 && !hook.running {
+	if thread.slice.armed {
 		return thread.sliceSpent()
 	}
 	if err := thread.memoryError(); err != nil {

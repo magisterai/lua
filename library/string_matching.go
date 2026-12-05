@@ -1,6 +1,7 @@
 package library
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 // for each matching call in progress, and matching calls nest only through a gsub callback.
 type matchers struct{ free []*patternMatcher }
 
-// take gives a matcher the budget the running call has left.
+// take gives a matcher the call it works for, whose budget pays for its steps.
 func (pool *matchers) take(call lua.CallContext, source, pattern string) *patternMatcher {
 	var matcher *patternMatcher
 	if last := len(pool.free) - 1; last >= 0 {
@@ -21,18 +22,19 @@ func (pool *matchers) take(call lua.CallContext, source, pattern string) *patter
 	}
 	// the captures need no clearing: only those below level are ever read.
 	matcher.source, matcher.pattern, matcher.level, matcher.steps = source, pattern, 0, 0
-	matcher.limit = call.Budget() * stepsPerUnit
+	matcher.call = call
+	matcher.limit = matcher.allowance()
 	return matcher
 }
 
-// end is deferred by every function that runs a matcher. it charges the steps taken to the
-// instruction budget, returns the matcher for reuse, and turns what the matcher raised into the
-// function's error. it takes the results by address so that no closure is allocated.
+// end is deferred by every function that runs a matcher. it charges the steps not yet charged
+// to the instruction budget, returns the matcher for reuse, and turns what the matcher raised
+// into the function's error. it takes the results by address so that no closure is allocated.
 func (pool *matchers) end(call lua.CallContext, matcher *patternMatcher, count *int, err *error) {
 	// a matcher that used the whole budget leaves none, and the instruction that follows ends
 	// the call: the charge itself reports nothing here.
 	_ = call.Spend(min(call.Budget(), matcher.steps/stepsPerUnit))
-	matcher.source, matcher.pattern = "", ""
+	matcher.source, matcher.pattern, matcher.call = "", "", lua.CallContext{}
 	pool.free = append(pool.free, matcher)
 	if recovered := recover(); recovered != nil {
 		failure, expected := recovered.(*patternFailure)
@@ -40,9 +42,11 @@ func (pool *matchers) end(call lua.CallContext, matcher *patternMatcher, count *
 			panic(recovered)
 		}
 		*count, *err = 0, call.RaiseString(failure.message)
-		if failure.exceeded {
-			_ = call.Spend(call.Budget())
-			*err = lua.ErrInstructionLimit
+		if failure.cause != nil {
+			if errors.Is(failure.cause, lua.ErrInstructionLimit) {
+				_ = call.Spend(call.Budget())
+			}
+			*err = failure.cause
 		}
 	}
 }

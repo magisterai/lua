@@ -1,6 +1,10 @@
 package library
 
-import "strings"
+import (
+	"strings"
+
+	"magisterai/lua"
+)
 
 // the matcher is a port of C Lua's, kept close to it so that it accepts and rejects the same
 // patterns with the same messages. positions are byte indices; -1 stands for C's NULL.
@@ -13,6 +17,10 @@ const (
 	// stepsPerUnit is how many matching steps one unit of the instruction budget buys. a
 	// backtracking pattern can take time exponential in its subject, so the work is counted.
 	stepsPerUnit = 16
+	// stepsPerCharge is how many steps a matcher takes before it charges for them. charging is
+	// where a call learns that its budget is spent or its context done, so a match that takes
+	// long must do it as it goes.
+	stepsPerCharge = 1 << 16
 )
 
 type patternCapture struct{ start, length int }
@@ -22,22 +30,41 @@ type patternMatcher struct {
 	level           int
 	captures        [maximumCaptures]patternCapture
 	depth           int
-	steps, limit    uint64
+	// steps are the matching steps not yet charged to the instruction budget, and limit is how
+	// many the matcher may take before it charges them to call.
+	steps, limit uint64
+	call         lua.CallContext
 }
 
-// patternFailure carries a malformed-pattern message, or an exhausted budget, out of the
-// recursive matcher.
+// patternFailure carries a malformed-pattern message, or the error of a charge the call could
+// not pay, out of the recursive matcher.
 type patternFailure struct {
-	message  string
-	exceeded bool
+	message string
+	cause   error
 }
 
 func (matcher *patternMatcher) fail(message string) { panic(&patternFailure{message: message}) }
 
 func (matcher *patternMatcher) step() {
 	if matcher.steps++; matcher.steps > matcher.limit {
-		panic(&patternFailure{exceeded: true})
+		matcher.charge()
 	}
+}
+
+// allowance is how many steps a matcher takes before its next charge: never more than the
+// budget pays for.
+func (matcher *patternMatcher) allowance() uint64 {
+	return min(matcher.call.Budget(), stepsPerCharge/stepsPerUnit) * stepsPerUnit
+}
+
+func (matcher *patternMatcher) charge() {
+	units := matcher.steps / stepsPerUnit
+	if err := matcher.call.Spend(units); err != nil {
+		matcher.steps = 0
+		panic(&patternFailure{cause: err})
+	}
+	matcher.steps -= units * stepsPerUnit
+	matcher.limit = matcher.allowance()
 }
 
 // at reads a byte, with a zero past the end as C's terminator provides.
