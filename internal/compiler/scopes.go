@@ -191,10 +191,10 @@ func (compiler *functionCompiler) endScope(firstLocal, firstRegister int, at syn
 	compiler.next = firstRegister
 }
 
-// declare brings a local or a global declaration into scope from the next instruction on.
 // the reference's limit on the variables a function captures.
 const maximumUpvalues = 255
 
+// declare brings a local or a global declaration into scope from the next instruction on.
 func (compiler *functionCompiler) declare(binding localBinding) {
 	binding.start = len(compiler.routine.Instructions)
 	compiler.locals = append(compiler.locals, binding)

@@ -261,6 +261,33 @@ func (compiler *functionCompiler) patch(position, target int) {
 	}
 }
 
+// threadJumps sends a branch that lands on a jump to where the jump goes, as the reference
+// does: the jump in between is then no instruction of its own, to the budget or to a line hook.
+func (compiler *functionCompiler) threadJumps() {
+	instructions := compiler.routine.Instructions
+	for position, instruction := range instructions {
+		displacement, branches := instruction.Branch()
+		if !branches {
+			continue
+		}
+		target := position + 1 + displacement
+		final := target
+		// jumps can go round in a circle, as in an empty loop, so the chain is followed only so far.
+		for hops := 0; hops < 8 && final < len(instructions); hops++ {
+			// the second word of a comparison is a jump only when the comparison says so.
+			if instructions[final].Operation() != bytecode.Jump ||
+				final > 0 && instructions[final-1].Operation() == bytecode.CompareJump {
+				break
+			}
+			final += 1 + instructions[final].Displacement()
+		}
+		reach := final - position - 1
+		if final != target && (instruction.Operation() == bytecode.Jump || reach >= -1<<15 && reach < 1<<15) {
+			compiler.patch(position, final)
+		}
+	}
+}
+
 func (compiler *functionCompiler) finish(at syntax.Position) {
 	compiler.requireLabels()
 	if compiler.highestClosing() >= 0 {
@@ -268,6 +295,7 @@ func (compiler *functionCompiler) finish(at syntax.Position) {
 	}
 	compiler.operation(bytecode.Return, 0, 0, 0, at)
 	compiler.release(0)
+	compiler.threadJumps()
 	compiler.routine.Registers = max(1, compiler.maximum)
 	compiler.source.routines[compiler.index] = compiler.routine
 }

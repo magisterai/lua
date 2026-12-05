@@ -17,6 +17,12 @@ type token struct {
 	end int32
 }
 
+// reported is the position the reference has in mind once it has read this token: where the
+// token begins, on the line where it ends.
+func (current *token) reported() Position {
+	return Position{Offset: current.at.Offset, Line: int(current.line), Column: current.at.Column}
+}
+
 // near is the text that follows "near" in an error message about this token. a string is shown
 // with its delimiters: a quoted one as its value between them, a long one as it was written.
 func (current *token) near(source string) string {

@@ -25,14 +25,16 @@ var operations = [...]bytecode.Operation{
 // and falls through otherwise, and returns the jumps to patch with their target. a comparison
 // and its extension are one instruction. not, and, and or become branches of their operands,
 // so no truth value is computed only to be tested, and a constant condition is a jump or nothing.
-func (compiler *functionCompiler) branch(expression syntax.Expression, whenTrue bool) []int {
-	at := expression.Position()
+// discharge is the token the reference has read when it tests the condition, which is the
+// condition's own last token, or the operator after it when it is the left side of and or or.
+func (compiler *functionCompiler) branch(expression syntax.Expression, whenTrue bool, discharge syntax.Position) []int {
+	at := placed(expression.Position(), discharge)
 	switch condition := expression.(type) {
 	case *syntax.Parenthesized:
-		return compiler.branch(condition.Value, whenTrue)
+		return compiler.branch(condition.Value, whenTrue, discharge)
 	case *syntax.Unary:
 		if condition.Operator == syntax.Not {
-			return compiler.branch(condition.Operand, !whenTrue)
+			return compiler.branch(condition.Operand, !whenTrue, discharge)
 		}
 	case *syntax.Literal:
 		truthy := condition.Kind != syntax.NilLiteral && (condition.Kind != syntax.BooleanLiteral || condition.Boolean)
@@ -43,15 +45,16 @@ func (compiler *functionCompiler) branch(expression syntax.Expression, whenTrue 
 	case *syntax.Binary:
 		if condition.Operator == syntax.And || condition.Operator == syntax.Or {
 			// the left operand decides alone when it is false for and, true for or.
-			decisive, saved := condition.Operator == syntax.Or, compiler.next
+			// the left operand is tested when the operator has been read.
+			decisive, saved, operator := condition.Operator == syntax.Or, compiler.next, condition.Position()
 			if decisive == whenTrue {
-				jumps := compiler.branch(condition.Left, whenTrue)
+				jumps := compiler.branch(condition.Left, whenTrue, operator)
 				compiler.next = saved
-				return append(jumps, compiler.branch(condition.Right, whenTrue)...)
+				return append(jumps, compiler.branch(condition.Right, whenTrue, discharge)...)
 			}
-			skips := compiler.branch(condition.Left, decisive)
+			skips := compiler.branch(condition.Left, decisive, operator)
 			compiler.next = saved
-			jumps := compiler.branch(condition.Right, whenTrue)
+			jumps := compiler.branch(condition.Right, whenTrue, discharge)
 			for _, skip := range skips {
 				compiler.patch(skip, len(compiler.routine.Instructions))
 			}
@@ -75,7 +78,7 @@ func (compiler *functionCompiler) branch(expression syntax.Expression, whenTrue 
 		operation = bytecode.ConsumeJumpIfTrue
 	}
 	register := compiler.reserve(1, at)
-	compiler.expression(expression, register, 1)
+	compiler.expressionAt(expression, register, 1, discharge)
 	return []int{compiler.emit(bytecode.EncodeBranch(operation, uint8(register), 0), at)}
 }
 
@@ -93,7 +96,10 @@ func (compiler *functionCompiler) comparison(binary *syntax.Binary, whenTrue boo
 	if descriptor < 0 {
 		return 0, false
 	}
-	left := compiler.operand(binary.Left)
+	// the left operand is asked for when the operator has been read, and the comparison is made
+	// when the right operand has been.
+	left := compiler.operandAt(binary.Left, at)
+	at = placed(at, binary.Right.LastToken())
 	right, constant := compiler.smallConstant(binary.Right)
 	if binary.Operator == syntax.Greater || binary.Operator == syntax.GreaterEqual {
 		right = compiler.operand(binary.Right)

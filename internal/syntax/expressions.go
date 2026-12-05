@@ -48,6 +48,7 @@ func (reader *parser) expression(minimum int) Expression {
 	} else {
 		left = reader.primary()
 	}
+	reader.bound(left)
 	for {
 		current := reader.current()
 		rule := binaryRules[current.kind]
@@ -59,10 +60,10 @@ func (reader *parser) expression(minimum int) Expression {
 		if rule.rightAssociative {
 			nextMinimum = int(rule.priority)
 		}
-		left = &Binary{ExpressionNode: ExpressionNode{At: current.at}, Operator: rule.operator,
-			Left: left, Right: reader.expression(nextMinimum)}
+		left = reader.bound(&Binary{ExpressionNode: ExpressionNode{At: current.at}, Operator: rule.operator,
+			Left: left, Right: reader.expression(nextMinimum)})
 	}
-	return left
+	return reader.bound(left)
 }
 
 func (reader *parser) primary() Expression {
@@ -84,14 +85,18 @@ func (reader *parser) primary() Expression {
 		reader.take()
 		return &Literal{ExpressionNode: node, Kind: StringLiteral, Text: current.text}
 	case symbolEllipsis:
+		before := reader.last()
 		reader.take()
-		return &Varargs{ExpressionNode: node}
+		return &Varargs{ExpressionNode: node, Before: before}
 	case keywordFunction:
 		reader.take()
 		return reader.function(current)
 	case symbolLeftBrace:
+		before := reader.last()
 		reader.take()
-		return reader.table(current)
+		table := reader.table(current)
+		table.Before = before
+		return table
 	}
 	return reader.suffixed()
 }
@@ -114,6 +119,7 @@ func (reader *parser) suffixed() Expression {
 		reader.fail("unexpected symbol")
 	}
 	for {
+		reader.bound(value)
 		current = reader.current()
 		node = ExpressionNode{At: current.at}
 		switch {
@@ -129,9 +135,11 @@ func (reader *parser) suffixed() Expression {
 			name := reader.expect(tokenName)
 			function := &Index{ExpressionNode: node, Table: value,
 				Key: &Literal{ExpressionNode: ExpressionNode{At: name.at}, Kind: StringLiteral, Text: name.text}}
-			value = &Call{ExpressionNode: node, Function: function, Receiver: value, Arguments: reader.arguments()}
+			open := reader.current().reported()
+			value = &Call{ExpressionNode: node, Function: function, Receiver: value, Arguments: reader.arguments(),
+				Open: open}
 		case current.kind == symbolLeftParenthesis || current.kind == symbolLeftBrace || current.kind == tokenString:
-			value = &Call{ExpressionNode: node, Function: value, Arguments: reader.arguments()}
+			value = &Call{ExpressionNode: node, Function: value, Arguments: reader.arguments(), Open: current.reported()}
 		default:
 			return value
 		}
@@ -149,7 +157,7 @@ func (reader *parser) arguments() []Expression {
 		reader.closing(symbolRightParenthesis, opener)
 		return arguments
 	case symbolLeftBrace, tokenString:
-		return []Expression{reader.primary()}
+		return []Expression{reader.bound(reader.primary())}
 	}
 	reader.fail("function arguments expected")
 	return nil

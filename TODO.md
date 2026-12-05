@@ -49,10 +49,12 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **Order of compile errors.** Messages follow C Lua's wording. But an error about meaning (assigning to a
   constant, a `goto` without a label) is found only after the whole chunk has parsed, so a chunk with such an
   error followed by a syntax error reports the syntax error; C Lua reports whichever comes first.
-- **Lines within a statement.** A statement that spans several lines has some of its instructions on other
-  lines than C Lua gives them: a field access is on the line it begins on and a comparison on its operator's,
-  where C Lua uses the line of the last token. An error in the middle of such a statement, and a line hook,
-  can therefore name a line one or two off. `db.lua` of the reference's tests stops on this.
+- **Lines within a statement.** An instruction is on the line C Lua gives it, so an error in a statement that
+  spans lines names the reference's line, and a line hook is given the reference's lines. Three shapes still
+  differ for a hook, because the instructions differ: C Lua copies each operand of a concatenation, so a
+  concatenation of locals on several lines gives a line for each where this runtime gives one; it stores the
+  list items of a table constructor when it has read the closing brace, which is then a line of its own; and
+  a generic loop whose `do` is on a line of its own gives the line of its expressions once more on entry.
 - **Limits on a function** are the reference's and worded as it words them, though those the compiler finds,
   on registers and upvalues, lack the token its messages end with. Nesting is refused near 200 levels in both,
   not always at the same level, and here with `chunk has too many syntax levels` where C Lua 5.5 says
@@ -125,8 +127,9 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - `execution.go` is one function and stands at 514 lines against the 500-line target. Shortening it changes the
   hottest code in the runtime, so it waits for a measured change.
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.
-- The compiler emits a jump to the next instruction after the body of an `if` without `else`, and a final
-  return that nothing reaches. `Program.Listing` shows both.
+- The compiler emits a final return that nothing reaches. `Program.Listing` shows it.
+- A table constructor stores its list items one instruction at a time. One instruction for a run of them, as
+  the reference has, would be fewer to dispatch and would put the stores on the closing brace's line.
 
 ## Limits that are deliberate
 

@@ -151,6 +151,32 @@ and when a closure observes a local after failed assignment. The compiler does n
 intermediate representation, constant folding, or a register-allocation pass across control-flow blocks.
 Source benchmarks intentionally measure the emitted instructions rather than substituting hand-written bytecode.
 
+## Lines
+
+C Lua compiles as it reads, and gives each instruction the line of the last token it had read when it made the
+instruction. That is the line an error names and the line a hook is given, and for a statement on several lines
+it is seldom the line the statement begins on. This compiler works from a tree, after the whole chunk is read,
+so it reproduces the rule: the parser records the last token of every expression and statement and the token
+that follows an expression, and the compiler places each instruction by them.
+
+What an expression needs done last, a constant loaded, a variable read or a field fetched, the reference does
+not when it has read the expression but when whatever uses the value asks for it. So:
+
+- an argument is computed on the line of the comma after it, and the last on the line of the closing
+  parenthesis; the call is on the line of the opening one, and a method is looked up on the line of its name;
+- the left operand of an operator is computed on the operator's line, where an arithmetic instruction also is;
+  a comparison is on the line its right operand ends on, and `not` likewise;
+- a store is on the last line of its statement, and so is a `return`; the store a function statement makes is
+  on its first;
+- a condition is tested on its last line, a numeric loop is prepared on the line of its `do` and counted on the
+  line of its `for`, and a generic loop calls its iterator on the line its expressions begin on;
+- the jump over the branches after one of an `if` is on that branch's last line.
+
+An instruction that is on the line its expression begins on keeps that expression's column; one that is placed
+by another token has that token's. A branch that lands on a jump goes where the jump goes, as in the reference,
+so the jump is no line of its own. `conformance_lines_test.go` runs a hundred statements, spread over lines in
+every way, under a line hook and compares the lines with the reference's.
+
 ## Supported subset
 
 | Area | Implemented |

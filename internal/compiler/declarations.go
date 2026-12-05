@@ -27,6 +27,8 @@ func (compiler *functionCompiler) local(statement *syntax.Local) {
 	if statement.Recursive {
 		declare()
 	}
+	// what the statement does once its values are read is on the line of its last token.
+	at = placed(at, statement.LastToken())
 	compiler.values(statement.Values, first, len(statement.Names), at)
 	if !statement.Recursive {
 		declare()
@@ -73,6 +75,11 @@ func (compiler *functionCompiler) global(statement *syntax.Global) {
 		defer declare()
 	}
 	first := compiler.reserve(len(statement.Names), at)
+	if _, function := statement.Values[0].(*syntax.Function); !function || len(statement.Names) != 1 {
+		// a global function is stored on the line its statement begins on, as any function
+		// statement is. other values are stored when the last has been read.
+		at = placed(at, statement.LastToken())
+	}
 	compiler.values(statement.Values, first, len(statement.Names), at)
 	table, current := compiler.reserve(1, at), compiler.reserve(1, at)
 	compiler.read(compiler.environment(statement.Names[0], at), table, at)

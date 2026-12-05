@@ -41,9 +41,9 @@
 	},
 	"db.lua": {
 		"passed": false,
-		"printed": 1,
-		"position": "db.lua:25",
-		"reason": "wrong trace!!"
+		"printed": 2,
+		"position": "db.lua:328",
+		"reason": "attempt to index a nil value"
 	},
 	"errors.lua": {
 		"passed": true,

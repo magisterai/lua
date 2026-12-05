@@ -138,6 +138,11 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 		}
 		compiler.separate(targets, statement.Targets)
 		first := compiler.reserve(len(targets), at)
+		// the stores are made when the last value has been read. a function statement is the
+		// exception: the reference puts its store on the line the statement begins on.
+		if !statement.Definition {
+			at = placed(at, statement.LastToken())
+		}
 		compiler.values(statement.Values, first, len(targets), at)
 		for index := len(targets) - 1; index >= 0; index-- {
 			target := targets[index]
@@ -165,7 +170,7 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 	case *syntax.Return:
 		compiler.returnValues(statement)
 	case *syntax.Block:
-		compiler.block(statement.Body, at)
+		compiler.block(statement.Body, bodyEnd(statement.Body, at))
 	case *syntax.If:
 		compiler.conditional(statement)
 	case *syntax.While:
@@ -188,35 +193,55 @@ func (compiler *functionCompiler) statement(statement syntax.Statement) {
 	}
 }
 
+// conditional compiles an if. a condition is tested when it has been read, and the jump over
+// the branches that follow one is made when that branch's last token has been.
 func (compiler *functionCompiler) conditional(statement *syntax.If) {
-	at := statement.Position()
 	var exits []int
-	for _, branch := range statement.Branches {
+	for index, branch := range statement.Branches {
 		saved := compiler.next
-		jumps := compiler.branch(branch.Condition, false)
+		jumps := compiler.branch(branch.Condition, false, branch.Condition.LastToken())
 		compiler.next = saved
-		compiler.block(branch.Body, at)
-		exits = append(exits, compiler.emit(bytecode.EncodeJump(0), at))
+		end := bodyEnd(branch.Body, branch.Then)
+		compiler.block(branch.Body, end)
+		if index < len(statement.Branches)-1 || len(statement.Else) != 0 {
+			exits = append(exits, compiler.emit(bytecode.EncodeJump(0), end))
+		}
 		for _, jump := range jumps {
 			compiler.patch(jump, len(compiler.routine.Instructions))
 		}
 	}
-	compiler.block(statement.Else, at)
+	compiler.block(statement.Else, bodyEnd(statement.Else, statement.LastToken()))
 	for _, exit := range exits {
 		compiler.patch(exit, len(compiler.routine.Instructions))
 	}
 }
 
+// a while loop tests at the bottom, and is entered by a jump to the test. the reference tests
+// at the top and has no such jump, so the jump is given the line of the test it goes to, where
+// it is no line of its own to a hook.
 func (compiler *functionCompiler) whileLoop(statement *syntax.While) {
 	loop := compiler.beginLoop()
 	at := statement.Position()
+	if literal, constant := statement.Condition.(*syntax.Literal); constant && literal.Kind != syntax.NilLiteral &&
+		(literal.Kind != syntax.BooleanLiteral || literal.Boolean) {
+		// a loop that never tests has only the jump back, made when its body has been read.
+		start, end := len(compiler.routine.Instructions), bodyEnd(statement.Body, at)
+		compiler.block(statement.Body, end)
+		compiler.patch(compiler.emit(bytecode.EncodeJump(0), end), start)
+		compiler.endLoop(loop)
+		return
+	}
 	entry := compiler.emit(bytecode.EncodeJump(0), at)
 	start := len(compiler.routine.Instructions)
-	compiler.block(statement.Body, at)
-	compiler.patch(entry, len(compiler.routine.Instructions))
+	compiler.block(statement.Body, bodyEnd(statement.Body, at))
+	test := len(compiler.routine.Instructions)
+	compiler.patch(entry, test)
 	saved := compiler.next
-	for _, back := range compiler.branch(statement.Condition, true) {
+	for _, back := range compiler.branch(statement.Condition, true, statement.Condition.LastToken()) {
 		compiler.patch(back, start)
+	}
+	if test < len(compiler.routine.Positions) {
+		compiler.routine.Positions[entry] = compiler.routine.Positions[test]
 	}
 	compiler.next = saved
 	compiler.endLoop(loop)
@@ -229,6 +254,8 @@ func (compiler *functionCompiler) repeatLoop(statement *syntax.Repeat) {
 	compiler.scopedBody(statement.Body, true)
 	condition := compiler.reserve(1, at)
 	compiler.expression(statement.Condition, condition, 1)
+	// the test, and leaving the body's scope, are made when the condition has been read.
+	at = placed(statement.Condition.Position(), statement.Condition.LastToken())
 	compiler.endScope(firstLocal, saved, at)
 	back := compiler.emit(bytecode.EncodeBranch(bytecode.JumpIfFalse, uint8(condition), 0), at)
 	compiler.patch(back, start)

@@ -20,7 +20,7 @@ func (compiler *functionCompiler) loopBody(names []string, first int, body []syn
 	}
 	compiler.next = first + len(names)
 	compiler.body(body)
-	compiler.endScope(firstLocal, first, at)
+	compiler.endScope(firstLocal, first, bodyEnd(body, at))
 }
 
 // a numeric loop evaluates its start, limit, and step into three registers. the prepare
@@ -36,14 +36,19 @@ func (compiler *functionCompiler) numericFor(statement *syntax.NumericFor) {
 	if statement.Step != nil {
 		compiler.expression(statement.Step, compiler.reserve(1, at), 1)
 	} else {
-		compiler.constant(compiler.reserve(1, at), bytecode.Integer(1), at)
+		compiler.constant(compiler.reserve(1, at), bytecode.Integer(1), placed(at, statement.Limit.LastToken()))
 	}
 	compiler.next = state + 2
 	loop := compiler.beginLoop()
 	// the hidden variables come into scope before the loop's own, which a debugger lists after.
 	firstLocal := len(compiler.locals)
 	compiler.declareLoopState(state, 2)
-	prepare := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForPrepare, uint8(state), 0), at)
+	// the loop is prepared when its do has been read, and counted on the line of its for.
+	prepared := at
+	if statement.Do.Line != 0 {
+		prepared = placed(at, statement.Do)
+	}
+	prepare := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForPrepare, uint8(state), 0), prepared)
 	start := len(compiler.routine.Instructions)
 	compiler.loopBody([]string{statement.Variable}, state+2, statement.Body, at)
 	back := compiler.emit(bytecode.EncodeBranch(bytecode.NumericForLoop, uint8(state), 0), at)
@@ -70,20 +75,27 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	state := compiler.reserve(3, at)
 	// the hidden variables are declared in the reference's order, which is the order a debugger
 	// lists them in: the iterator, its state, and then the value to close.
+	// what is done once the expressions are read is on the line of the last of them, and the
+	// loop is entered when its do has been read.
+	read := placed(at, values[len(values)-1].LastToken())
 	if closer >= 0 {
-		compiler.values(values, state, 4, at)
-		compiler.move(closer, state+3, at)
+		compiler.values(values, state, 4, read)
+		compiler.move(closer, state+3, read)
 		compiler.declareLoopState(state, 2)
-		compiler.markClose(closer, "(for state)", at)
+		compiler.markClose(closer, "(for state)", read)
 		compiler.declare(localBinding{name: "(for state)", register: closer, closing: true})
 	} else {
-		compiler.values(values, state, 3, at)
+		compiler.values(values, state, 3, read)
 		compiler.declareLoopState(state, 2)
 	}
 	compiler.next = state + 2
 	compiler.ensure(state+2+max(len(statement.Names), 3), at)
 	loop := compiler.beginLoop()
-	entry := compiler.emit(bytecode.EncodeJump(0), at)
+	entered := at
+	if statement.Do.Line != 0 {
+		entered = placed(at, statement.Do)
+	}
+	entry := compiler.emit(bytecode.EncodeJump(0), entered)
 	start := len(compiler.routine.Instructions)
 	compiler.loopBody(statement.Names, state+2, statement.Body, at)
 	compiler.patch(entry, len(compiler.routine.Instructions))
@@ -95,8 +107,8 @@ func (compiler *functionCompiler) genericFor(statement *syntax.GenericFor) {
 	compiler.patch(back, start)
 	compiler.endLoop(loop)
 	if closer >= 0 {
-		// normal exit and every break arrive here.
-		compiler.operation(bytecode.CloseScope, closer, 0, 0, at)
+		// normal exit and every break arrive here, where the loop's end has been read.
+		compiler.operation(bytecode.CloseScope, closer, 0, 0, placed(at, statement.LastToken()))
 	}
 	compiler.release(firstLocal)
 	compiler.next = saved

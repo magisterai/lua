@@ -93,10 +93,9 @@ the instruction it is about to run.
 
 ## Differences from C Lua
 
-- **A statement that spans lines** may give its line events on other lines. C Lua places an instruction on the
-  line of the last token read when it was made; here an instruction is on the line where its expression or
-  statement begins, except for operators, calls and returns. The same holds for the line of an error raised in
-  the middle of such a statement.
+- **Three shapes of statement that spans lines** give a hook other lines than in C Lua: a concatenation of
+  locals, a table constructor with list items, and a generic loop whose `do` is on a line of its own. Everywhere
+  else an instruction is on the reference's line; [source compilation](source.md#lines) says how.
 - **Count events** fall where this runtime's instructions do, which are not C Lua's.
 - **No `debug.debug`**, which reads commands from a terminal.
 - **A constant local is listed.** C Lua gives a `<const>` local initialized with a constant no register, so
@@ -106,5 +105,4 @@ the instruction it is about to run.
   loop's own variables.
 - **A host function has no upvalues unless it was created with captured values.** The iterator `gmatch`
   returns has some in C Lua and none here.
-- **A return that spans lines** is on the line it begins on. C Lua places it on the last.
 - **A global Lua function that host code calls** is named by where it was defined. C Lua finds its global name.

@@ -20,13 +20,40 @@ func (failure *Error) Error() string {
 
 type Expression interface {
 	Position() Position
-	expressionNode()
+	LastToken() Position
+	NextToken() Position
+	bound(last, next Position)
 }
 
-type ExpressionNode struct{ At Position }
+// an ExpressionNode says where an expression is. the reference gives an instruction the line of
+// the last token it had read when it made the instruction, so a compiler that is to report the
+// same lines needs more than where an expression begins: Last is its last token, and Next the
+// token after that.
+type ExpressionNode struct {
+	At   Position
+	Last Position
+	Next Position
+}
 
 func (node ExpressionNode) Position() Position { return node.At }
-func (node ExpressionNode) expressionNode()    {}
+
+// LastToken is the expression's last token, or where it begins when the parser did not say.
+func (node ExpressionNode) LastToken() Position {
+	if node.Last.Line == 0 {
+		return node.At
+	}
+	return node.Last
+}
+
+// NextToken is the token after the expression, such as the comma after an argument.
+func (node ExpressionNode) NextToken() Position {
+	if node.Next.Line == 0 {
+		return node.LastToken()
+	}
+	return node.Next
+}
+
+func (node *ExpressionNode) bound(last, next Position) { node.Last, node.Next = last, next }
 
 // LiteralKind says which field of a Literal holds its value. nil has none.
 type LiteralKind uint8
@@ -108,6 +135,8 @@ type Call struct {
 	Function  Expression
 	Arguments []Expression
 	Receiver  Expression
+	// Open is the token the arguments begin with: a parenthesis, a string or a brace.
+	Open Position
 }
 
 type Function struct {
@@ -129,9 +158,15 @@ type Field struct {
 type Table struct {
 	ExpressionNode
 	Fields []Field
+	// Before is the token before the constructor's brace.
+	Before Position
 }
 
-type Varargs struct{ ExpressionNode }
+type Varargs struct {
+	ExpressionNode
+	// Before is the token before the dots.
+	Before Position
+}
 
 type Parenthesized struct {
 	ExpressionNode
@@ -140,13 +175,26 @@ type Parenthesized struct {
 
 type Statement interface {
 	Position() Position
-	statementNode()
+	LastToken() Position
+	bound(last Position)
 }
 
-type StatementNode struct{ At Position }
+// a StatementNode says where a statement begins and, in Last, where its last token is.
+type StatementNode struct {
+	At   Position
+	Last Position
+}
 
 func (node StatementNode) Position() Position { return node.At }
-func (node StatementNode) statementNode()     {}
+
+func (node StatementNode) LastToken() Position {
+	if node.Last.Line == 0 {
+		return node.At
+	}
+	return node.Last
+}
+
+func (node *StatementNode) bound(last Position) { node.Last = last }
 
 // Attribute is what a declaration says of a variable in angle brackets.
 type Attribute uint8
@@ -191,6 +239,8 @@ type Assignment struct {
 	StatementNode
 	Targets []Expression
 	Values  []Expression
+	// Definition marks the assignment a function statement makes.
+	Definition bool
 }
 
 type CallStatement struct {
@@ -206,6 +256,8 @@ type Return struct {
 type Branch struct {
 	Condition Expression
 	Body      []Statement
+	// Then is the keyword after the condition.
+	Then Position
 }
 
 type If struct {
@@ -233,6 +285,8 @@ type NumericFor struct {
 	Limit    Expression
 	Step     Expression
 	Body     []Statement
+	// Do is the keyword before the body.
+	Do Position
 }
 
 type GenericFor struct {
@@ -240,6 +294,7 @@ type GenericFor struct {
 	Names  []string
 	Values []Expression
 	Body   []Statement
+	Do     Position
 }
 
 type Block struct {

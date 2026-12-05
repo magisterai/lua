@@ -34,7 +34,7 @@ Nineteen files of 26 finish: `attrib.lua`, `big.lua`, `bitwise.lua`, `calls.lua`
 
 | Cause | Files | Kind |
 | --- | --- | --- |
-| Lines within a statement that spans several | db | difference |
+| The registry has no table of hooks; a file has a user value | db | difference |
 | A coroutine closing itself from a host callback | coroutine | missing |
 | A `__close` handler that yields while an error unwinds | locals | missing |
 | The iterator of `gmatch` has no upvalue | closure | difference |
@@ -80,6 +80,11 @@ chunks had not asked:
 - **A long chain of operators.** `a1 + a2 + ... + a256` was refused: each link of a chain took a register and
   a level of the nesting limit. The operand an instruction evaluates first is now computed where the result
   goes, so a chain takes one register, and the limit on depth is for the Go stack alone.
+- **What an assignment stores into.** In `t[1] = f()`, where `f` assigns to the local `t`, the reference
+  stores into the table `t` then is. The table was copied before the call, so the store went to the old one.
+  The same held for a key, for an upvalue and for the environment of a global.
+- **Lines.** `db.lua` compares the lines a hook is given for statements that span lines, which were this
+  runtime's own. [Source compilation](source.md#lines) says how they became the reference's.
 - **200 local variables.** The reference refuses a function with more in scope at once, and its tests check
   that. The parser counts them, because the reference reports the first error in the text and a limit the
   compiler found would come after any syntax error.

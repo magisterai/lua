@@ -94,6 +94,15 @@ func (reader *parser) token(index int) *token {
 
 func (reader *parser) current() *token { return reader.token(reader.index) }
 
+// last is the position of the last token read, or of the first token when none has been.
+func (reader *parser) last() Position { return reader.token(max(reader.index-1, 0)).reported() }
+
+// bound records where an expression that has just been read ends.
+func (reader *parser) bound(expression Expression) Expression {
+	expression.bound(reader.last(), reader.current().reported())
+	return expression
+}
+
 func (reader *parser) take() *token {
 	current := reader.current()
 	if current.kind != tokenEnd {
@@ -188,6 +197,7 @@ func (reader *parser) block() []Statement {
 			continue
 		}
 		statement := reader.statement()
+		statement.bound(reader.last())
 		statements = append(statements, statement)
 		if _, returned := statement.(*Return); returned {
 			// whatever follows a return is for the enclosing construct to refuse.
@@ -253,8 +263,8 @@ func (reader *parser) statement() Statement {
 		statement := &If{StatementNode: node}
 		for {
 			condition := reader.expression(0)
-			reader.expect(keywordThen)
-			statement.Branches = append(statement.Branches, Branch{Condition: condition, Body: reader.block()})
+			then := reader.expect(keywordThen).reported()
+			statement.Branches = append(statement.Branches, Branch{Condition: condition, Body: reader.block(), Then: then})
 			if !reader.accept(keywordElseif) {
 				break
 			}
@@ -289,7 +299,8 @@ func (reader *parser) statement() Statement {
 		if method {
 			function.Parameters = append([]string{"self"}, function.Parameters...)
 		}
-		return &Assignment{StatementNode: node, Targets: []Expression{target}, Values: []Expression{function}}
+		return &Assignment{StatementNode: node, Targets: []Expression{target}, Values: []Expression{function},
+			Definition: true}
 	case keywordFor:
 		reader.take()
 		return reader.forLoop(node, current)
@@ -413,7 +424,7 @@ func (reader *parser) forLoop(node StatementNode, opener *token) Statement {
 		if reader.accept(symbolComma) {
 			loop.Step = reader.expression(0)
 		}
-		reader.expect(keywordDo)
+		loop.Do = reader.expect(keywordDo).reported()
 		// the loop's variable and the two hidden ones that count it.
 		loop.Body = reader.loopWith(3)
 		reader.closing(keywordEnd, opener)
@@ -427,7 +438,7 @@ func (reader *parser) forLoop(node StatementNode, opener *token) Statement {
 	}
 	reader.expect(keywordIn)
 	loop := &GenericFor{StatementNode: node, Names: names, Values: reader.expressions()}
-	reader.expect(keywordDo)
+	loop.Do = reader.expect(keywordDo).reported()
 	loop.Body = reader.loopWith(3 + len(names))
 	reader.closing(keywordEnd, opener)
 	return loop

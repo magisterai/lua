@@ -13,9 +13,9 @@ import (
 // A change here alters what untrusted code can execute under a given limit.
 var exactInstructionBudgets = map[string]uint64{
 	"Numeric": 8199, "Array": 12294, "Field": 12294, "LuaCall": 28679, "HostCall": 24583,
-	"WhileLoop": 12293, "Float": 8202, "Branches": 21851, "ArrayWrite": 20486, "HashMiss": 20486,
+	"WhileLoop": 12293, "Float": 8202, "Branches": 21851, "ArrayWrite": 20486, "HashMiss": 16390,
 	"Sparse": 20486, "GenericFor": 12301, "ClosureCall": 32775, "MethodCall": 36874, "TailCall": 774,
-	"Varargs": 45063, "MultipleResults": 36871, "StringCompare": 16392, "ClosureAllocation": 1159,
+	"Varargs": 45063, "MultipleResults": 36871, "StringCompare": 12296, "ClosureAllocation": 1159,
 	"TableAllocation": 775, "ShortStrings": 647, "LongStrings": 520, "ProtectedSuccess": 49159,
 	"ProtectedFailure": 3847, "HostReentry": 36871, "StringByte": 36870, "StringFind": 19462,
 	"StringFormat": 11270, "StringGmatch": 18950, "StringGsub": 6150, "StringMatch": 11270, "StringMethod": 24582,
