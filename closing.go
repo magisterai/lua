@@ -48,8 +48,88 @@ func (thread *executionThread) closeScope(level int) error {
 	return err
 }
 
+// an unwinding is a protected call that has caught an error and is closing the variables of the
+// frames that failed, before it returns the error. each handler runs as a frame of its own above
+// the failed ones, not as a call from go, so that it can yield as any function of a coroutine
+// can. the failed frames stay until the last handler has run: they are marked, and the debug
+// library does not count them.
+//
+// under a handler's frame is a frame that belongs to no function. it is what the handler returns
+// to, which is where the next handler is entered or the error delivered.
+type unwinding struct {
+	// position is the frame of the protected call, and failure the error in force: a handler
+	// that raises replaces it.
+	position int
+	failure  *executionFailure
+	// hidden is how many frames are marked as failed on this call's account, and extent the
+	// frame up to which they all are, so that no frame is looked at twice.
+	hidden, extent int
+}
+
+// catch gives an error to the protected call at a frame, which may be closing variables for an
+// earlier error: then this one was raised by a handler and takes the earlier one's place.
+func (thread *executionThread) catch(position int, failure *executionFailure) error {
+	if last := len(thread.unwinds) - 1; last >= 0 && thread.unwinds[last].position == position {
+		thread.unwinds[last].failure = failure
+	} else {
+		thread.unwinds = append(thread.unwinds, unwinding{position: position, failure: failure, extent: position + 1})
+	}
+	return thread.closeNext()
+}
+
+// closeNext enters the handler of the innermost variable the failed frames still hold, or with
+// none left gives the protected call its results: false and the error.
+func (thread *executionThread) closeNext() error {
+	record := &thread.unwinds[len(thread.unwinds)-1]
+	base := thread.frames[record.position].base
+	last := len(thread.closing) - 1
+	if last < 0 || thread.closing[last] < base {
+		position, failure := record.position, record.failure
+		thread.unwound -= record.hidden
+		record.failure, thread.unwinds = nil, thread.unwinds[:len(thread.unwinds)-1]
+		thread.unwind(position+1, base+2)
+		thread.settle()
+		thread.protectedDepth--
+		thread.stack[base], thread.stack[base+1] = Boolean(false), failure.value
+		frame := &thread.frames[position]
+		frame.top, frame.continuation = 2, continuationProtectedReady
+		thread.pendingFailure = nil
+		return nil
+	}
+	value := thread.stack[thread.closing[last]]
+	thread.closing = thread.closing[:last]
+	record.hidden += thread.hideFrames(record.extent) + 1
+	thread.unwound++
+	top := thread.stackTop
+	if len(thread.frames) == cap(thread.frames) {
+		thread.growFrames()
+	}
+	thread.frames = append(thread.frames, callFrame{
+		base: top, returnBase: top, continuation: continuationResultsWaiting, marks: frameUnwound | frameUnwinder,
+	})
+	record.extent = len(thread.frames)
+	// nothing says how the handler was called: the reference gives it no name here either.
+	handler, failure := thread.handler(value, eventClose), record.failure
+	if failure.absent {
+		return thread.callHandler(handler, top, 0, value)
+	}
+	return thread.callHandler(handler, top, 0, value, failure.value)
+}
+
+// closed is where a handler that closeNext entered returns to.
+func (thread *executionThread) closed() error {
+	record := &thread.unwinds[len(thread.unwinds)-1]
+	thread.stackTop = thread.frames[len(thread.frames)-1].base
+	thread.frames = thread.frames[:len(thread.frames)-1]
+	thread.unwound--
+	record.hidden--
+	record.extent = len(thread.frames)
+	return thread.closeNext()
+}
+
 // closeOnError runs the __close handlers of every variable at or above a stack index before the
-// frames holding them are discarded. each receives the error being raised; an error raised by a
+// frames holding them are discarded, as calls from go: for an error that no protected call of
+// this run caught, and for a coroutine that is closed. each receives the error being raised; an error raised by a
 // handler replaces it. an interruption stops the closing and is returned as the error.
 func (thread *executionThread) closeOnError(level int, failure *executionFailure) (*executionFailure, error) {
 	for {

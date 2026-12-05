@@ -186,16 +186,17 @@ func coroutineClose(call CallContext) (int, error) {
 		return 0, call.RaiseString("cannot close a normal coroutine")
 	case status == "running" && coroutine.thread == &thread.State.thread:
 		return 0, call.RaiseString("cannot close main thread")
-	case status == "running" && (thread.boundary != 0 || thread.hostDepth != 0):
-		return 0, errCloseAcrossHost
 	case status == "running":
+		// the coroutine may be inside go calls: host functions that called back, or metamethods.
+		// like an interruption, the close leaves them all, whatever they do with the error.
+		thread.interrupted = errCloseSelf
 		return 0, errCloseSelf
 	}
 	// a handler that closes another coroutine nests a go call, as a resume does.
 	if thread.resumeDepth >= maximumResumeDepth && len(coroutine.thread.closing) != 0 {
 		return 0, errCStackOverflow
 	}
-	failure, err := thread.closeCoroutine(coroutine, coroutine.thread.pendingFailure)
+	failure, err := thread.closeCoroutine(coroutine, coroutine.stopped())
 	if err != nil {
 		return 0, err
 	}

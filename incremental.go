@@ -146,6 +146,9 @@ func (state *State) markExecution(thread *executionThread) {
 	if failure := thread.pendingFailure; failure != nil {
 		tracer.mark(failure.value)
 	}
+	for _, record := range thread.unwinds {
+		tracer.mark(record.failure.value)
+	}
 	tracer.mark(thread.hook.function)
 }
 

@@ -97,8 +97,9 @@ func TestHostCallLimitIsCatchable(test *testing.T) {
 	if values[2] != Integer(2*(maximumHostCalls+1)) || state.thread.hostDepth != 0 {
 		test.Fatalf("depth %v, host depth left at %d", values[2], state.thread.hostDepth)
 	}
-	// __close handlers and finalizers nest the same way. one that cannot run is an error of the
-	// handler, or a warning, and never stops the call.
+	// finalizers nest the same way, and one that cannot run is a warning. a __close handler that
+	// runs while an error unwinds is a frame, not a call from go: handlers that nest without end
+	// run out of frames, as in the reference. neither stops the call.
 	nested := librarySource(test, state, `local function nest(depth)
 			local guard <close> = setmetatable({}, {__close = function() nest(depth + 1) end})
 			error("unwind", 0)
@@ -116,7 +117,7 @@ func TestHostCallLimitIsCatchable(test *testing.T) {
 		test.Fatalf("a handler that could not nest stopped the call: %v", err)
 	}
 	message, _ = state.Text(values[1])
-	if values[0].Truth() || message != "C stack overflow" || values[2].Truth() {
+	if values[0].Truth() || message != "stack overflow" || values[2].Truth() {
 		test.Fatalf("got %v %q, then %v", values[0].Truth(), message, values[2].Truth())
 	}
 	if finalized := int64(values[3].payload); finalized < maximumHostCalls-1 || state.thread.hostDepth != 0 {

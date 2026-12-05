@@ -149,15 +149,11 @@ func (thread *executionThread) handle(failure *executionFailure) (*executionFail
 
 // messageHandler finds the handler an error raised now belongs to.
 func (thread *executionThread) messageHandler() (Value, bool) {
-	for position := len(thread.frames) - 1; position >= max(thread.finalizing-1, 0); position-- {
-		switch frame := &thread.frames[position]; frame.continuation {
-		case continuationProtectedWaiting:
-			return Nil(), false
-		case continuationHandledWaiting:
-			return thread.stack[frame.base+1], true
-		}
+	position := thread.protectedFrame(max(thread.finalizing-1, thread.abandoned, 0))
+	if position < 0 || thread.frames[position].continuation != continuationHandledWaiting {
+		return Nil(), false
 	}
-	return Nil(), false
+	return thread.stack[thread.frames[position].base+1], true
 }
 
 // callMessageHandler runs a handler to completion above the frames that failed.

@@ -23,8 +23,10 @@ type executionThread struct {
 	activeHost       uint64
 	nextHost         uint64
 	hostDepth        int
-	// unwound counts the frames an error has left that are still on the stack.
+	// unwound counts the frames an error has left that are still on the stack, and unwinds are
+	// the protected calls that are closing the variables of such frames, innermost last.
 	unwound   int
+	unwinds   []unwinding
 	hostRoots []Value
 	// hostExtent is one past the highest stack slot the running host function has been given or
 	// has written. a function called in place shares its caller's registers, and only this much
@@ -60,4 +62,7 @@ type executionThread struct {
 	// finalizing is one more than the index of the frame a finalizer is running in, or zero. a
 	// finalizer's errors are reported to the host, so no message handler below it is theirs.
 	finalizing int
+	// abandoned is how many frames a coroutine that is being closed had left. they will not run
+	// again, so a message handler among them is not for an error one of its __close handlers raises.
+	abandoned int
 }

@@ -32,7 +32,9 @@ the state a protected call's frame is in when its callee returns; the loop then 
 other.
 
 A coroutine can yield only from its outermost run of the loop. Every other run was entered by a Go call, in a
-host function or a `__close` handler run during an error, which a yield cannot leave.
+host function or a metamethod the runtime calls for a value, which a yield cannot leave. A `__close` handler is
+a frame of the coroutine both at the end of a scope and while an error unwinds to a `pcall`, so it can
+[yield in either](core-language.md#to-be-closed-variables).
 
 Resumes nest Go calls, so their depth is bounded at 190. Past that, `resume` reports `C stack overflow`, an
 ordinary error. A `__close` handler that closes another coroutine nests the same way and shares the bound.
@@ -43,7 +45,14 @@ An error that nothing in the coroutine catches ends it. `resume` returns `false`
 coroutine keeps its stack, and with it any to-be-closed variables, until `coroutine.close` runs their handlers
 and reports the error; this is Lua 5.5's rule. `wrap` closes at once and raises the error in the caller.
 
-A coroutine may close itself. Its `resume` then returns, after the handlers have run.
+A coroutine may close itself, from anywhere: inside protected calls, and inside host functions that called
+back, such as a `gsub` replacement. The close leaves all of them as an interruption does, whatever a host
+function does with the error, and the `resume` returns after the handlers have run. Those handlers cannot
+yield: there is nothing left to come back to.
+
+A coroutine that is closed while it is suspended did not fail, so its handlers are given no error, even when
+it yielded from a handler while an error of its own was unwinding. A message handler of an `xpcall` it was
+suspended in is not called for an error one of those handlers raises.
 
 A limit of instructions or memory reached inside a coroutine is not an error of the coroutine: it stops the
 whole call, through every resume, as it does anywhere else. [Stack overflow](stack-overflow.md) is an error of
@@ -98,7 +107,9 @@ runs into the memory limit; one that abandons them does not, since they are coll
 ## Verification
 
 - 48 chunks agree with C Lua 5.5.1: values passed in and out, status at each point, yields through protected
-  calls, metamethods and iterators, the refusals, and the order and arguments of `__close` handlers.
+  calls, metamethods and iterators, the refusals, and the order and arguments of `__close` handlers. Ten more
+  are about handlers while an error unwinds: yields from them, errors they raise, a coroutine closed while
+  one is suspended, and a coroutine that closes itself inside a host function.
 - Go tests run coroutines with a collector step at every allocation; drive a cycle one step at a time while
   moving a value between holders at each point of it, once for each of the three rules above; check that the
   budget is shared, that memory returns exactly after abandoned coroutines are collected, that a limit inside
@@ -109,7 +120,3 @@ runs into the memory limit; one that abandons them does not, since they are coll
   of its coroutine's stack, during which nothing can collect today.
 - This revision has not been fuzzed or benchmarked.
 
-## Differences from C Lua
-
-- **A coroutine cannot close itself from inside a host callback**; it gets
-  `attempt to close a coroutine across a C-call boundary`. C Lua unwinds through the callback.

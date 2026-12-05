@@ -127,7 +127,7 @@ func (state *State) CloseCoroutine(coroutine Value) error {
 		thread.executing = false
 		thread.settle()
 	}()
-	failure, err := thread.closeCoroutine(object, object.thread.pendingFailure)
+	failure, err := thread.closeCoroutine(object, object.stopped())
 	if err != nil {
 		return err
 	}

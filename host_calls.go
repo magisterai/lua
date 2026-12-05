@@ -182,6 +182,9 @@ func (thread *executionThread) advanceHost(boundary int) (done bool, start, coun
 	position := len(thread.frames) - 1
 	frame := &thread.frames[position]
 	if frame.continuation == continuationProtectedReady {
+		if frame.marks&frameUnwinder != 0 {
+			return false, 0, 0, thread.closed()
+		}
 		done, start, count = thread.finish(frame.base, int(frame.top), boundary)
 		return done, start, count, nil
 	}

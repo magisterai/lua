@@ -38,8 +38,7 @@ var (
 	errYieldOutside    = &runtimeError{message: "attempt to yield from outside a coroutine"}
 	errYieldAcrossHost = &runtimeError{message: "attempt to yield across a C-call boundary"}
 	// errCloseSelf unwinds a coroutine that closed itself, past every protected call in it.
-	errCloseSelf       = errors.New("coroutine closed itself")
-	errCloseAcrossHost = &runtimeError{message: "attempt to close a coroutine across a C-call boundary"}
+	errCloseSelf = errors.New("coroutine closed itself")
 )
 
 func (state *State) coroutine(value Value) *coroutineObject {
@@ -151,7 +150,7 @@ func (thread *executionThread) resume(target Value, arguments, count int) (start
 		return child.transferBase, child.transferCount, nil
 	}
 	if err == errCloseSelf {
-		coroutine.status = coroutineDead
+		coroutine.status, child.interrupted = coroutineDead, nil
 		failure, err := thread.closeCoroutine(coroutine, nil)
 		if err == nil && failure != nil {
 			err = failure
@@ -197,6 +196,15 @@ func (call CallContext) yield() (int, error) {
 	return 0, errYield
 }
 
+// stopped is the error a coroutine died of, or nil. a coroutine that is suspended did not fail,
+// even one that yielded from a __close handler while an error of its own was unwinding.
+func (coroutine *coroutineObject) stopped() *executionFailure {
+	if coroutine.status != coroutineDead {
+		return nil
+	}
+	return coroutine.thread.pendingFailure
+}
+
 // closeCoroutine runs the __close handlers of the variables a coroutine still holds, innermost
 // first, and ends it. failure is the error that stopped the coroutine, if one did; each handler
 // receives the error in force, and one that raises replaces it. the error left at the end is
@@ -217,11 +225,11 @@ func (thread *executionThread) closeCoroutine(coroutine *coroutineObject,
 		defer func() { coroutine.closing = false }()
 		previous := thread.State.current
 		thread.lendBudget(child)
-		child.interrupted, child.boundary = nil, len(child.frames)
+		child.interrupted, child.boundary, child.abandoned = nil, len(child.frames), len(child.frames)
 		child.resumeDepth = thread.resumeDepth + 1
 		child.resumer, thread.State.current = thread, child
 		closed, err := child.closeOnError(0, failure)
-		child.resumer, thread.State.current, child.boundary = nil, previous, 0
+		child.resumer, thread.State.current, child.boundary, child.abandoned = nil, previous, 0, 0
 		thread.takeBudget(child)
 		if err != nil {
 			thread.interrupted = err

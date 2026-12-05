@@ -42,6 +42,8 @@ const (
 	frameEntered
 	// frameUnwound is on a frame an error has left, while the variables below it are closed.
 	frameUnwound
+	// frameUnwinder is on the frame a __close handler returns to while an error unwinds.
+	frameUnwinder
 )
 
 // stopForHook gives the events that are due where a hooked thread's slice was spent.
@@ -103,7 +105,8 @@ func (thread *executionThread) hookEvents(index int) error {
 	}
 	if routine == nil {
 		// pcall and xpcall return in a step of their own, after what they called.
-		if thread.frames[index].continuation == continuationProtectedReady && hook.mask&hookReturn != 0 {
+		if frame := &thread.frames[index]; frame.continuation == continuationProtectedReady &&
+			frame.marks&frameUnwinder == 0 && hook.mask&hookReturn != 0 {
 			return thread.callHook("return", -1)
 		}
 		return nil

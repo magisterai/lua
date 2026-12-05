@@ -81,6 +81,10 @@ func (thread *executionThread) unwind(depth, top int) {
 	for last := len(thread.closing) - 1; last >= 0 && thread.closing[last] >= top; last-- {
 		thread.closing = thread.closing[:last]
 	}
+	for last := len(thread.unwinds) - 1; last >= 0 && thread.unwinds[last].position >= depth; last-- {
+		thread.unwound -= thread.unwinds[last].hidden
+		thread.unwinds[last].failure, thread.unwinds = nil, thread.unwinds[:last]
+	}
 	thread.resizeStack(top)
 }
 
@@ -100,68 +104,64 @@ func (thread *executionThread) hideFrames(depth int) int {
 	return hidden
 }
 
+// protectedFrame finds the protected call that catches an error raised now, down to a boundary:
+// the nearest one waiting for its callee. below a frame that has failed there is none nearer
+// than the call that is closing that frame's variables.
+func (thread *executionThread) protectedFrame(boundary int) int {
+	for position := len(thread.frames) - 1; position >= boundary; position-- {
+		frame := &thread.frames[position]
+		if frame.marks&frameUnwound != 0 {
+			if position = thread.unwinds[len(thread.unwinds)-1].position; position < boundary {
+				return -1
+			}
+			return position
+		}
+		if frame.continuation == continuationProtectedWaiting || frame.continuation == continuationHandledWaiting {
+			return position
+		}
+	}
+	return -1
+}
+
 func (thread *executionThread) run(boundary int) (int, int, error) {
 	for {
 		start, count, err := thread.execute(boundary)
 		if err == nil {
 			return start, count, nil
 		}
-		if err == errResume {
-			continue
-		}
-		if err == errYield || err == errCloseSelf {
-			return 0, 0, err
-		}
-		if executionInterrupted(err) {
-			thread.interrupted = err
-			return 0, 0, thread.executionError(err)
-		}
-		failure := thread.describeFailure(err)
-		thread.pendingFailure = failure
-		// the frames are all still here, which is what a message handler is called to look at.
-		if failure, err = thread.handle(failure); err != nil {
-			thread.interrupted = err
-			return 0, 0, thread.executionError(err)
-		}
-		thread.pendingFailure = failure
-		caught := false
-		for position := len(thread.frames) - 1; position >= boundary; position-- {
-			kind := thread.frames[position].continuation
-			if kind != continuationProtectedWaiting && kind != continuationHandledWaiting {
-				continue
+		// an error that is caught may leave another: entering a __close handler can fail.
+		for err != errResume {
+			if err == errYield || err == errCloseSelf {
+				return 0, 0, err
 			}
-			base := thread.frames[position].base
-			if len(thread.closing) != 0 {
-				hidden := thread.hideFrames(position + 1)
-				failure, err = thread.closeOnError(base, failure)
-				thread.unwound -= hidden
-				if err != nil {
-					thread.interrupted = err
-					return 0, 0, thread.executionError(err)
+			if executionInterrupted(err) {
+				thread.interrupted = err
+				return 0, 0, thread.executionError(err)
+			}
+			failure := thread.describeFailure(err)
+			thread.pendingFailure = failure
+			// the frames are all still here, which is what a message handler is called to look at.
+			if failure, err = thread.handle(failure); err != nil {
+				thread.interrupted = err
+				return 0, 0, thread.executionError(err)
+			}
+			thread.pendingFailure = failure
+			position := thread.protectedFrame(boundary)
+			if position < 0 {
+				// a coroutine that fails keeps its variables until it is closed.
+				if len(thread.closing) != 0 && boundary < len(thread.frames) && (boundary != 0 || thread.resumer == nil) {
+					first := &thread.frames[boundary]
+					if failure, err = thread.closeOnError(first.base-int(first.variableCount), failure); err != nil {
+						thread.interrupted = err
+						return 0, 0, thread.executionError(err)
+					}
+					thread.pendingFailure = failure
 				}
-				thread.pendingFailure = failure
+				return 0, 0, failure
 			}
-			thread.unwind(position+1, base+2)
-			thread.settle()
-			thread.protectedDepth--
-			thread.stack[base], thread.stack[base+1] = Boolean(false), failure.value
-			frame := &thread.frames[position]
-			frame.top, frame.continuation = 2, continuationProtectedReady
-			thread.pendingFailure = nil
-			caught = true
-			break
-		}
-		if !caught {
-			// a coroutine that fails keeps its variables until it is closed.
-			if len(thread.closing) != 0 && boundary < len(thread.frames) && (boundary != 0 || thread.resumer == nil) {
-				first := &thread.frames[boundary]
-				if failure, err = thread.closeOnError(first.base-int(first.variableCount), failure); err != nil {
-					thread.interrupted = err
-					return 0, 0, thread.executionError(err)
-				}
-				thread.pendingFailure = failure
+			if err = thread.catch(position, failure); err == nil {
+				err = errResume
 			}
-			return 0, 0, failure
 		}
 	}
 }

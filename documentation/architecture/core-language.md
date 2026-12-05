@@ -148,14 +148,25 @@ the error when one is being raised, so `select("#", ...)` tells the two apart, a
 
 When an error unwinds, the handlers of the frames being discarded run before those frames go, each receiving the
 error, and an error raised by a handler replaces it. This happens at a `pcall`, at the boundary of a host
-function's call into Lua, and when an error leaves the outermost call. These handlers are called from Go, so
-their nesting is bounded like host reentry, and they cannot yield, where C Lua lets them. An interruption
-(instruction, frame, or memory limit) runs no handlers: there is no budget to run them with.
+function's call into Lua, and when an error leaves the outermost call. An interruption (instruction, frame, or
+memory limit, or a [context](contexts.md) that is done) runs no handlers: there is no budget to run them with.
 
-Under a `pcall` the frames that failed are still on the stack while the handlers run, because a handler has the
-room the failed calls left and no more; [stack overflow](stack-overflow.md) depends on that. They are marked,
-and the debug library does not count a marked frame: a handler finds itself called by `pcall`, as in the
-reference, where those frames are gone by then.
+**Under a `pcall` each handler is a frame, not a call from Go**, so it can yield as any function of a coroutine
+can, and handlers do not nest Go calls however many there are. The protected call that caught the error keeps
+a record of it: the error in force, and how far it has got. A handler is entered above the frames that failed,
+on top of a frame that belongs to no function and is only what the handler returns to. There the next handler
+is entered, or with none left the frames are discarded and `pcall` returns false and the error. An error a
+handler raises is caught by the same protected call, takes the earlier error's place in the record, and the
+closing goes on. `catch` and `closeNext` in `closing.go` are the whole of it.
+
+The frames that failed are still on the stack while the handlers run, because a handler has the room the
+failed calls left and no more; [stack overflow](stack-overflow.md) depends on that. They are marked, and the
+debug library does not count a marked frame: a handler finds itself called by `pcall`, as in the reference,
+where those frames are gone by then. Handlers that raise without end therefore run out of frames, with
+`stack overflow`, as they run out of stack in C Lua.
+
+At the boundary of a host function's call, when an error leaves the outermost call, and when a coroutine is
+closed, the handlers are called from Go. Nothing could yield across those in any case.
 
 ## Finalizers
 
@@ -173,8 +184,8 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`TestConformance` runs 2,277 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1 returned:
-1,533 about the language and the runtime's own libraries in the root package, and 744 about the libraries of package
+`TestConformance` runs 2,288 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1 returned:
+1,544 about the language and the runtime's own libraries in the root package, and 744 about the libraries of package
 `library`. The io and os chunks need a reference built for POSIX, which has pipes. Each package records the
 reference's results in its `testdata/conformance.json`, so the ordinary suite needs no interpreter. With
 `LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1` rewrites

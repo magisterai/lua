@@ -7,9 +7,7 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Language
 
-- **Coroutines** are complete in Lua and from the host, with two differences: a coroutine cannot close itself
-  from inside a host callback, and a `__close` handler cannot yield while an error unwinds, though it can when
-  its variable goes out of scope normally.
+- **Coroutines** are complete in Lua and from the host; no gap is known.
 - **Depth of recursion.** Stack overflow is the error it is in C Lua, but comes at a different depth: 200,000
   frames by default against about a million for a small function there. Metamethods that recurse report
   `stack overflow` at that depth, where C Lua reports `C stack overflow` near 200.
