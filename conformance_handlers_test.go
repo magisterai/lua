@@ -50,5 +50,22 @@ func init() {
 				return pcall(table.sort, {3, 2, 1}, function() error("caught by pcall", 0) end), error("then this", 0)
 			end, function(m) log[#log + 1] = m; return m end)
 			return ok, message, #log, log[1]`,
+		// an error raised with no value reaches its handler as nil, and is given a value after.
+		`return xpcall(error, function(m) return type(m) end)`,
+		`return xpcall(error, function(m) return m end)`,
+		`return xpcall(error, function(m) return m == nil and "there was none" or m end, nil)`,
+		`return pcall(error), pcall(error, nil), select("#", pcall(error))`,
+		`return xpcall(coroutine.wrap(error), function(m) return type(m) end)`,
+		`local seen
+			local ok, message = pcall(function()
+				local held <close> = setmetatable({}, {__close = function(_, problem) seen = problem end})
+				error()
+			end)
+			return ok, message, seen`,
+		`local routine = coroutine.create(function()
+				local held <close> = setmetatable({}, {__close = function(_, problem) error(problem) end})
+				error()
+			end)
+			return coroutine.resume(routine)`,
 	}
 }

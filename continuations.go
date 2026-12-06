@@ -148,6 +148,7 @@ func (thread *executionThread) run(boundary int) (int, int, error) {
 			if failure, err = thread.handle(failure); err != nil {
 				return 0, 0, thread.interrupt(err)
 			}
+			thread.giveValue(failure)
 			thread.pendingFailure = failure
 			position := thread.protectedFrame(boundary)
 			if position < 0 {

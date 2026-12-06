@@ -194,6 +194,18 @@ func (thread *executionThread) describeWrappedFailure(err error) *executionFailu
 	return &executionFailure{value: thread.intern(scriptMessage(cause)), cause: cause}
 }
 
+// giveValue gives an error that was raised with no value the value the reference gives it. it
+// is called once a message handler, if the error has one, has been shown that there was none.
+func (thread *executionThread) giveValue(failure *executionFailure) {
+	if failure.value.Kind() != NilKind || failure.absent {
+		return
+	}
+	failure.value = thread.intern("<no error object>")
+	if failure.raised != nil {
+		failure.raised.value = failure.value
+	}
+}
+
 func (thread *executionThread) exportError(err error) error {
 	failure, ok := err.(*executionFailure)
 	if !ok {

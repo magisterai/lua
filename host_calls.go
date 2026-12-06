@@ -54,17 +54,15 @@ func (call CallContext) Call(function Value, arguments, destination []Value) ([]
 	return results, err
 }
 
-// Raise preserves a Lua value; Lua 5.5 replaces nil with "<no error object>". The error is borrowed for
-// this callback; its value remains rooted even if the callback collects before returning.
+// Raise preserves a Lua value. Lua 5.5 replaces nil with "<no error object>", once a message
+// handler the error was raised under has been given the nil. The error is borrowed for this
+// callback; its value remains rooted even if the callback collects before returning.
 func (call CallContext) Raise(value Value) error {
 	if !call.active() {
 		return ErrInactiveCallContext
 	}
 	if err := call.thread.validate(value); err != nil {
 		return err
-	}
-	if value.Kind() == NilKind {
-		value = call.thread.intern("<no error object>")
 	}
 	call.thread.root(value)
 	return &raisedError{value: value, state: call.thread.State}

@@ -211,7 +211,10 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 			thread.interrupted = err
 			return destination, err
 		}
-		return destination, thread.exportError(thread.describeFailure(err))
+		// a host function called from go raised the error, and no handler stands between.
+		failure := thread.describeFailure(err)
+		thread.giveValue(failure)
+		return destination, thread.exportError(failure)
 	}
 	start, count, err := thread.run(depth)
 	if err != nil {
