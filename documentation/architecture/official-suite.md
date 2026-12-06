@@ -23,12 +23,18 @@ machine with three things changed: a relative name is a file in a directory made
 the terminal, and `os.exit` is withheld. `files.lua` writes to `/dev/full`, a device of Linux that has no room
 for anything; the runner supplies one, so the file finishes on any system.
 
-Eight files are not run: the driver, the tests of the standalone interpreter, of the C API and of the C
-allocator, two that need gigabytes, and two that are modules.
+Seven files are not run: the driver, the tests of the C API and of the C allocator, two that need gigabytes,
+and two that are modules.
+
+`main.lua` tests the standalone interpreter, which it starts some seventy times from a shell. It is run by the
+[`lua` command](command.md) and not by this runner: `TestTheReferencesTestsOfItsInterpreter` in `cmd/lua`
+builds the command and has it run the file, without the suite's switches. Two of its tests are struck: one
+loads a C module, and one loads a chunk that another process dumped.
 
 ## Record
 
-**All 26 files finish**, three of them with one assertion struck: `attrib.lua`, `big.lua`, `bitwise.lua`,
+**All 26 files finish** here, and `main.lua` under the command. Three of the 26 have one assertion struck.
+The 26 are `attrib.lua`, `big.lua`, `bitwise.lua`,
 `calls.lua`, `closure.lua`, `code.lua`, `constructs.lua`, `coroutine.lua`, `cstack.lua`, `db.lua`,
 `errors.lua`, `events.lua`, `files.lua`, `gc.lua`, `gengc.lua`, `goto.lua`, `literals.lua`, `locals.lua`,
 `math.lua`, `nextvar.lua`, `pm.lua`, `sort.lua`, `strings.lua`, `tpack.lua`, `utf8.lua`, and `vararg.lua`.

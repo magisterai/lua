@@ -12,6 +12,11 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   frames by default against about a million for a small function there. Metamethods that recurse report
   `stack overflow` at that depth, where C Lua reports `C stack overflow` near 200.
 - **Integer `for` loop accuracy and other semantics** are covered by conformance tests; no gap is known.
+- **The order of a traversal** is unspecified in Lua, and differs from C Lua's for integer keys stored out of
+  order: after `t[3], t[2], t[1] = true, true, true`, `pairs` gives 1, 2, 3 there and 1, 3, 2 here. C Lua moves
+  such keys to the array part when its hash part fills, and visits the array part first; here they stay where
+  they were stored until [the table is repartitioned](documentation/architecture/table-partitioning.md). A
+  table filled in order, and a constructor, are visited in order in both.
 
 ## Standard libraries
 
@@ -21,14 +26,16 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 - **math**: the trigonometric, exponential, and logarithm functions are Go's and may differ from a C library's
   in the last bit.
 - **os**, **io**: complete over what a host gives them; see
-  [the design note](documentation/architecture/io-os-libraries.md#differences-from-c-lua). `os.exit` cannot
-  close the state, `os.setlocale` knows the C locale only, and `os.clock` of the local system is time passed,
+  [the design note](documentation/architecture/io-os-libraries.md#differences-from-c-lua). `os.setlocale`
+  knows the C locale only, and `os.clock` of the local system is time passed,
   not processor time, on Windows. The commands of `io.popen` and `os.execute` need `/bin/sh`.
-- **debug**: no interactive `debug.debug`. The few places where a listing of locals or of lines differs from
-  C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
+- **debug**: `debug.debug` reads the keyboard, so the library leaves it out and the [`lua`
+  command](README.md#the-lua-command) supplies it. The few places where a listing of locals or of lines differs
+  from C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).
 - **package**: no C modules. `package.cpath` is searched and a file found there is an error, and
   `package.loadlib` says there are none. `require`, `loadfile` and `dofile` read a file through a function the
-  host supplies, and without one `require` finds only what is preloaded.
+  host supplies, and without one `require` finds only what is preloaded. Standard input, which `loadfile` and
+  `dofile` read when given no name, is asked of that function under the empty name.
 
 ## Base library
 
@@ -49,9 +56,6 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   `C stack overflow`. A chain of operators that group to the right, `a .. b .. c` or `a ^ b ^ c`, is nesting;
   one that groups to the left, or a chain of field accesses, is as long as the program likes, up to 65,536
   links.
-- **A message handler for a host.** An error that reaches the host has its
-  [stack](documentation/architecture/tracebacks.md), but the host has no handler of its own to set, which
-  would run where the error was raised and could read the variables there. It calls `xpcall` for that.
 
 ## Embedding
 
@@ -61,7 +65,28 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   shell alone: what the shell started lives on.
 - **A host function that yields cannot go on afterwards.** `CallContext.Yield` is the function's last act,
   and what the resume passes are its results. C Lua's `lua_yieldk` names a function to continue in.
+- **A context that raises** does not interrupt a host function that works for long, as an interrupt does
+  not reach a C function in C Lua: the error is raised when the function returns to the script.
+- **Machines with 32-bit integers.** The runtime compiles for them and has never been run on one.
 - **The module path** in `go.mod` (`magisterai/lua`) does not match the repository name (`lua-go`).
+
+## The `lua` command
+
+The [command](README.md#the-lua-command) does what C Lua's `lua` does for 77 command lines and for the tests
+of `main.lua` in C Lua's suite, with these differences:
+
+- **No line editor.** The prompt reads lines as they come, with no editing and no history. C Lua loads the
+  readline library for that when it can; `LUA_READLINELIB` is answered with the warning C Lua gives for a
+  library it cannot load.
+- **The version line** names this implementation, and the usage text goes on to the command's own options.
+- **Standard output** that is not a terminal is buffered by the command, and written out by `print`, by
+  `io.flush` and at the end, as a C program's is. `io.stdout:setvbuf` does not change that.
+- **A second interrupt** ends the command with status 130. In C Lua it is the signal that ends the process,
+  which a shell reports in a different way.
+- **Whether an input is a terminal** is judged by its being a character device other than the null device,
+  which is what the standard library can tell.
+- **Two tests of `main.lua` are struck**: one loads a C module, and one loads a chunk that another process
+  dumped.
 
 ## Performance
 

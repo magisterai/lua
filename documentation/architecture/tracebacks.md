@@ -67,9 +67,12 @@ line for line on the scripts compared, with these differences.
   script, so nothing to compare with.
 - **An error of a `__close` handler** that runs because an uncaught error is leaving shows the calls that
   failed below the handler. In C Lua they are gone by then. Under a protected call they are hidden, as there.
-- **A host has no message handler of its own.** A handler can do more than take a traceback: it runs where the
-  error was raised and can look at the variables there. A host that needs that calls the script's function
-  through `xpcall` with a host function for the handler.
+- **A host function has a message handler of its own**, for the call it makes with
+  `CallContext.CallHandled`. A handler can do more than take a traceback: it runs where the error was raised
+  and can look at the variables there. It is called for an error that no protected call above the host
+  function's call catches, as the handler of `lua_pcall` is, and it adds no function to the stack: the
+  [`lua` command](command.md) runs every chunk under one. A call from outside any host function,
+  `State.Call`, has none.
 
 ## Verification
 

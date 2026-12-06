@@ -102,9 +102,13 @@ in `System.Location`, which is UTC when the host names none.
 
 ## Differences from C Lua
 
-- **`os.exit` cannot close the state.** Its second argument is accepted and does nothing more: files are
-  flushed either way, and a state cannot be closed from inside a call. An `Exit` of the host's that returns
-  leaves the script running.
+- **`os.exit` closes the state when its second argument asks**, through `CallContext.CloseState`: the script
+  stops there and nothing catches that, the variables the main thread holds to be closed are closed with no
+  error, every finalizer runs, and then the host's `Exit` is called. A coroutine's variables are not closed,
+  as in C Lua. Without the argument `Exit` is called at once, and an `Exit` of the host's that returns leaves
+  the script running.
+- **A pipe is closed as `pclose` closes it**: what the command has not yet said is left unread, so a command
+  that goes on writing is ended by that, and one that never ends is not waited for.
 - **`os.setlocale` knows the C locale only**, under the names `C`, `POSIX` and the empty string. Any other
   returns nil, and nothing depends on a locale.
 - **`os.clock` of `LocalSystem` is the processor time of the host's process**, as C's `clock` is, on Unix

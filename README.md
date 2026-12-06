@@ -22,9 +22,9 @@ workloads.
 
 This runtime addresses the three requirements:
 
-- The runtime conforms to C Lua 5.5.1. It passes all 26 files of the C Lua test suite that test the language
-  and the standard libraries. It gives the same result as C Lua for 2,397 comparison chunks. See
-  [Conformance](#conformance).
+- The runtime conforms to C Lua 5.5.1. It passes all 27 files of the C Lua test suite that test the language,
+  the standard libraries and the standalone interpreter. It gives the same result as C Lua for 2,419
+  comparison chunks. See [Conformance](#conformance).
 - The runtime is fast. The median time is 1.9 times the time of C Lua 5.5.1 in 30 workloads. The median
   time is approximately one fifth of the time of the two Go implementations. A workload that has run before
   allocates no memory in 28 of the 30 workloads. See [Performance](#performance).
@@ -41,21 +41,25 @@ the authors of Lua. The language is specified in the
 
 ### The C Lua test suite
 
-The authors of Lua publish the test suite that they use for C Lua. The runtime passes all 26 files of the
-suite that test the language and the standard libraries.
+The authors of Lua publish the test suite that they use for C Lua. The runtime passes all 27 files of the
+suite that test the language, the standard libraries and the standalone interpreter.
 
-- The other eight files of the suite are not tests of the language. They test the standalone interpreter,
-  the C API and the C allocator, need gigabytes of memory, or are the driver and two modules that other
-  files load.
-- Three of the 26 files have one assertion removed. Each removed assertion checks that two equal strings are
-  different objects. In this runtime, equal strings are the same object.
+- The file `main.lua` tests the standalone interpreter. It runs in the [`lua` command](#the-lua-command) of
+  this project. Two of its tests are removed. One test loads a C module. One test loads a function that a
+  different process dumped.
+- The other seven files of the suite are not tests of the language. They test the C API and the C allocator,
+  need gigabytes of memory, or are the driver and two modules that other files load.
+- Three of the other 26 files have one assertion removed. Each removed assertion checks that two equal
+  strings are different objects. In this runtime, equal strings are the same object.
 - The suite runs with its own `_port` and `_soft` switches. The switches omit the tests that depend on the
   platform and the tests that run for a long time.
 
 ### Comparison with C Lua
 
-- The tests run 2,397 chunks in this runtime and compare each result with the result from C Lua. The results
+- The tests run 2,419 chunks in this runtime and compare each result with the result from C Lua. The results
   must be the same. If C Lua raises an error, the error message and the position must be the same.
+- The tests run 77 command lines in the `lua` command and compare the output, the error output and the exit
+  status with the `lua` program of C Lua.
 - The repository stores the C Lua results, so each test run makes the comparison.
 - An error message names the same variable as C Lua. A line hook gets the same lines as C Lua.
 - The project fuzzes the libraries. One fuzz target computes the math functions a second time in Go. One
@@ -80,43 +84,43 @@ microseconds for one call of the workload. Each time is the median of nine sampl
 
 | Workload | This runtime | C Lua 5.5.1 | Times C | GopherLua | Shopify go-lua |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Numeric | 12.2 | 7.7 | 1.59 | 96.2 | 109.4 |
-| Array | 18.4 | 10.3 | 1.79 | 125.2 | 138.8 |
-| Field | 19.4 | 10.2 | 1.90 | 152.1 | 175.9 |
-| LuaCall | 76.2 | 31.2 | 2.44 | 306.4 | 298.7 |
-| HostCall | 69.8 | 29.8 | 2.34 | 284.7 | 208.1 |
-| WhileLoop | 18.3 | 13.4 | 1.37 | 91.1 | 103.5 |
-| Float | 17.4 | 5.7 | 3.05 | 95.9 | 110.7 |
-| Branches | 31.8 | 16.8 | 1.89 | 359.0 | 407.0 |
-| ArrayWrite | 29.6 | 17.3 | 1.71 | 222.3 | 224.2 |
-| HashMiss | 40.7 | 22.5 | 1.81 | 191.9 | 173.9 |
-| Sparse | 26.5 | 13.3 | 1.99 | 167.7 | 255.5 |
-| GenericFor | 35.7 | 38.1 | 0.94 | 370.6 | 204.9 |
-| ClosureCall | 82.4 | 36.8 | 2.24 | 323.4 | 307.1 |
-| MethodCall | 133.1 | 69.1 | 1.93 | 563.0 | 685.8 |
-| TailCall | 2.3 | 1.1 | 2.12 | 4.1 | 4.7 |
-| Varargs | 134.1 | 64.7 | 2.07 | 475.7 | 465.7 |
-| MultipleResults | 89.1 | 42.8 | 2.08 | 381.3 | 369.4 |
-| StringCompare | 32.6 | 43.3 | 0.75 | 169.9 | 139.1 |
-| ProtectedSuccess | 164.4 | 97.2 | 1.69 | 605.8 | 859.2 |
-| ProtectedFailure | 27.1 | 16.6 | 1.63 | 459.0 | n/a |
-| HostReentry | 202.1 | 78.2 | 2.58 | 565.6 | 669.9 |
-| StringMethod | 108.6 | 49.2 | 2.21 | 418.8 | 393.8 |
-| StringByte | 135.0 | 67.8 | 1.99 | 654.5 | 663.1 |
-| StringSub | 201.5 | 100.9 | 2.00 | 908.8 | 993.9 |
-| StringFormat | 74.0 | 132.2 | 0.56 | 755.8 | 356.9 |
-| StringFind | 208.5 | 120.8 | 1.73 | 1125.1 | n/a |
-| StringMatch | 134.7 | 78.1 | 1.72 | 991.7 | n/a |
-| StringGsub | 195.4 | 128.3 | 1.52 | 1015.3 | n/a |
-| StringGmatch | 337.8 | 177.0 | 1.91 | 975.9 | n/a |
-| StringUpper | 69.2 | 72.0 | 0.96 | 196.7 | 210.3 |
+| Numeric | 12.3 | 7.7 | 1.59 | 95.4 | 107.5 |
+| Array | 19.5 | 10.3 | 1.89 | 124.6 | 138.4 |
+| Field | 19.5 | 10.3 | 1.90 | 145.0 | 174.4 |
+| LuaCall | 76.3 | 31.3 | 2.44 | 310.3 | 294.9 |
+| HostCall | 70.2 | 29.7 | 2.37 | 285.9 | 208.2 |
+| WhileLoop | 17.8 | 13.5 | 1.32 | 91.2 | 108.0 |
+| Float | 17.5 | 5.7 | 3.05 | 95.3 | 109.3 |
+| Branches | 32.5 | 16.9 | 1.92 | 379.3 | 414.4 |
+| ArrayWrite | 29.8 | 17.4 | 1.71 | 217.4 | 226.8 |
+| HashMiss | 40.1 | 23.5 | 1.71 | 190.0 | 173.0 |
+| Sparse | 27.2 | 13.3 | 2.04 | 166.2 | 248.1 |
+| GenericFor | 35.9 | 38.1 | 0.94 | 375.0 | 201.4 |
+| ClosureCall | 83.4 | 36.9 | 2.26 | 334.2 | 312.1 |
+| MethodCall | 131.5 | 71.0 | 1.85 | 559.8 | 683.4 |
+| TailCall | 2.3 | 1.1 | 2.11 | 4.1 | 4.7 |
+| Varargs | 135.7 | 64.8 | 2.09 | 468.6 | 473.5 |
+| MultipleResults | 89.5 | 42.9 | 2.08 | 390.6 | 375.4 |
+| StringCompare | 31.8 | 42.8 | 0.74 | 166.2 | 137.9 |
+| ProtectedSuccess | 166.4 | 97.1 | 1.71 | 653.8 | 856.8 |
+| ProtectedFailure | 27.1 | 17.0 | 1.60 | 456.8 | n/a |
+| HostReentry | 202.8 | 82.6 | 2.45 | 570.3 | 667.5 |
+| StringMethod | 108.7 | 48.6 | 2.24 | 425.6 | 393.8 |
+| StringByte | 134.1 | 66.1 | 2.03 | 622.1 | 667.1 |
+| StringSub | 201.3 | 102.2 | 1.97 | 921.9 | 984.2 |
+| StringFormat | 75.5 | 130.7 | 0.58 | 789.2 | 396.5 |
+| StringFind | 211.5 | 125.2 | 1.69 | 1143.3 | n/a |
+| StringMatch | 137.8 | 78.1 | 1.76 | 1013.4 | n/a |
+| StringGsub | 191.3 | 128.8 | 1.49 | 1032.9 | n/a |
+| StringGmatch | 337.3 | 175.8 | 1.92 | 979.7 | n/a |
+| StringUpper | 68.6 | 72.3 | 0.95 | 194.3 | 205.0 |
 
-- The median time of this runtime is 1.89 times the time of C Lua. The range is 0.56 to 3.05.
+- The median time of this runtime is 1.89 times the time of C Lua. The range is 0.58 to 3.05.
 - The runtime is faster than C Lua in four workloads: StringFormat, StringCompare, GenericFor and
   StringUpper.
 - GopherLua takes 1.8 to 17 times as long as this runtime. The median is 4.9 times.
 - Shopify go-lua takes 2.0 to 13 times as long as this runtime in the 25 workloads that it can run. The
-  median is 4.9 times.
+  median is 5.0 times.
 
 The [performance notes](performance/README.md) give the method and the raw records. The
 [four-engine comparison](tools/reference/README.md) gives the procedure to run the comparison. The project
@@ -183,7 +187,7 @@ lua.Traceback(err)                       // stack traceback: ... tool.lua:3: in 
 
 ### Embedding notes
 
-- The runtime is a Go library. The project has no command-line interpreter.
+- The runtime is a Go library. The [`lua` command](#the-lua-command) runs scripts from a terminal.
 - Use `Compile(name, source)` and `State.Load`, or use `State.LoadWithEnvironment` to supply an environment.
   The file `example_test.go` shows the complete sequence.
 - `Program.Listing()` prints the instructions of a compiled chunk. The opcode constructors are not public
@@ -204,6 +208,11 @@ lua.Traceback(err)                       // stack traceback: ... tool.lua:3: in 
   [calls and error ownership](documentation/architecture/continuations.md).
 - `lua.Traceback` returns the stack of the script at the error. See
   [tracebacks](documentation/architecture/tracebacks.md).
+- `CallContext.CallHandled` makes a call with a message handler. The handler runs at the position of the
+  error, before the stack unwinds, as the handler of `xpcall` does.
+- `lua.Raising` marks a context. If a marked context ends, the script gets an error that it can catch, and
+  the call continues.
+- `CallContext.CloseState` closes the state from a host function. The function `os.exit` uses it.
 
 ## A controlled environment
 
@@ -262,6 +271,51 @@ If a script reads from a file that has no data yet, the read blocks until the fi
 not interrupt the read. See [contexts](documentation/architecture/contexts.md) and
 [the io and os libraries](documentation/architecture/io-os-libraries.md).
 
+## The `lua` command
+
+The directory `cmd/lua` contains a command that runs Lua scripts from a terminal. The command accepts the
+options of the `lua` program of C Lua and prints the same messages.
+
+```sh
+go build -o lua ./cmd/lua
+./lua script.lua first second
+./lua -e 'print(_VERSION)'
+./lua -i
+```
+
+- The command reads the variables `LUA_INIT`, `LUA_PATH` and `LUA_CPATH`, and it sets the table `arg`.
+- The command has the prompt of C Lua, with `_PROMPT` and `_PROMPT2`.
+- An error message has a traceback. The exit status is the exit status of C Lua.
+- An interrupt from the keyboard raises the error `interrupted!` in the script. A second interrupt stops
+  the command.
+- The function `os.exit` closes the state if its second argument is true. The variables to close and the
+  finalizers run before the command stops.
+
+The command has options that C Lua does not have. Each of these options starts with two hyphens. C Lua
+refuses an argument of that form, so a command line for C Lua has the same result here.
+
+| Option | Effect |
+| --- | --- |
+| `--timeout=5s` | The script stops after this time. |
+| `--instructions=n` | The script stops after `n` instructions. |
+| `--memory=64m` | The script stops if it uses more memory than this. |
+| `--libraries=base,string` | The script gets only the libraries in the list. |
+| `--parse` | The command checks the syntax of the scripts and runs nothing. |
+| `--list` | The command prints the instructions of the scripts and runs nothing. |
+
+A script cannot catch a stop from the first three options. The command prints the reason and the traceback,
+and the exit status is 1.
+
+```sh
+./lua --timeout=2s --memory=64m --libraries=base,string,table,math tool.lua
+```
+
+The command has these differences from the `lua` program of C Lua:
+
+- The line that `-v` prints names this implementation.
+- The prompt has no line editor and no history.
+- The command does not load C modules.
+
 ## Layout
 
 The repository has these packages:
@@ -275,6 +329,7 @@ The repository has these packages:
 - `internal/bytecode` defines the instructions, verifies a compiled program and prints a listing.
 - `internal/conformance` contains the code that the tests of `lua` and `library` share to compare results
   with C Lua.
+- `cmd/lua` is the `lua` command. It uses only the exported interface of `lua` and `library`.
 
 The packages `internal/syntax`, `internal/compiler` and `internal/bytecode` do not import the runtime.
 [Where to start reading](documentation/architecture/README.md#where-to-start-reading) lists the files by
@@ -312,14 +367,16 @@ go test -run '^$' -bench . -benchmem -count 9 -cpu 1 . ./library
 
 ### Run the comparison with C Lua
 
-An optional test runs the comparison chunks in a C Lua 5.5 interpreter that you select:
+An optional test runs the comparison chunks and the command lines in a C Lua 5.5 interpreter that you
+select:
 
 ```sh
-LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v . ./library
+LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v . ./library ./cmd/lua
 ```
 
-The standard test suite does not need the interpreter. The repository stores the C Lua results for the 2,397
-chunks in the `testdata/conformance.json` file of the root package and of `library`.
+The standard test suite does not need the interpreter. The repository stores the C Lua results for the 2,419
+chunks in the `testdata/conformance.json` file of the root package and of `library`. It stores the results
+for the command lines in `cmd/lua/testdata/commands.json`.
 
 An optional [four-engine comparison](tools/reference/README.md) compiles the same workloads in this runtime,
 C Lua, GopherLua and Shopify go-lua. The comparison is a separate Go module, so the other engines

@@ -6,6 +6,9 @@ kernel comparisons remain below, with their original methodology. None establish
 
 ## Conformance work
 
+The latest record is of [the `lua` command and what it asked of the runtime](command.md): nothing a script
+runs is slower, and one check had to be written where it does not move the code after it.
+
 The current [results](conformance.md) measure the 31 revisions that brought the debug library, the io and os
 libraries, contexts, tracebacks and the reference's lines, none of which had been measured. The interpreter's
 programs are as fast or faster, and array writes 19% faster. Compiling is 14 to 17% slower and an error that

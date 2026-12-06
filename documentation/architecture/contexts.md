@@ -79,6 +79,17 @@ furthest out decides how far the error goes. The error is of the kind that nothi
 call has not returned. When the call returns, to the host or to the host function that made it, the thread is
 no longer interrupted and the error is like any other.
 
+## A context that raises
+
+`lua.Raising(ctx)` marks a context for the one call it is given to. When it is done the call does not end.
+An error is raised in the script instead, once, before the next instruction of a Lua function: its message is
+the cause the context was cancelled with, after the position, and a protected call catches it as any other.
+A script that is interrupted this way can clean up and go on, which is what C Lua's `lua` does for an
+interrupt from the keyboard and what the [`lua` command](command.md) uses it for.
+
+A host function that works for long is not interrupted, as a C function is not there: the error is raised
+when it returns to the script. A context made from a marked one is not marked.
+
 ## What is not covered
 
 - **A read from a file waits.** A script blocked in `io.read` of standard input, or of a file that has
