@@ -387,3 +387,10 @@ are not dependencies of this library. The comparison records the workloads that 
 
 The directory `refrences/` holds the downloaded reference material and the conversion tools. Git ignores the
 directory. No test requires the directory.
+
+## License
+
+The project has the MIT license. The file [LICENSE](LICENSE) contains the text.
+
+Lua also has the MIT license. The `lua` command follows the standalone interpreter of C Lua, and the tests
+store results from C Lua. The file [NOTICE](NOTICE) contains the copyright notice of Lua.
