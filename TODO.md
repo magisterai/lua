@@ -81,8 +81,8 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - **Metamethods that are functions** cost about three times C's: `__index`, `__add`, `__lt`, and `__call`
   handlers at 29 to 45 ns against 9 to 15. An instruction's rule fails, and the fallback finds and enters the
   handler; the remaining cost is in that detour.
-- **A chain of concatenations** is one instruction, as in C Lua: three values take 2.1 times C's time where
-  they took 2.7, and eight 1.3 times for 4.0. Two values written on one line are 1.8 times C's.
+- **Concatenation** of two or three short values takes 1.5 times C's time, and of four 1.3 times; eight
+  values, and a line built of pieces with numbers in it, take what they take C.
 - **The interpreter's speed depends on how its one function is laid out.** A case more in its switch, or an
   argument more to a call in it, has made an unrelated loop 5% slower, and a case more in the function a
   call returns through a method call 16%, in one binary and not another; see
@@ -103,8 +103,7 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - `gmatch` allocates four times for each loop it starts, once for the subject and pattern its function
   captures as the reference's does.
 - Concatenation with `..` is not charged to the instruction budget by length, unlike the string library.
-- No benchmark exercises bitwise operators, `goto`, to-be-closed variables, finalizers, `load`, or the table
-  and math libraries, and the revision that added those two libraries has not been fuzzed.
+- No benchmark exercises bitwise operators, `goto`, to-be-closed variables, finalizers, or `load`.
 - Collector pauses are measured by driving the collector directly, not inside running programs.
 
 ## Code structure
@@ -130,9 +129,9 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   hottest code in the runtime, so it waits for a measured change.
 - The collector's `mark` repeats the switch that `markOf` holds, pending a measurement of calling it instead.
 - The compiler emits a final return that nothing reaches. `Program.Listing` shows it.
-- A table made by a constructor has room for its list items and none for its fields with keys, which C Lua
-  also counts. Constructing a list of three items takes 1.1 times what it takes C Lua, one of thirty-two 2.7
-  times, and a record with two keys 1.8 times; none of this is in the benchmark suite.
+- **Table constructors**: a list of three items is built in 0.9 times C's time, of eight in 1.1 and of
+  thirty-two in 1.6; a record with two keys takes 1.7 times C's, and `{...}` twice. None of this is in the
+  benchmark suite, only in a script that times itself.
 
 ## Limits that are deliberate
 

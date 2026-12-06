@@ -66,7 +66,13 @@ results.
 - Of 28 rules deliberately broken, 26 make a test fail. Two turned out to protect nothing and were removed: a
   root for the table being unpacked, which is an argument of every metamethod called, and marking the sort's
   scratch slots as in use, which the frame already covers.
-- This revision has not been fuzzed or benchmarked.
+- `fuzz_test.go` has three targets, each run for five minutes, seven to twelve million inputs, without a
+  failure:
+  the math functions computed a second time in Go, which must agree in value, type and the sign of a zero;
+  a list worked on by the table functions and, step for step, a Go slice; and the functions of the table,
+  math and utf8 libraries given arguments of every type, which must end in a result, an error or a limit.
+  The first corrected the model and not the library: `math.modf` gives an integer where the integral part
+  has one, as in C Lua 5.5.
 
 ## Differences from C Lua
 

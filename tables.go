@@ -71,12 +71,21 @@ func (state *State) NewTableWithCapacity(arrayCapacity, entryCapacity int) (Valu
 }
 
 func (state *State) newTable(arrayCapacity int) Value {
+	return state.newTableWithRoom(arrayCapacity, 0)
+}
+
+// newTableWithRoom makes a table with an array part of arrayCapacity and room for so many keys
+// outside it, which a constructor's fields with keys then fill without the table being rebuilt.
+func (state *State) newTableWithRoom(arrayCapacity, entryCapacity int) Value {
 	table := tableObject{}
 	if arrayCapacity != 0 {
 		table.array = make([]Value, arrayCapacity)
 		// a search for a border begins in the middle of a table made with room, as the
 		// reference's does: with holes in it, that decides which border is found.
 		table.lengthHint = uint32(min(arrayCapacity/2, math.MaxUint32))
+	}
+	if entryCapacity != 0 {
+		table.entries = makeTableEntries(hashCapacity(entryCapacity), 0)
 	}
 	state.charge(tableOverheadBytes + table.footprint())
 	value := state.tables.allocate(table, TableKind, state.owner)

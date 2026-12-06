@@ -1,6 +1,10 @@
 package lua
 
-import "math"
+import (
+	"math"
+
+	"magisterai/lua/internal/bytecode"
+)
 
 type collectionPhase uint8
 
@@ -466,12 +470,13 @@ func (thread *executionThread) pacedClosure(enclosing Value, routine, base int) 
 }
 
 //go:noinline
-func (thread *executionThread) pacedTable(listItems int) (Value, error) {
+func (thread *executionThread) pacedTable(room int) (Value, error) {
 	thread.pace()
 	if thread.finalizersDue() {
 		return Nil(), errFinalize
 	}
-	return thread.newTable(listItems), thread.memoryError()
+	listItems, keys := bytecode.TableRoom(room)
+	return thread.newTableWithRoom(listItems, keys), thread.memoryError()
 }
 
 //go:noinline

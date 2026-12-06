@@ -45,3 +45,26 @@ const (
 )
 const CompareInvert = 4
 const CompareConstant = 8
+
+// a CreateTable says in sixteen bits how much room its table is made with. a constructor of
+// list items alone says how many, up to 32,767. one with fields that have keys says both, with
+// the top bit set: up to 127 keys in the seven bits below it, and up to 255 list items.
+const tableRoomKeyed = 1 << 15
+
+// EncodeTableRoom is the operand of a CreateTable for a constructor of so many list items and
+// fields with keys. counts past what it can say are said as less, or the keys not at all: the
+// table then grows as it is filled.
+func EncodeTableRoom(listItems, keys int) uint16 {
+	if keys == 0 || listItems > 255 {
+		return uint16(min(listItems, tableRoomKeyed-1))
+	}
+	return uint16(tableRoomKeyed | min(keys, 127)<<8 | listItems)
+}
+
+// TableRoom reads what EncodeTableRoom wrote.
+func TableRoom(room int) (listItems, keys int) {
+	if room&tableRoomKeyed == 0 {
+		return room, 0
+	}
+	return room & 0xff, room >> 8 & 0x7f
+}

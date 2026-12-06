@@ -8,6 +8,15 @@ import (
 )
 
 var metamethodCases = []sourceCase{
+	{"constructors", `local text = ""
+		for round = 1, 30 do
+			local list = {{round}, {round + 1}, "s" .. round, {x = round, y = {round}, round, round * 2},
+				{[round] = "k", n = round, "a", "b", {}}, round, nil, {round, {round, {round}}}}
+			local record = {name = "n" .. round, value = {round}, nested = {deep = {round}}, 1, 2, 3}
+			text = text .. #list .. list[1][1] .. list[3] .. list[4].y[1] .. list[4][2] .. list[5].n .. #list[5] ..
+				list[8][2][2][1] .. record.name .. record.value[1] .. record.nested.deep[1] .. #record .. ";"
+		end
+		return text`, nil},
 	{"concatenation chain", `local made = 0
 		local function object(name)
 			made = made + 1

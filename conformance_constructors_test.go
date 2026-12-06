@@ -73,6 +73,18 @@ func init() {
 			return first, second, t[1], t[2], type(t[3]), t[4], t[5], #t`,
 		`local t = {{}, {"kept"}, collectgarbage() and {}, {{}}, (collectgarbage("step") or true) and "s", {}}
 			return #t, type(t[1]), t[2][1], type(t[3]), type(t[4][1]), t[5], type(t[6])`,
+		// fields with keys beside list items, and more of either than the table is made with room for.
+		`local record = {name = "n", 1, value = 2, 2, [3] = "three", 3, [10] = "ten", last = true, 4}
+			local count, sum = 0, 0
+			for key, value in pairs(record) do count = count + 1 if type(value) == "number" then sum = sum + value end end
+			return #record, record[3], record[4], record[10], record.name, record.value, record.last, count, sum`,
+		build + `local many = "return {"
+			for index = 1, 200 do many = many .. "k" .. index .. " = " .. index .. ", " end
+			local record = load(many .. "1, 2, 3}")()
+			local count, sum = 0, 0
+			for key, value in pairs(record) do count, sum = count + 1, sum + value end
+			local long = build(300, "x = 1, y = 2")()
+			return count, sum, #record, record.k1, record.k200, #long, long.x, long.y, long[300]`,
 		// what a constructor has stored is not left in a register to be kept alive.
 		`local weak = setmetatable({{}, {}, {}}, {__mode = "v"})
 			local kept = {weak[2]}

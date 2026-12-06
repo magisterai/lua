@@ -336,15 +336,20 @@ func (compiler *functionCompiler) table(table *syntax.Table, destination int) {
 	if table.Before.Line != 0 {
 		created = placed(at, table.Before)
 	}
-	// the table is made with room for its list items, as many as the instruction can say.
-	listed := 0
+	// the table is made with room for its list items and its fields with keys, as many as the
+	// instruction can say.
+	listed, keyed := 0, 0
 	for index, field := range table.Fields {
-		if field.Key == nil && !(index == len(table.Fields)-1 && multipleResults(field.Value)) {
+		switch {
+		case field.Key != nil:
+			keyed++
+		case index != len(table.Fields)-1 || !multipleResults(field.Value):
 			listed++
 		}
 	}
 	compiler.ensure(destination+1, at)
-	compiler.emit(bytecode.EncodeIndexed(bytecode.CreateTable, uint8(destination), uint16(min(listed, 65535))), created)
+	compiler.emit(bytecode.EncodeIndexed(bytecode.CreateTable, uint8(destination),
+		bytecode.EncodeTableRoom(listed, keyed)), created)
 	first := compiler.next
 	// a constructor with list items keeps the key of the next one to store in a register, and
 	// the items that wait above it. one whose only list item is a call or the varargs needs

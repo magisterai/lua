@@ -57,6 +57,19 @@ func TestChunksRoundTrip(test *testing.T) {
 	}
 }
 
+// the room a table is made with is read as it was written, and never as more.
+func TestTableRoomRoundTrip(test *testing.T) {
+	for _, sizes := range [][4]int{
+		{0, 0, 0, 0}, {3, 0, 3, 0}, {0, 2, 0, 2}, {4, 5, 4, 5}, {255, 127, 255, 127}, {255, 400, 255, 127},
+		{256, 3, 256, 0}, {32767, 0, 32767, 0}, {70000, 0, 32767, 0}, {70000, 9, 32767, 0},
+	} {
+		listItems, keys := bytecode.TableRoom(int(bytecode.EncodeTableRoom(sizes[0], sizes[1])))
+		if listItems != sizes[2] || keys != sizes[3] {
+			test.Errorf("room for %d items and %d keys is read as %d and %d", sizes[0], sizes[1], listItems, keys)
+		}
+	}
+}
+
 // a string that several routines name is written once, and read back in each.
 func TestAChunkWritesEachStringOnce(test *testing.T) {
 	program, err := compiler.Compile("chunk.lua", `local function first() return sharedglobal.sharedfield end

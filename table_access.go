@@ -234,6 +234,20 @@ func (thread *executionThread) setList(tableValue Value, first, count int) error
 }
 
 func (thread *executionThread) storeList(tableValue Value, first, count, key int) error {
+	// a table made with room has an array part the items go straight into.
+	if tableValue.Kind() != TableKind {
+		return ErrTableExpected
+	}
+	if table := &thread.tables.at(tableValue.index()).value; key > 0 && key-1+count <= len(table.array) {
+		if thread.marking {
+			for _, value := range thread.stack[first : first+count] {
+				thread.barrier(value)
+			}
+		}
+		copy(table.array[key-1:], thread.stack[first:first+count])
+		clear(thread.stack[first : first+count])
+		return nil
+	}
 	for index := 0; index < count; index++ {
 		if err := thread.rawSet(tableValue, Integer(int64(key+index)), thread.stack[first+index]); err != nil {
 			return err

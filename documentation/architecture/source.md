@@ -153,8 +153,10 @@ Source benchmarks intentionally measure the emitted instructions rather than sub
 
 ## Table constructors
 
-A constructor makes its table with room for the list items it writes out, evaluates them into consecutive
-registers, and stores them with one instruction: `SetList` for fifty at a time and for those left when the
+A constructor makes its table with room for the list items and the fields with keys it writes out, as many as
+the sixteen bits of the instruction say (32,767 list items, or 255 with up to 127 keys), evaluates the list
+items into consecutive registers, and stores them with one instruction, straight into the array part when the
+table has the room: `SetList` for fifty at a time and for those left when the
 brace closes, as in the reference, and `SetListAll` when the list ends in a call or `...`, whose values follow
 the items that wait. The register below the items holds the key of the first, and the instruction moves it on,
 so a list of any length needs no constant for a key: a list of more than 65,536 items did not compile while
@@ -190,6 +192,11 @@ this code; see [the measurements](../../performance/conformance.md#two-instructi
 Copying the operands is also what the reference's lines require: in a concatenation of locals written over
 several lines, a hook is given the line of each, as C Lua gives them. An error names the variable a value
 was copied from, as before.
+
+**A short result is built on the stack.** A string of up to 128 bytes is put together in a buffer there, with
+numbers written straight into it, and looked up among the strings that exist before memory is asked for: a
+string made of pieces is very often one that exists, and then nothing is allocated. A longer one is built
+once, in the memory it keeps.
 
 `concatenation_test.go` runs a chain with handlers that make garbage under 327 limits of memory and under
 budgets of instructions from one up, and each run ends with the limit's error or the chain's result. Leaving

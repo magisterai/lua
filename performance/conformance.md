@@ -182,6 +182,42 @@ which had them faster than `c9f55dc` did, and are where they were at `c9f55dc`.
 
 These are a script timing itself, as for the constructors.
 
+## Short strings on the stack, and tables with room
+
+Two later revisions were measured against the build before them, [the suite](conformance-speed-paired.json)
+and [the four engines](conformance-speed-reference.jsonl): a concatenation whose result is short is built on
+the stack and looked up before memory is asked for, and a constructor's table is made with room for its keys
+too and takes its list items in one copy.
+
+| Three million of | Before | After | C Lua 5.5.1 |
+| --- | ---: | ---: | ---: |
+| `a .. b` | 90 ms | 71 ms | 49 ms |
+| `a .. b .. c` | 123 ms | 94 ms | 63 ms |
+| `a .. b .. c .. d` | 140 ms | 101 ms | 75 ms |
+
+| | Before | After | C Lua 5.5.1 |
+| --- | ---: | ---: | ---: |
+| Eight values joined, two million times | 144 ms | 107 ms | 107 ms |
+| `"item" .. i .. "/" .. i`, two million times | 230 ms | 199 ms | 301 ms |
+| A line of twelve pieces, a million times | 201 ms | 136 ms | 144 ms |
+| A table of three items, two million times | 81 ms | 67 ms | 77 ms |
+| A table of eight items, a million times | 73 ms | 51 ms | 45 ms |
+| A table of thirty-two items, 300,000 times | 66 ms | 40 ms | 25 ms |
+| A record of two keys and two items, a million times | 110 ms | 104 ms | 62 ms |
+| `{...}` of three values, two million times | 194 ms | 193 ms | 97 ms |
+
+**The first form of the change made one thing twice as slow.** A long string with a number appended, which
+is how `Lifecycle/LongStrings` builds its strings, was put together in the buffer on the stack, which then
+grew on the heap, and copied once more to become a string: 388 allocations for 160, and 33.6 µs for 17.4. A
+result too long for the buffer is now built once at its own size, and a long string with something appended
+is joined before anything else is looked at. That benchmark takes what it took, with 132 allocations for 160.
+
+Of the suite's 112 benchmarks, 86 are within 3% of the build before and 100 within 5%; none of those outside
+is a program the changes touch, and the suite's own check of time passes. The median against C Lua is 1.89
+in this record, for 1.85 in the one before: the times of this runtime are within 2% of that record's in 21
+of the 30 workloads, and the reference's own are within 1% of theirs in 17. The generic loop's new lines, a
+revision between the two, cost nothing: [103 of 112](conformance-loops-paired.json) within 3%.
+
 ## Against C Lua
 
 The [four-engine comparison](conformance-reference.jsonl) was run again, nine samples of each of the 30 shared
