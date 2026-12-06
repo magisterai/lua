@@ -67,7 +67,8 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   and what the resume passes are its results. C Lua's `lua_yieldk` names a function to continue in.
 - **A context that raises** does not interrupt a host function that works for long, as an interrupt does
   not reach a C function in C Lua: the error is raised when the function returns to the script.
-- **Machines with 32-bit integers.** The runtime compiles for them and has never been run on one.
+- **Machines with 32-bit integers.** The tests pass on Linux for the 386 on every push. The runtime compiles
+  for 32-bit ARM, where they have not been run.
 - **The module path** in `go.mod` (`magisterai/lua`) does not match the repository name (`lua-go`).
 
 ## The `lua` command
