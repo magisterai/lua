@@ -241,3 +241,16 @@ func (state *State) stoppedAt(err error) error {
 	stopped := &stoppedError{cause: located.Cause, trace: state.stopped}
 	return &SourceError{Location: located.Location, Cause: stopped}
 }
+
+// leavesFunction says that an error which stops a thread between two instructions ends the
+// function it stopped in: a limit or a context that ends the call, or the error a context
+// raises. it is a function of its own, and here, for the sake of the code that comes before it:
+// written out where it is used, it made method calls a fifth slower by moving what follows.
+//
+//go:noinline
+func leavesFunction(err error) bool {
+	if _, raised := err.(*contextRaise); raised {
+		return true
+	}
+	return executionInterrupted(err)
+}

@@ -79,6 +79,16 @@ type State struct {
 	spareWatch *contextWatch
 	// stopped is the stack at which an error nothing catches stopped the call in progress.
 	stopped *stackTrace
+	// shutdown is set once a function has asked for the state to be closed, and is what to do
+	// when it has been.
+	shutdown func()
+	// hostHandler is the message handler a host function gave the call it is making,
+	// handlerThread the thread the function runs in, and handlerDepth how many frames that
+	// thread had then. they are here and not in the thread, which the fields of a state that
+	// the interpreter reads come after: a thread that grows moves them.
+	hostHandler   Value
+	handlerThread *executionThread
+	handlerDepth  int
 }
 
 func NewState() *State {

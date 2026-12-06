@@ -149,7 +149,12 @@ func (thread *executionThread) handle(failure *executionFailure) (*executionFail
 
 // messageHandler finds the handler an error raised now belongs to.
 func (thread *executionThread) messageHandler() (Value, bool) {
-	position := thread.protectedFrame(max(thread.finalizing-1, thread.abandoned, 0))
+	floor := max(thread.finalizing-1, thread.abandoned, 0)
+	position := thread.protectedFrame(floor)
+	// a host function's call is the nearer protected call when none stands above its frames.
+	if thread.handlerThread == thread && thread.handlerDepth >= floor && thread.handlerDepth > position {
+		return thread.hostHandler, true
+	}
 	if position < 0 || thread.frames[position].continuation != continuationHandledWaiting {
 		return Nil(), false
 	}

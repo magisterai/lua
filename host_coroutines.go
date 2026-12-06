@@ -69,6 +69,7 @@ func (state *State) Resume(coroutine Value, arguments, destination []Value) (res
 		if thread.memoryError() != nil || thread.swollen {
 			thread.shedStack()
 		}
+		state.finishShutdown()
 	}()
 	thread.resizeStack(top + len(arguments))
 	copy(thread.stack[top:], arguments)
@@ -130,6 +131,7 @@ func (state *State) CloseCoroutine(coroutine Value) error {
 		thread.dropRoots(roots)
 		thread.executing = false
 		thread.settle()
+		state.finishShutdown()
 	}()
 	failure, err := thread.closeCoroutine(object, object.stopped())
 	if err != nil {

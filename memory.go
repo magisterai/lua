@@ -101,7 +101,7 @@ func (function *functionObject) footprint() int {
 //go:noinline
 func (thread *executionThread) exhaustion() error {
 	err := thread.spent()
-	if err != errResume && executionInterrupted(err) {
+	if err != errResume && leavesFunction(err) {
 		if frame := &thread.frames[len(thread.frames)-1]; frame.routine != nil {
 			frame.instruction++
 		}

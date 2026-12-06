@@ -189,3 +189,18 @@ func (thread *executionThread) callClose(value Value, failure *executionFailure)
 		value: replaced, cause: raised.cause, handled: raised.handled, trace: raised.trace,
 	}, nil
 }
+
+// closeForShutdown runs the __close handlers of the variables the main thread holds at or above
+// a stack index, for a state that a function asked to be closed. the frames are left where the
+// request stopped them and the handlers run above them, innermost first and with no error, as
+// lua_close runs them. the variables of a coroutine are not closed, as there. it is called as
+// the request passes each call from go, which is about to discard what it holds.
+func (thread *executionThread) closeForShutdown(level int) {
+	if thread != &thread.State.thread || len(thread.closing) == 0 {
+		return
+	}
+	interrupted, boundary, abandoned := thread.interrupted, thread.boundary, thread.abandoned
+	thread.interrupted, thread.boundary, thread.abandoned = nil, len(thread.frames), len(thread.frames)
+	_, _ = thread.closeOnError(level, &executionFailure{absent: true})
+	thread.interrupted, thread.boundary, thread.abandoned = interrupted, boundary, abandoned
+}

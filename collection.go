@@ -84,6 +84,7 @@ func (state *State) Collect() (CollectionStats, error) {
 	if state.collection.running {
 		return CollectionStats{}, ErrCollectionActive
 	}
+	defer state.finishShutdown()
 	// handlers an automatic cycle queued run first: they were found first. an interruption they
 	// cause stops the surrounding execution when the callback that asked for this returns.
 	_ = state.thread.runQueuedFinalizers()
@@ -121,7 +122,8 @@ func (state *State) runFinalizers(pending []finalization, stats *CollectionStats
 		if entry, found := state.registrationOf(finalizer.value); found {
 			*entry.callback, *entry.scripted = nil, false
 		}
-		if err := finalizer.callback(state, finalizer.value); err != nil {
+		// a handler that asks for the state to be closed is stopped by that, which is no warning.
+		if err := finalizer.callback(state, finalizer.value); err != nil && !errors.Is(err, ErrClosedState) {
 			stats.Warnings = append(stats.Warnings, err)
 		}
 		stats.Finalized++
@@ -141,11 +143,24 @@ func (state *State) Close() (CollectionStats, error) {
 	stats := state.collection.deferred
 	state.collection.deferred = CollectionStats{}
 	state.runFinalizers(state.pendingFinalizers(true), &stats)
+	finished := state.shutdown
 	// nothing of a closed state is read again but its identity, which keeps its values foreign
 	// to every other state.
 	*state = State{owner: state.owner, closed: true}
 	state.thread.State, state.current = state, &state.thread
+	if finished != nil {
+		finished()
+	}
 	return stats, nil
+}
+
+// finishShutdown closes a state that a function asked to be closed, once the call the host made
+// is over and nothing of the script is running.
+func (state *State) finishShutdown() {
+	if state.shutdown == nil || state.closed || state.thread.executing || state.collection.running {
+		return
+	}
+	_, _ = state.Close()
 }
 
 type collector struct {

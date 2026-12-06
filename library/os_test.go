@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"runtime"
 	"strings"
@@ -79,6 +80,30 @@ func TestExitWritesWhatFilesHold(test *testing.T) {
 		os.exit(0)`, IO(Files{Open: files.open}), OS(system))
 	if atExit != "the last line" {
 		test.Fatalf("at exit the file held %q", atExit)
+	}
+}
+
+// os.exit closes the state first when its second argument asks: the variables to be closed,
+// then every finalizer, the files among them, and only then does the host end the program.
+func TestExitClosesTheStateWhenAsked(test *testing.T) {
+	files := &memoryFiles{contents: map[string][]byte{}}
+	var exits []int
+	var atExit string
+	system := System{Exit: func(code int) { exits, atExit = append(exits, code), string(files.contents["log"]) }}
+	state := newState(test)
+	environment, err := state.NewEnvironment(lua.Base, IO(Files{Open: files.open}), OS(system))
+	if err != nil {
+		test.Fatal(err)
+	}
+	_, err = runIn(test, state, environment, `local log = io.open("log", "w")
+		setmetatable({}, {__gc = function() log:write("finalized.") end})
+		local held <close> = setmetatable({}, {__close = function(_, problem)
+			log:write("closed ", tostring(problem), ".")
+		end})
+		pcall(os.exit, 3, true)
+		log:write("not reached.")`)
+	if !errors.Is(err, lua.ErrClosedState) || len(exits) != 1 || exits[0] != 3 || atExit != "closed nil.finalized." {
+		test.Fatalf("exits %v with the file holding %q: %v", exits, atExit, err)
 	}
 }
 

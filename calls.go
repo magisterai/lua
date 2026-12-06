@@ -195,6 +195,9 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 			if thread.memoryError() != nil || thread.swollen {
 				thread.shedStack()
 			}
+			if thread.shutdown != nil {
+				thread.State.finishShutdown()
+			}
 		}
 	}()
 	thread.resizeStack(top + len(arguments))
@@ -218,6 +221,9 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 	}
 	start, count, err := thread.run(depth)
 	if err != nil {
+		if thread.shutdown != nil {
+			thread.closeForShutdown(top)
+		}
 		return destination, thread.exportError(err)
 	}
 	return append(destination, thread.stack[start:start+count]...), nil

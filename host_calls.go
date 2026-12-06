@@ -68,6 +68,28 @@ func (call CallContext) Raise(value Value) error {
 	return &raisedError{value: value, state: call.thread.State}
 }
 
+// CloseState closes the state from inside a call, as a C function that calls lua_close does,
+// and is how os.exit closes a state before the process ends. The function returns the error
+// CloseState returns and does nothing after it. The script stops there and no protected call
+// catches that. The variables the main thread holds to be closed are closed, with no error.
+// When the call the host made is over, every finalizer runs, the state is closed and finished
+// is called. If finished returns, the host's call returns an error that matches ErrClosedState.
+//
+// From a finalizer that runs because the host is closing the state, the finalizers that are
+// left run and finished is called when Close is done. When more than one function asks, the
+// finished of the last one is called.
+func (call CallContext) CloseState(finished func()) error {
+	if !call.active() {
+		return ErrInactiveCallContext
+	}
+	if finished == nil {
+		finished = func() {}
+	}
+	// a function that asks while the state is being closed for another is the one obeyed.
+	call.thread.State.shutdown = finished
+	return ErrClosedState
+}
+
 func (thread *executionThread) invokeHost(position int) (int, error) {
 	previous, rootBase := thread.activeHost, len(thread.hostRoots)
 	thread.nextHost++

@@ -90,6 +90,10 @@ func (thread *executionThread) sliceSpent() error {
 		thread.armSlice()
 		return err
 	}
+	if err := thread.contextRaised(); err != nil {
+		thread.armSlice()
+		return err
+	}
 	if hook := &thread.hook; hook.mask == 0 || hook.running {
 		thread.armSlice()
 		return errResume

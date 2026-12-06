@@ -216,6 +216,10 @@ func (system System) exit(call lua.CallContext) (int, error) {
 	}
 	// what the io library's files still hold is written, as a C program's exit writes it.
 	flushOpenFiles(call.State())
+	if call.Argument(1).Truth() {
+		// the state is closed first: the variables to be closed, and then every finalizer.
+		return 0, call.CloseState(func() { system.Exit(code) })
+	}
 	system.Exit(code)
 	return 0, nil
 }
