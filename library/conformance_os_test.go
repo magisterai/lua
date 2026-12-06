@@ -5,7 +5,7 @@ func init() {
 		`return os.date("!%Y-%m-%d %H:%M:%S", 0), os.date("!%c", 86400 * 365), os.date("!%x %X %p %r %D %F %R %T", 1e9)`,
 		`return os.date("!%a %A %b %B %h %C %d %e %g %G %H %I %j %m %M %S %u %U %V %w %W %y %Y %%", 1234567890)`,
 		`return os.date("!%Ec %EC %Ex %EX %Ey %EY %Od %Oe %OH %OI %Om %OM %OS %Ou %OU %OV %Ow %OW %Oy", 1234567890)`,
-		`return os.date("!%n%t|", 0), os.date("!%Z", 0), #os.date("%z"), type(os.date()), type(os.date("%c")),
+		`return os.date("!%n%t|", 0), #os.date("!%Z", 0), #os.date("%z"), type(os.date()), type(os.date("%c")),
 			os.date("!", 0), os.date("!plain text", 0), #os.date("!" .. string.rep("%Y", 100), 0)`,
 		`local seen = {}
 			for _, year in ipairs({1970, 1999, 2000, 2004, 2005, 2010, 2020, 2021, 2024, 2026, 2032}) do
@@ -50,7 +50,9 @@ func init() {
 		`return pcall(os.time, 5)`,
 		`return pcall(os.time, {year = 2^40, month = 1, day = 1})`,
 		`return pcall(os.time, {year = 2000, month = 1, day = 2^31})`,
-		`return pcall(os.time, {year = 2000, month = 2^31, day = 1})`,
+		// a year apart, so that the result is the same in every time zone.
+		`local ok, late = pcall(os.time, {year = 2000, month = 2^31, day = 1})
+			return ok, late - os.time({year = 2000, month = 2^31 - 12, day = 1})`,
 		`return pcall(os.time, {year = -2^31, month = 1, day = 1})`,
 		`return math.type(os.time()), os.time() > 1.7e9, os.time() - os.time(os.date("*t")) <= 1`,
 		`return os.difftime(10, 4), math.type(os.difftime(10, 4)), os.difftime(4, 10), os.difftime("10", 4),

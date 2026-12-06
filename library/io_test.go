@@ -344,7 +344,11 @@ func TestClosingAPipeDoesNotWaitForWhatIsUnread(test *testing.T) {
 	}()
 	select {
 	case got := <-finished:
-		expect(test, got, "y", "nil", "signal")
+		// a shell that waits for the command, as that of Linux does, ends with a status of its
+		// own for the signal that ended the command.
+		if len(got) != 3 || got[0] != "y" || got[1] != "nil" || got[2] != "signal" && got[2] != "exit" {
+			test.Fatalf("a pipe closed under a command that goes on writing: %q", got)
+		}
 	case <-time.After(30 * time.Second):
 		test.Fatal("closing the pipe of a command that never stops writing did not return")
 	}

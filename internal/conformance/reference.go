@@ -21,6 +21,7 @@ local function encode(value)
   local kind=type(value)
   if kind=="number" then
     if math.type(value)=="integer" then return "integer:"..string.format("%d",value) end
+    if value~=value then return "float:nan" end
     value=string.pack(">d",value)
     kind="float"
   end
@@ -59,8 +60,15 @@ func (results *Results) String(value string) {
 	fmt.Fprintf(&results.text, "string:%s\n", hex.EncodeToString([]byte(value)))
 }
 
-// Float writes the eight bytes of the number, so that every bit of a result is compared.
+// Float writes the eight bytes of the number, so that every bit of a result is compared. A
+// number that is not one is written as that alone: its sign and the rest of its bits are the
+// processor's and the C compiler's, and C Lua itself gives 0.0 // 0.0 a different sign on
+// different machines.
 func (results *Results) Float(value float64) {
+	if math.IsNaN(value) {
+		results.text.WriteString("float:nan\n")
+		return
+	}
 	fmt.Fprintf(&results.text, "float:%016x\n", math.Float64bits(value))
 }
 

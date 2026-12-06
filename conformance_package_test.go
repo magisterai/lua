@@ -25,7 +25,8 @@ func init() {
 			local e, f = package.searchpath("a-b", "?;?", "-", "+")
 			local g, h = package.searchpath("x", "")
 			return a, b, c, d, e, f, g, h`,
-		`return pcall(package.searchpath)`,
+		// one argument is wrong and not two: which of two a C compiler looks at first is its own choice.
+		`return pcall(package.searchpath, nil, "?")`,
 		`return pcall(package.searchpath, "a")`,
 		`return pcall(package.searchpath, {}, "a")`,
 		`return package.loadlib("a", "b")`,
