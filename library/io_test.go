@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"magisterai/lua"
 )
@@ -319,5 +320,32 @@ func TestCommandsAreTheHosts(test *testing.T) {
 		"nil", "the command was lost", "0", "nil", "unknown: No such file or directory", "2")
 	if commands["sink"].written.String() != "into the command" || len(asked) != 6 {
 		test.Fatalf("the command was written %q; asked for %q", commands["sink"].written.String(), asked)
+	}
+}
+
+// a pipe is closed with what its command has not yet said left unread: a command that never
+// stops writing is ended by that, and closing does not wait for it.
+func TestClosingAPipeDoesNotWaitForWhatIsUnread(test *testing.T) {
+	state := newState(test)
+	environment, err := state.NewEnvironment(lua.Base, IO(quietFiles()))
+	if err != nil {
+		test.Fatal(err)
+	}
+	finished := make(chan []string, 1)
+	go func() {
+		values, err := runIn(test, state, environment, `local pipe = io.popen("yes")
+			local line = pipe:read("l")
+			local closed, how = pipe:close()
+			return line, closed, how`)
+		if err != nil {
+			test.Error(err)
+		}
+		finished <- described(state, values)
+	}()
+	select {
+	case got := <-finished:
+		expect(test, got, "y", "nil", "signal")
+	case <-time.After(30 * time.Second):
+		test.Fatal("closing the pipe of a command that never stops writing did not return")
 	}
 }

@@ -110,9 +110,10 @@ func (process *localProcess) Close() error {
 	if process.input != nil {
 		return process.input.Close()
 	}
-	// what the command still has to say is read, so that it is not stopped by a full pipe.
-	_, _ = io.Copy(io.Discard, process.output)
-	return nil
+	// the pipe is closed with whatever the command has not yet said left unread, as pclose
+	// closes it: a command that goes on writing is stopped by that, and one that never ends is
+	// not waited for.
+	return process.output.Close()
 }
 
 func (process *localProcess) Wait() (Exit, error) { return exitOf(process.command.Wait()) }
