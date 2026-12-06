@@ -27,7 +27,8 @@ const noDynamicLibraries = "dynamic libraries not enabled; check your Lua instal
 // given a name, for require each name that package.path makes of a module's, and returns the
 // file's contents or an error when there is no such file. os.ReadFile is one, and so is a
 // function over an embedded file system. With a nil read, require finds only what
-// package.preload and package.loaded hold.
+// package.preload and package.loaded hold. loadfile and dofile read standard input when they are
+// given no name, and ask read for it under the empty name.
 //
 // There are no C modules: a file found on package.cpath cannot be loaded, and package.loadlib
 // reports that.
@@ -237,7 +238,7 @@ func (files moduleFiles) searcher(call CallContext) (int, error) {
 	if filename == "" {
 		return call.ReturnString(missing)
 	}
-	function, failure, err := call.loadFileContents(contents, filename, "bt", call.Captured(1))
+	function, failure, err := call.loadFileContents(contents, "@"+filename, "bt", call.Captured(1))
 	if err != nil {
 		return 0, err
 	}
@@ -253,7 +254,7 @@ func (files moduleFiles) searcher(call CallContext) (int, error) {
 
 // loadFileContents makes a function of what a file holds, as the reference loads a file: a first
 // line that begins with '#' is not Lua, and is skipped so that a script can name its interpreter.
-func (call CallContext) loadFileContents(contents []byte, filename, mode string, environment Value) (Value, string,
+func (call CallContext) loadFileContents(contents []byte, chunkName, mode string, environment Value) (Value, string,
 	error) {
 	if len(contents) > maximumLoadedSource {
 		return Nil(), "chunk exceeds the source size limit", nil
@@ -267,27 +268,35 @@ func (call CallContext) loadFileContents(contents []byte, filename, mode string,
 			source = "\n" + rest
 		}
 	}
-	return call.loadChunk(source, "@"+filename, mode, environment)
+	return call.loadChunk(source, chunkName, mode, environment)
 }
 
-// readFile is loadfile and dofile reading a file through the host. failure is the reference's
-// message for a file that cannot be read.
-func (files moduleFiles) readFile(filename string) (contents []byte, failure string) {
+// readFile is loadfile and dofile reading a file through the host, and saying what chunk name
+// it has. with no name the file is standard input, as in the reference, which the host is asked
+// for under the empty name. failure is the reference's message for a file that cannot be read.
+func (files moduleFiles) readFile(name Value, filename string) (contents []byte, chunkName, failure string) {
+	standardInput := name.Kind() == NilKind
 	reason := "No such file or directory"
 	if files.read != nil {
 		contents, err := files.read(filename)
+		if err == nil && standardInput {
+			return contents, "=stdin", ""
+		}
 		if err == nil {
-			return contents, ""
+			return contents, "@" + filename, ""
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
 			reason = err.Error()
 		}
 	}
-	return nil, "cannot open " + filename + ": " + reason
+	if standardInput {
+		return nil, "", "cannot read stdin"
+	}
+	return nil, "", "cannot open " + filename + ": " + reason
 }
 
 func (files moduleFiles) loadFile(call CallContext) (int, error) {
-	filename, err := call.StringArgument(0)
+	filename, err := call.OptionalString(0, "")
 	if err != nil {
 		return 0, err
 	}
@@ -302,10 +311,10 @@ func (files moduleFiles) loadFile(call CallContext) (int, error) {
 	if call.argumentCount >= 3 {
 		environment = call.Argument(2)
 	}
-	contents, failure := files.readFile(filename)
+	contents, chunkName, failure := files.readFile(call.Argument(0), filename)
 	var function Value
 	if failure == "" {
-		if function, failure, err = call.loadFileContents(contents, filename, mode, environment); err != nil {
+		if function, failure, err = call.loadFileContents(contents, chunkName, mode, environment); err != nil {
 			return 0, err
 		}
 	}
@@ -320,14 +329,14 @@ func (files moduleFiles) loadFile(call CallContext) (int, error) {
 }
 
 func (files moduleFiles) doFile(call CallContext) (int, error) {
-	filename, err := call.StringArgument(0)
+	filename, err := call.OptionalString(0, "")
 	if err != nil {
 		return 0, err
 	}
-	contents, failure := files.readFile(filename)
+	contents, chunkName, failure := files.readFile(call.Argument(0), filename)
 	var function Value
 	if failure == "" {
-		if function, failure, err = call.loadFileContents(contents, filename, "bt", call.Captured(1)); err != nil {
+		if function, failure, err = call.loadFileContents(contents, chunkName, "bt", call.Captured(1)); err != nil {
 			return 0, err
 		}
 	}

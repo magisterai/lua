@@ -197,6 +197,38 @@ func TestFilesOfLuaAreReadThroughTheHost(test *testing.T) {
 	}
 }
 
+// with no name, loadfile and dofile read standard input, which the host is asked for under the
+// empty name. a host that has none to give is answered in the reference's words.
+func TestStandardInputIsAFileTheHostNames(test *testing.T) {
+	source := &modules{read: map[string]int{}, files: map[string]string{
+		"": "return debug.getinfo(1, 'S').source, ...",
+	}}
+	state, environment := newEnvironment(test, lua.Base, lua.Debug, lua.Package(source.open))
+	results, err := runHostSource(test, state, environment,
+		`return dofile(), select(2, loadfile()("passed")), select("#", loadfile(nil, "t")())`)
+	if err != nil {
+		test.Fatal(err)
+	}
+	texts := func(values []lua.Value) string {
+		joined := make([]string, len(values))
+		for index, value := range values {
+			joined[index], _ = state.ToText(value)
+		}
+		return strings.Join(joined, "|")
+	}
+	if actual := texts(results); actual != "=stdin|passed|1" {
+		test.Fatalf("standard input as a file: %q", actual)
+	}
+	state, environment = newEnvironment(test, lua.Base, lua.Package(nil))
+	results, err = runHostSource(test, state, environment, `return select(2, loadfile()), select(2, pcall(dofile))`)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if actual := texts(results); actual != "cannot read stdin|cannot read stdin" {
+		test.Fatalf("standard input a host does not give: %q", actual)
+	}
+}
+
 // the registry is one table for the whole of a state, which a library reaches from any
 // environment and a script reaches through the debug library.
 func TestTheRegistryIsTheStates(test *testing.T) {
