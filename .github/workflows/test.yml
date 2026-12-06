@@ -1,0 +1,78 @@
+# the tests of every push and pull request. the first job is what a contributor runs before a
+# commit. the others are what one machine cannot do alone: C Lua built from source to compare
+# with, a build for each other system, and a run on a machine with 32-bit integers.
+name: test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: format
+        run: test -z "$(gofmt -l .)"
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test ./...
+      - name: test with the race detector
+        run: go test -race ./...
+
+  # the comparison chunks, the command lines and C Lua's own test suite, against C Lua 5.5.1
+  # built from the revision the reference index records.
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: lua/lua
+          ref: 7579fc9d7ed90240487251dfb69168f8e64e9294
+          path: refrences/lua-c
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: build C Lua
+        run: cc -O2 -DLUA_USE_POSIX -o "$RUNNER_TEMP/lua" refrences/lua-c/onelua.c -lm
+      - name: test against C Lua
+        run: LUA_REFERENCE="$RUNNER_TEMP/lua" go test ./...
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: build and vet for other systems
+        run: |
+          for target in windows/amd64 linux/arm64 linux/386 linux/arm js/wasm; do
+            echo "$target"
+            GOOS=${target%/*} GOARCH=${target#*/} go build ./...
+            GOOS=${target%/*} GOARCH=${target#*/} go vet ./...
+          done
+
+  # the runtime had never run where an int is 32 bits wide.
+  narrow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: test with 32-bit integers
+        run: GOARCH=386 go test ./...
