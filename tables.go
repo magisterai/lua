@@ -82,7 +82,7 @@ func (state *State) newTableWithRoom(arrayCapacity, entryCapacity int) Value {
 		table.array = make([]Value, arrayCapacity)
 		// a search for a border begins in the middle of a table made with room, as the
 		// reference's does: with holes in it, that decides which border is found.
-		table.lengthHint = uint32(min(arrayCapacity/2, math.MaxUint32))
+		table.lengthHint = uint32(min(uint64(arrayCapacity/2), math.MaxUint32))
 	}
 	if entryCapacity != 0 {
 		table.entries = makeTableEntries(hashCapacity(entryCapacity), 0)

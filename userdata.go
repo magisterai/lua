@@ -43,7 +43,7 @@ func (state *State) NewUserdata(value any, bytes, userValues int) (Value, error)
 	if state.closed {
 		return Nil(), ErrClosedState
 	}
-	if bytes < 0 || bytes > maximumUserdataBytes {
+	if bytes < 0 || uint64(bytes) > maximumUserdataBytes {
 		return Nil(), errors.New("userdata size outside the limit")
 	}
 	if userValues < 0 || userValues > maximumUserValues {

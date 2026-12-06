@@ -210,7 +210,7 @@ func TestHostFunctionsChargeAndHold(test *testing.T) {
 				lua.Integer(int64(call.Mark()-mark)))
 		},
 		"exhaust": func(call lua.CallContext) (int, error) { return 0, call.Spend(call.Budget() + 1) },
-		"reserve": func(call lua.CallContext) (int, error) { return 0, call.Reserve(1 << 40) },
+		"reserve": func(call lua.CallContext) (int, error) { return 0, call.Reserve(1 << 30) },
 	})
 	results, err := runHostSource(test, state, environment, `return work()`)
 	if err != nil {
@@ -329,7 +329,7 @@ func TestValueConversions(test *testing.T) {
 	if lua.Integer(5).Identity() != 0 || table.Identity() == 0 || table.Identity() == second.Identity() {
 		test.Fatal("identities do not tell objects apart")
 	}
-	if _, err := state.NewTableWithCapacity(0, 1<<31); !errors.Is(err, lua.ErrTooLarge) {
+	if _, err := state.NewTableWithCapacity(0, 1<<30+1); !errors.Is(err, lua.ErrTooLarge) {
 		test.Fatalf("a table too large for any state: %v", err)
 	}
 	// two fresh states give their first string the same handle bits; only the owner differs.
