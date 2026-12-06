@@ -344,7 +344,7 @@ func (system System) date(call lua.CallContext) (int, error) {
 	if len(format) != 0 && format[0] == '!' {
 		moment, format = moment.UTC(), format[1:]
 	}
-	if year := moment.Year(); year < math.MinInt32+1900 || year > math.MaxInt32 {
+	if _, offset := moment.Zone(); !representable(moment.Unix() + int64(offset)) {
 		return 0, call.RaiseString("date result cannot be represented in this installation")
 	}
 	if format == "*t" {

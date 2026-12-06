@@ -1,6 +1,7 @@
 package library
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -133,3 +134,15 @@ func appendDate(text []byte, conversion byte, moment time.Time) []byte {
 	}
 	return text
 }
+
+// the first and the last second of the years a C program's date can hold, whose year is an int
+// of 32 bits counted from 1900.
+var (
+	earliestDate = time.Date(math.MinInt32+1900, time.January, 1, 0, 0, 0, 0, time.UTC).Unix()
+	latestDate   = time.Date(math.MaxInt32, time.December, 31, 23, 59, 59, 0, time.UTC).Unix()
+)
+
+// representable says that a time, in seconds as a clock in its zone shows them, is in a year
+// that a date can hold. the year itself cannot be asked: it is an int, which on a machine where
+// that is 32 bits wide comes back as some other year and not as one out of range.
+func representable(seconds int64) bool { return seconds >= earliestDate && seconds <= latestDate }
