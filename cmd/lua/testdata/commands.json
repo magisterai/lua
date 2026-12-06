@@ -1,0 +1,387 @@
+{
+	"E with more": {
+		"output": "",
+		"errors": "lua: unrecognized option '-Ex'\nusage: lua [options] [script [args]]\nAvailable options are:\n  -e stat   execute string 'stat'\n  -i        enter interactive mode after executing 'script'\n  -l mod    require library 'mod' into global 'mod'\n  -l g=mod  require library 'mod' into global 'g'\n  -v        show version information\n  -E        ignore environment variables\n  -W        turn warnings on\n  --        stop handling options\n  -         stop handling options and execute stdin\n",
+		"status": 1
+	},
+	"a file named -": {
+		"output": "",
+		"errors": "lua: cannot open -: No such file or directory\n",
+		"status": 1
+	},
+	"a finalizer that fails warns": {
+		"output": "",
+		"errors": "Lua warning: error in __gc ((command line):1: in a finalizer)\n",
+		"status": 0
+	},
+	"a first line for the shell": {
+		"output": "line\t2\n",
+		"errors": "",
+		"status": 0
+	},
+	"a library that is not there": {
+		"output": "",
+		"errors": "lua: module 'absent' not found:\n\tno field package.preload['absent']\n\tno file './absent.lua'\n\tno file '/usr/local/lib/lua/5.5/absent.so'\n\tno file '/usr/local/lib/lua/5.5/loadall.so'\n\tno file './absent.so'\nstack traceback:\n\t[C]: in function 'require'\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"a library with a version": {
+		"output": "",
+		"errors": "lua: module 'module-v2' not found:\n\tno field package.preload['module-v2']\n\tno file './module-v2.lua'\n\tno file '/usr/local/lib/lua/5.5/module-v2.so'\n\tno file '/usr/local/lib/lua/5.5/loadall.so'\n\tno file './module-v2.so'\nstack traceback:\n\t[C]: in function 'require'\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"a mark of byte order": {
+		"output": "after the mark\n",
+		"errors": "",
+		"status": 0
+	},
+	"a script after --": {
+		"output": "arguments\tx\n",
+		"errors": "lua: fails.lua:1: boom\nstack traceback:\n\t[C]: in global 'error'\n\tfails.lua:1: in local 'fail'\n\tfails.lua:3: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"a script and its arguments": {
+		"output": "arguments\ta\tb\n",
+		"errors": "lua: fails.lua:1: boom\nstack traceback:\n\t[C]: in global 'error'\n\tfails.lua:1: in local 'fail'\n\tfails.lua:3: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"a script that does not compile": {
+		"output": "",
+		"errors": "lua: broken.lua:2: unexpected symbol near '='\n",
+		"status": 1
+	},
+	"a script that is not there": {
+		"output": "",
+		"errors": "lua: cannot open absent.lua: No such file or directory\n",
+		"status": 1
+	},
+	"a statement": {
+		"output": "2\n",
+		"errors": "",
+		"status": 0
+	},
+	"a statement alone reads no input": {
+		"output": "",
+		"errors": "",
+		"status": 0
+	},
+	"a statement that does not compile": {
+		"output": "",
+		"errors": "lua: (command line):1: syntax error near \u003ceof\u003e\n",
+		"status": 1
+	},
+	"a traceback asked for": {
+		"output": "here\nstack traceback:\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"errors": "",
+		"status": 0
+	},
+	"an error after one caught": {
+		"output": "false\thandled x\n",
+		"errors": "lua: (command line):1: after\nstack traceback:\n\t[C]: in global 'error'\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"an error far down": {
+		"output": "",
+		"errors": "lua: (command line):1: bottom\nstack traceback:\n\t[C]: in global 'error'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t...\t(skipping 12 levels)\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in upvalue 'deep'\n\t(command line):1: in local 'deep'\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"an error in a coroutine": {
+		"output": "",
+		"errors": "lua: (command line):1: (command line):1: inside\nstack traceback:\n\t[C]: in ?\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"an error of the runtime": {
+		"output": "",
+		"errors": "lua: (command line):1: attempt to index a nil value (local 't')\nstack traceback:\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"an error under a function called from C": {
+		"output": "",
+		"errors": "lua: (command line):1: in sort\nstack traceback:\n\t[C]: in global 'error'\n\t(command line):1: in function \u003c(command line):1\u003e\n\t[C]: in field 'sort'\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"an error value described": {
+		"output": "",
+		"errors": "lua: described\n",
+		"status": 1
+	},
+	"an error value described where it was raised": {
+		"output": "",
+		"errors": "lua: 1\n",
+		"status": 1
+	},
+	"an error value that is a table": {
+		"output": "",
+		"errors": "lua: (error object is a table value)\nstack traceback:\n\t[C]: in global 'error'\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"an error with no position": {
+		"output": "",
+		"errors": "lua: plain\nstack traceback:\n\t[C]: in global 'error'\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"an error with no value": {
+		"output": "",
+		"errors": "lua: (error object is a nil value)\nstack traceback:\n\t[C]: in global 'error'\n\t(command line):1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"an option after --": {
+		"output": "",
+		"errors": "lua: cannot open -i: No such file or directory\n",
+		"status": 1
+	},
+	"arg replaced": {
+		"output": "",
+		"errors": "lua: 'arg' is not a table\n",
+		"status": 1
+	},
+	"arg without a script": {
+		"output": "2\tlua\t-e\tprint(#arg, arg[0], arg[1], arg[2], arg[-1])\tnil\n",
+		"errors": "",
+		"status": 0
+	},
+	"arguments read from arg": {
+		"output": "100\n",
+		"errors": "",
+		"status": 0
+	},
+	"e alone": {
+		"output": "",
+		"errors": "lua: '-e' needs argument\nusage: lua [options] [script [args]]\nAvailable options are:\n  -e stat   execute string 'stat'\n  -i        enter interactive mode after executing 'script'\n  -l mod    require library 'mod' into global 'mod'\n  -l g=mod  require library 'mod' into global 'g'\n  -v        show version information\n  -E        ignore environment variables\n  -W        turn warnings on\n  --        stop handling options\n  -         stop handling options and execute stdin\n",
+		"status": 1
+	},
+	"e before an option": {
+		"output": "",
+		"errors": "lua: '-e' needs argument\nusage: lua [options] [script [args]]\nAvailable options are:\n  -e stat   execute string 'stat'\n  -i        enter interactive mode after executing 'script'\n  -l mod    require library 'mod' into global 'mod'\n  -l g=mod  require library 'mod' into global 'g'\n  -v        show version information\n  -E        ignore environment variables\n  -W        turn warnings on\n  --        stop handling options\n  -         stop handling options and execute stdin\n",
+		"status": 1
+	},
+	"exit": {
+		"output": "before\n",
+		"errors": "",
+		"status": 42
+	},
+	"exit from a finalizer at the end": {
+		"output": "first\nlast\n",
+		"errors": "",
+		"status": 4
+	},
+	"exit in a coroutine closes the main thread": {
+		"output": "main\n",
+		"errors": "",
+		"status": 2
+	},
+	"exit leaves variables and finalizers": {
+		"output": "",
+		"errors": "",
+		"status": 3
+	},
+	"exit that closes the state": {
+		"output": "inner\nouter\tnil\n",
+		"errors": "",
+		"status": 3
+	},
+	"exit with false": {
+		"output": "",
+		"errors": "",
+		"status": 1
+	},
+	"exit with true": {
+		"output": "",
+		"errors": "",
+		"status": 0
+	},
+	"finalizers run at the end": {
+		"output": "not endedfinalized\n",
+		"errors": "",
+		"status": 0
+	},
+	"i with more": {
+		"output": "",
+		"errors": "lua: unrecognized option '-iv'\nusage: lua [options] [script [args]]\nAvailable options are:\n  -e stat   execute string 'stat'\n  -i        enter interactive mode after executing 'script'\n  -l mod    require library 'mod' into global 'mod'\n  -l g=mod  require library 'mod' into global 'g'\n  -v        show version information\n  -E        ignore environment variables\n  -W        turn warnings on\n  --        stop handling options\n  -         stop handling options and execute stdin\n",
+		"status": 1
+	},
+	"initialization": {
+		"output": "3.5\narguments\t3.5\n",
+		"errors": "lua: fails.lua:1: boom\nstack traceback:\n\t[C]: in global 'error'\n\tfails.lua:1: in local 'fail'\n\tfails.lua:3: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"initialization fails": {
+		"output": "",
+		"errors": "lua: LUA_INIT:1: in init\nstack traceback:\n\t[C]: in global 'error'\n\tLUA_INIT:1: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"initialization for this version": {
+		"output": "10\n",
+		"errors": "",
+		"status": 0
+	},
+	"initialization from a file": {
+		"output": "1\n",
+		"errors": "",
+		"status": 0
+	},
+	"input as a file to load": {
+		"output": "=stdin\nfunction\n",
+		"errors": "",
+		"status": 0
+	},
+	"input as a file to run": {
+		"output": "ran\n1\t2\ntrue\n",
+		"errors": "",
+		"status": 0
+	},
+	"input shared with io.read": {
+		"output": "",
+		"errors": "lua: stdin:3: syntax error near 'print'\n",
+		"status": 1
+	},
+	"l alone": {
+		"output": "",
+		"errors": "lua: '-l' needs argument\nusage: lua [options] [script [args]]\nAvailable options are:\n  -e stat   execute string 'stat'\n  -i        enter interactive mode after executing 'script'\n  -l mod    require library 'mod' into global 'mod'\n  -l g=mod  require library 'mod' into global 'g'\n  -v        show version information\n  -E        ignore environment variables\n  -W        turn warnings on\n  --        stop handling options\n  -         stop handling options and execute stdin\n",
+		"status": 1
+	},
+	"libraries required": {
+		"output": "loading\tmodule\t./module.lua\n15\t3.1415926535897931\ttrue\n",
+		"errors": "",
+		"status": 0
+	},
+	"no option h": {
+		"output": "",
+		"errors": "lua: unrecognized option '-h'\nusage: lua [options] [script [args]]\nAvailable options are:\n  -e stat   execute string 'stat'\n  -i        enter interactive mode after executing 'script'\n  -l mod    require library 'mod' into global 'mod'\n  -l g=mod  require library 'mod' into global 'g'\n  -v        show version information\n  -E        ignore environment variables\n  -W        turn warnings on\n  --        stop handling options\n  -         stop handling options and execute stdin\n",
+		"status": 1
+	},
+	"output in order": {
+		"output": "ab\nc\nd",
+		"errors": "",
+		"status": 0
+	},
+	"standard input": {
+		"output": "10\n2\n",
+		"errors": "",
+		"status": 0
+	},
+	"standard input fails": {
+		"output": "",
+		"errors": "lua: stdin:1: from input\nstack traceback:\n\t[C]: in global 'error'\n\tstdin:1: in main chunk\n\t[C]: in ?\n",
+		"status": 0
+	},
+	"standard input named": {
+		"output": "-h\t-h\tx\n",
+		"errors": "",
+		"status": 0
+	},
+	"statements share globals": {
+		"output": "2\n",
+		"errors": "",
+		"status": 0
+	},
+	"the debugger": {
+		"output": "went on\n",
+		"errors": "lua_debug\u003e 1000lua_debug\u003e (debug command):1: shown\nlua_debug\u003e (debug command):1: syntax error near 'x'\nlua_debug\u003e ",
+		"status": 0
+	},
+	"the environment ignored": {
+		"output": "/usr/local/share/lua/5.5/?.lua;/usr/local/share/lua/5.5/?/init.lua;/usr/local/lib/lua/5.5/?.lua;/usr/local/lib/lua/5.5/?/init.lua;./?.lua;./?/init.lua\t/home\n",
+		"errors": "",
+		"status": 0
+	},
+	"the paths": {
+		"output": "/usr/local/share/lua/5.5/?.lua;/usr/local/share/lua/5.5/?/init.lua;/usr/local/lib/lua/5.5/?.lua;/usr/local/lib/lua/5.5/?/init.lua;./?.lua;./?/init.lua\n/usr/local/lib/lua/5.5/?.so;/usr/local/lib/lua/5.5/loadall.so;./?.so\n",
+		"errors": "",
+		"status": 0
+	},
+	"the paths for this version": {
+		"output": "v\nc\n",
+		"errors": "",
+		"status": 0
+	},
+	"the paths from the environment": {
+		"output": "x;/usr/local/share/lua/5.5/?.lua;/usr/local/share/lua/5.5/?/init.lua;/usr/local/lib/lua/5.5/?.lua;/usr/local/lib/lua/5.5/?/init.lua;./?.lua;./?/init.lua;y\n/usr/local/lib/lua/5.5/?.so;/usr/local/lib/lua/5.5/loadall.so;./?.so\n",
+		"errors": "",
+		"status": 0
+	},
+	"the prompt": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n\u003e 2\n\u003e \u003e 5\n\u003e \u003e\u003e 5\n\u003e \u003e nil\n\u003e \u003e ab\n\u003e 1\tnil\t3\n\u003e \u003e \u003e\u003e \u003e \n",
+		"errors": "warning: locals do not survive across lines in interactive mode\nstdin:1: raised\nstack traceback:\n\t[C]: in global 'error'\n\tstdin:1: in main chunk\n\t[C]: in ?\nstdin:1: unexpected symbol near '='\nstdin:1: unexpected symbol near \u003ceof\u003e\n",
+		"status": 0
+	},
+	"the prompt after a script": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n\u003e 1\n\u003e \n",
+		"errors": "",
+		"status": 0
+	},
+	"the prompt and errors": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n\u003e \u003e \u003e nil\n\u003e \u003e \n",
+		"errors": "(error object is a table value)\nstack traceback:\n\t[C]: in global 'error'\n\tstdin:1: in main chunk\n\t[C]: in ?\nT\nstdin:1: syntax error near 'x'\n",
+		"status": 0
+	},
+	"the prompt described": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\nmade\u003e 1\nmade\u003e \n",
+		"errors": "",
+		"status": 0
+	},
+	"the prompt set": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\np\u003e c\u003e p\u003e 1\np\u003e \n",
+		"errors": "",
+		"status": 0
+	},
+	"the prompt shares input": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n\u003e taken\n\u003e 42\n\u003e \u003e \n",
+		"errors": "",
+		"status": 0
+	},
+	"the prompt without print": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n\u003e \u003e \n",
+		"errors": "error calling 'print' (attempt to call a nil value)\n",
+		"status": 0
+	},
+	"the table arg": {
+		"output": "0\tfails.lua\tnil\tnil\tprint(#arg, arg[0], arg[1], arg[2], arg[-1])\narguments\n",
+		"errors": "lua: fails.lua:1: boom\nstack traceback:\n\t[C]: in global 'error'\n\tfails.lua:1: in local 'fail'\n\tfails.lua:3: in main chunk\n\t[C]: in ?\n",
+		"status": 1
+	},
+	"the version": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n",
+		"errors": "",
+		"status": 0
+	},
+	"the version alone reads no input": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n",
+		"errors": "",
+		"status": 0
+	},
+	"the version and a statement": {
+		"output": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\nthen\n",
+		"errors": "",
+		"status": 0
+	},
+	"three dashes": {
+		"output": "",
+		"errors": "lua: unrecognized option '---'\nusage: lua [options] [script [args]]\nAvailable options are:\n  -e stat   execute string 'stat'\n  -i        enter interactive mode after executing 'script'\n  -l mod    require library 'mod' into global 'mod'\n  -l g=mod  require library 'mod' into global 'g'\n  -v        show version information\n  -E        ignore environment variables\n  -W        turn warnings on\n  --        stop handling options\n  -         stop handling options and execute stdin\n",
+		"status": 1
+	},
+	"v twice": {
+		"output": "",
+		"errors": "lua: unrecognized option '-vv'\nusage: lua [options] [script [args]]\nAvailable options are:\n  -e stat   execute string 'stat'\n  -i        enter interactive mode after executing 'script'\n  -l mod    require library 'mod' into global 'mod'\n  -l g=mod  require library 'mod' into global 'g'\n  -v        show version information\n  -E        ignore environment variables\n  -W        turn warnings on\n  --        stop handling options\n  -         stop handling options and execute stdin\n",
+		"status": 1
+	},
+	"warnings are off": {
+		"output": "",
+		"errors": "",
+		"status": 0
+	},
+	"warnings turned on": {
+		"output": "",
+		"errors": "Lua warning: ab\nLua warning: d\n",
+		"status": 0
+	},
+	"warnings turned on after": {
+		"output": "",
+		"errors": "Lua warning: late\n",
+		"status": 0
+	},
+	"what a chunk returns is dropped": {
+		"output": "",
+		"errors": "",
+		"status": 0
+	}
+}
