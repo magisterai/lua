@@ -224,14 +224,6 @@ func (thread *executionThread) interrupt(err error) error {
 	if _, located := err.(*SourceError); !located {
 		err = thread.executionError(err)
 	}
-	if _, located := err.(*SourceError); !located && len(thread.frames) != 0 {
-		// a function stopped before its first instruction has run none to name, and stands at
-		// that one: a loop with nothing in it is one instruction.
-		frame := &thread.frames[len(thread.frames)-1]
-		if frame.routine != nil && frame.instruction == 0 && len(frame.routine.Positions) != 0 {
-			err = &SourceError{Location: frame.routine.Location(0), Cause: err}
-		}
-	}
 	thread.interrupted = err
 	return err
 }

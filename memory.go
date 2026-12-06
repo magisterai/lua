@@ -90,9 +90,28 @@ func (function *functionObject) footprint() int {
 	return functionBytes + len(function.upvalues)*captureBytes
 }
 
-// exhaustion names the limit behind a spent budget. stack growth cannot return an error
-// through its inlined caller, so growStack spends the budget instead and execution stops here.
+// exhaustion names the limit behind a spent budget, for a thread that stopped before an
+// instruction. a lua function that is stopped for good, by a limit or a context, is left standing
+// at the instruction it would have run. an error and a traceback place a frame by the
+// instruction before the one it stands at, which is the one that ran last only where nothing
+// jumped: a script stopped at the head of a loop was placed on the line before the loop.
+//
+// it is kept out of line: the interpreter's loop calls it, and is laid out as it was.
+//
+//go:noinline
 func (thread *executionThread) exhaustion() error {
+	err := thread.spent()
+	if err != errResume && executionInterrupted(err) {
+		if frame := &thread.frames[len(thread.frames)-1]; frame.routine != nil {
+			frame.instruction++
+		}
+	}
+	return err
+}
+
+// spent is why the budget is spent. stack growth cannot return an error through its inlined
+// caller, so growStack spends the budget instead and execution stops here.
+func (thread *executionThread) spent() error {
 	if suspended := thread.suspended; suspended != 0 {
 		// the growth has happened and the frame is entered, so every live value is reachable.
 		// if a full collection makes room for it, execution continues where it stopped.

@@ -200,8 +200,8 @@ func TestErrorRecoveryAndHostCollection(test *testing.T) {
 	if err := state.SetLimits(100, 10); err != nil {
 		test.Fatal(err)
 	}
-	if _, err := state.Call(loop, nil, nil); err != ErrInstructionLimit {
-		test.Fatal("instruction limit was not enforced")
+	if _, err := state.Call(loop, nil, nil); !errors.Is(err, ErrInstructionLimit) {
+		test.Fatalf("instruction limit was not enforced: %v", err)
 	}
 	host, err := state.NewHostFunction(func(call CallContext) (int, error) {
 		value := call.Argument(0)

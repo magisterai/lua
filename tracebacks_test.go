@@ -200,6 +200,34 @@ func TestACallThatIsStoppedSaysWhereItWas(test *testing.T) {
 	expectTraceback(test, err, "[C]: in global 'work'", "watched.lua:1: in local 'busy'", "watched.lua:2: in main chunk")
 }
 
+// a script that is stopped between two instructions is placed at the one it would have run, for
+// every budget it can be given: stopped at the head of a loop, where the instruction before is
+// not the one that ran last, it was placed on the line before the loop.
+func TestAStoppedLoopIsPlacedInTheLoop(test *testing.T) {
+	state := lua.NewState()
+	defer state.Close()
+	environment, err := state.NewEnvironment(lua.Base)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for budget := uint64(1); budget <= 64; budget++ {
+		if err := state.SetLimits(budget, 200); err != nil {
+			test.Fatal(err)
+		}
+		_, err := runHostSource(test, state, environment, "local total = 0\nwhile true do\n\ttotal = total + 1\nend")
+		var located *lua.SourceError
+		if !errors.As(err, &located) || !errors.Is(err, lua.ErrInstructionLimit) {
+			test.Fatalf("with %d instructions: %v", budget, err)
+		}
+		if line := located.Location.Line; line != 3 {
+			test.Errorf("with %d instructions the script was placed on line %d: %v", budget, line, err)
+		}
+		if trace := lua.Traceback(err); trace != "stack traceback:\n\thost.lua:3: in main chunk" {
+			test.Errorf("with %d instructions: %s", budget, trace)
+		}
+	}
+}
+
 // a part of a script that a host function stopped has the stack it was stopped at, and that
 // stack is not the one a later stop is given.
 func TestEachStopHasItsOwnStack(test *testing.T) {
