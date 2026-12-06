@@ -1,6 +1,7 @@
 package lua
 
 import (
+	"bytes"
 	"math"
 	"strconv"
 	"strings"
@@ -78,23 +79,31 @@ func parseNumber(text string) (Value, bool) {
 // formatFloat follows lua 5.5: fifteen significant digits unless that loses the value, then
 // seventeen, and a float that would read back as an integer keeps a ".0".
 func formatFloat(number float64) string {
+	var storage [32]byte
+	return string(appendFloat(storage[:0], number))
+}
+
+// appendFloat appends a float as lua writes one: the shortest of fifteen or seventeen digits
+// that reads back as the same number, and never one that could be taken for an integer.
+func appendFloat(text []byte, number float64) []byte {
 	switch {
 	case math.IsInf(number, 1):
-		return "inf"
+		return append(text, "inf"...)
 	case math.IsInf(number, -1):
-		return "-inf"
+		return append(text, "-inf"...)
 	case math.IsNaN(number):
 		if math.Signbit(number) {
-			return "-nan"
+			return append(text, "-nan"...)
 		}
-		return "nan"
+		return append(text, "nan"...)
 	}
-	text := strconv.FormatFloat(number, 'g', 15, 64)
-	if parsed, _ := strconv.ParseFloat(text, 64); parsed != number {
-		text = strconv.FormatFloat(number, 'g', 17, 64)
+	start := len(text)
+	text = strconv.AppendFloat(text, number, 'g', 15, 64)
+	if parsed, _ := strconv.ParseFloat(string(text[start:]), 64); parsed != number {
+		text = strconv.AppendFloat(text[:start], number, 'g', 17, 64)
 	}
-	if !strings.ContainsAny(text, ".e") {
-		text += ".0"
+	if !bytes.ContainsAny(text[start:], ".e") {
+		text = append(text, ".0"...)
 	}
 	return text
 }

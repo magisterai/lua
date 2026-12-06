@@ -1,6 +1,10 @@
 package lua
 
-import "math"
+import (
+	"math"
+	"strconv"
+	"strings"
+)
 
 func negateValue(value Value) (Value, error) {
 	if integer, ok := value.Integer(); ok {
@@ -65,26 +69,105 @@ func (state *State) length(value Value) (Value, error) {
 	return Integer(table.length()), nil
 }
 
+// joinBuffer is how long a string a concatenation builds in a buffer on the stack, where it
+// can be looked up before any memory is asked for.
+const joinBuffer = 128
+
 func (state *State) concatenate(left, right Value) (Value, error) {
-	text := func(value Value) (string, error) {
+	if left.Kind() == StringKind {
+		// a long string with something appended is the usual way a long string grows, and is
+		// joined at once: there is no looking it up before it is made.
+		if first := state.strings.at(left.index()).value.text; len(first) > joinBuffer {
+			second := ""
+			if right.Kind() == StringKind {
+				second = state.strings.at(right.index()).value.text
+			} else {
+				var storage [32]byte
+				number, spelled := state.appendText(storage[:0], right)
+				if !spelled {
+					return Nil(), ErrConcatenateOperands
+				}
+				second = string(number)
+			}
+			if err := state.reserve(len(first) + len(second)); err != nil {
+				return Nil(), err
+			}
+			return state.intern(first + second), nil
+		}
+	}
+	values := [2]Value{left, right}
+	return state.joinValues(values[:])
+}
+
+// joinValues makes one string of strings and numbers, and reports ErrConcatenateOperands if a
+// value is neither. a short result is put together on the stack and looked up among the
+// strings that exist, so that one which exists costs no memory; a long one is built once, in
+// the memory it keeps.
+func (state *State) joinValues(values []Value) (Value, error) {
+	// the longest a number is written: an integer in twenty bytes, a float in twenty-four.
+	const numberLength = 24
+	length, bound := 0, 0
+	for _, value := range values {
+		switch value.Kind() {
+		case StringKind:
+			length += len(state.strings.at(value.index()).value.text)
+		case IntegerKind, FloatKind:
+			bound += numberLength
+		default:
+			return Nil(), ErrConcatenateOperands
+		}
+	}
+	if length+bound <= joinBuffer {
+		var storage [joinBuffer]byte
+		joined := storage[:0]
+		for _, value := range values {
+			joined, _ = state.appendText(joined, value)
+		}
+		return state.internBytes(joined)
+	}
+	if err := state.reserve(length); err != nil {
+		return Nil(), err
+	}
+	if len(values) == 2 {
+		// two pieces are joined by go's own concatenation, which is one allocation of the right
+		// size; a number is written on the stack first.
+		var storage [numberLength]byte
+		left, right := values[0], values[1]
+		if left.Kind() != StringKind {
+			number, _ := state.appendText(storage[:0], left)
+			return state.intern(string(number) + state.strings.at(right.index()).value.text), nil
+		}
+		first := state.strings.at(left.index()).value.text
+		if right.Kind() != StringKind {
+			number, _ := state.appendText(storage[:0], right)
+			return state.intern(first + string(number)), nil
+		}
+		return state.intern(first + state.strings.at(right.index()).value.text), nil
+	}
+	var joined strings.Builder
+	joined.Grow(length + bound)
+	for _, value := range values {
 		if value.Kind() == StringKind {
-			return state.strings.at(value.index()).value.text, nil
+			joined.WriteString(state.strings.at(value.index()).value.text)
+			continue
 		}
-		if text, number := numberText(value); number {
-			return text, nil
-		}
-		return "", ErrConcatenateOperands
+		var storage [numberLength]byte
+		number, _ := state.appendText(storage[:0], value)
+		joined.Write(number)
 	}
-	first, err := text(left)
-	if err != nil {
-		return Nil(), err
+	return state.intern(joined.String()), nil
+}
+
+// appendText appends what a string or a number is in a concatenation, and reports false for
+// any other value.
+func (state *State) appendText(text []byte, value Value) ([]byte, bool) {
+	switch value.Kind() {
+	case StringKind:
+		return append(text, state.strings.at(value.index()).value.text...), true
+	case IntegerKind:
+		return strconv.AppendInt(text, int64(value.payload), 10), true
+	case FloatKind:
+		return appendFloat(text, math.Float64frombits(value.payload)), true
 	}
-	second, err := text(right)
-	if err != nil {
-		return Nil(), err
-	}
-	if err := state.reserve(len(first) + len(second)); err != nil {
-		return Nil(), err
-	}
-	return state.intern(first + second), nil
+	return text, false
 }

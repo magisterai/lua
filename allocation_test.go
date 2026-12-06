@@ -108,3 +108,36 @@ func TestWarmedProtectedCallsAndReentryDoNotAllocate(test *testing.T) {
 		})
 	}
 }
+
+// joining values into a string that exists allocates nothing: the string is built on the stack
+// and looked up there, for two values and for a chain, with numbers among them.
+func TestJoiningIntoAnExistingStringDoesNotAllocate(test *testing.T) {
+	for _, source := range []string{
+		`local a, b = "alpha", "beta" return function() local s for i = 1, 100 do s = a .. b end return s end`,
+		`local a, b, c = "alpha", "beta", "gamma"
+			return function() local s for i = 1, 100 do s = a .. b .. c end return s end`,
+		`local a = "item" return function() local s for i = 1, 100 do s = a .. 12 .. "/" .. 2.5 .. a end return s end`,
+	} {
+		state := newTestState(test)
+		made, err := runBaseSource(test, state, source)
+		if err != nil {
+			test.Fatal(err)
+		}
+		function := made[0]
+		retainTestValue(test, state, function)
+		results := make([]Value, 0, 1)
+		if results, err = state.Call(function, nil, results[:0]); err != nil {
+			test.Fatal(err)
+		}
+		// the result is held here, so that the string it names is not collected between runs.
+		retainTestValue(test, state, results[0])
+		allocations := testing.AllocsPerRun(10, func() {
+			if results, err = state.Call(function, nil, results[:0]); err != nil {
+				test.Fatal(err)
+			}
+		})
+		if allocations != 0 {
+			test.Errorf("%s\nallocated %g times", source, allocations)
+		}
+	}
+}

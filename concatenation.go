@@ -1,10 +1,6 @@
 package lua
 
-import (
-	"strings"
-
-	"magisterai/lua/internal/bytecode"
-)
+import "magisterai/lua/internal/bytecode"
 
 // a concatenation of three or more values, or one written over several lines, is one
 // instruction over consecutive registers, as in the reference: ConcatenateRun joins the values
@@ -50,35 +46,23 @@ func (thread *executionThread) concatenationLeft(frame *callFrame, first, total 
 // joinStrings joins count values from the right for as long as the last two are strings or
 // numbers, and reports ErrConcatenateOperands when one of them is neither.
 func (thread *executionThread) joinStrings(first int, count *int) error {
-	var storage [8]string
 	for *count > 1 {
-		texts, length := storage[:0], 0
-		for position := first + *count - 1; position >= first; position-- {
-			value := thread.stack[position]
-			text, spelled := "", false
-			if value.Kind() == StringKind {
-				text, spelled = thread.strings.at(value.index()).value.text, true
-			} else {
-				text, spelled = numberText(value)
-			}
-			if !spelled {
+		top := first + *count
+		start := top
+		for ; start > first; start-- {
+			if kind := thread.stack[start-1].Kind(); kind != StringKind && kind != IntegerKind && kind != FloatKind {
 				break
 			}
-			texts, length = append(texts, text), length+len(text)
 		}
-		if len(texts) < 2 {
+		if top-start < 2 {
 			return ErrConcatenateOperands
 		}
-		if err := thread.reserve(length); err != nil {
+		joined, err := thread.joinValues(thread.stack[start:top])
+		if err != nil {
 			return err
 		}
-		var joined strings.Builder
-		joined.Grow(length)
-		for index := len(texts) - 1; index >= 0; index-- {
-			joined.WriteString(texts[index])
-		}
-		*count -= len(texts) - 1
-		thread.stack[first+*count-1] = thread.intern(joined.String())
+		*count -= top - start - 1
+		thread.stack[start] = joined
 	}
 	return nil
 }

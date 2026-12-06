@@ -169,11 +169,32 @@ func (state *State) intern(text string) Value {
 		}
 		return value
 	}
+	return state.internNew(text)
+}
+
+// internNew makes the string object of a text that has none.
+func (state *State) internNew(text string) Value {
 	value := state.strings.allocate(stringObject{text: text}, StringKind, state.owner)
 	state.interned[text] = value
 	state.charge(stringOverheadBytes + len(text))
 	state.born(value)
 	return value
+}
+
+// internBytes is intern for a text built in a buffer, which is copied only if no string has it:
+// a string made of pieces is very often one that exists, and then nothing is allocated. room is
+// asked for only when a new string is to be made.
+func (state *State) internBytes(text []byte) (Value, error) {
+	if value, found := state.interned[string(text)]; found {
+		if state.unswept(value) {
+			state.setMark(value)
+		}
+		return value, nil
+	}
+	if err := state.reserve(len(text)); err != nil {
+		return Nil(), err
+	}
+	return state.internNew(string(text)), nil
 }
 
 func (state *State) Text(value Value) (string, error) {
