@@ -219,16 +219,22 @@ func (identities *upvalueIdentities) of(cell *upvalue) int64 {
 		identities.numbers, identities.sweepAt = make(map[weak.Pointer[upvalue]]int64), 64
 	}
 	if len(identities.numbers) >= identities.sweepAt {
-		for known := range identities.numbers {
-			if known.Value() == nil {
-				delete(identities.numbers, known)
-			}
-		}
-		identities.sweepAt = max(64, 2*len(identities.numbers))
+		identities.sweep()
 	}
 	identities.next++
 	identities.numbers[key] = identities.next
 	return identities.next
+}
+
+// sweep forgets the numbers of cells that are gone, and puts off the next look until there are
+// twice as many as are left.
+func (identities *upvalueIdentities) sweep() {
+	for known := range identities.numbers {
+		if known.Value() == nil {
+			delete(identities.numbers, known)
+		}
+	}
+	identities.sweepAt = max(64, 2*len(identities.numbers))
 }
 
 func debugUpvalueID(call CallContext) (int, error) {

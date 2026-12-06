@@ -185,14 +185,19 @@ its own copy of the arguments. This depends on the compiler, not on anything the
 
 ## Conformance
 
-`TestConformance` runs 2,397 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1 returned:
-1,651 about the language and the runtime's own libraries in the root package, and 746 about the libraries of package
-`library`. The io and os chunks need a reference built for POSIX, which has pipes. Each package records the
-reference's results in its `testdata/conformance.json`, so the ordinary suite needs no interpreter. With
-`LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1` rewrites
-it. The reference loads each chunk under the name this runtime compiles it with, so positions in messages are compared
-too. `internal/conformance` holds what the two packages share: the recorded results, the encoding of a result,
-and the running of the reference. The root package's chunks also seed the execution fuzzer.
+`TestConformance` runs 2,397 chunks and compares each result, or the fact of an error, with what C Lua 5.5.1
+returned: 1,651 about the language and the runtime's own libraries in the root package, and 746 about the libraries
+of package `library`. The io and os chunks need a reference built for POSIX, which has pipes. Each package records
+the reference's results in its `testdata/conformance.json`, so the ordinary suite needs no interpreter. With
+`LUA_REFERENCE` set, `TestReferenceGolden` checks the file against a real one, and with `LUA_UPDATE_GOLDEN=1`
+rewrites it. **A reference that gave no answer is not an answer.** Only an interpreter that ran a chunk to its end
+and reported failure has said the chunk fails; one that could not be started, was stopped by a signal, or did not
+finish in two minutes fails the test with what happened to it. It was given five seconds, and a chunk that overflows
+the stack five times took longer on a machine busy with other tests: that was read as the chunk failing, and with
+`LUA_UPDATE_GOLDEN=1` would have been recorded as such. The reference loads each chunk under the name this runtime
+compiles it with, so positions in messages are compared too. `internal/conformance` holds what the two packages
+share: the recorded results, the encoding of a result, and the running of the reference. The root package's chunks
+also seed the execution fuzzer.
 
 Go tests cover what a chunk cannot return: output, object names, the accounting of loaded code, closing and
 finalization under a collector step at every allocation, interruptions, and the host boundaries. Of 26 rules

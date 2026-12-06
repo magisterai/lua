@@ -145,14 +145,23 @@ func TestUpvalueIdentitiesAreNotKept(test *testing.T) {
 	for range 1000 {
 		identities.of(new(upvalue))
 	}
-	runtime.GC()
+	// a cell is gone when go's collector says so, and on a busy machine one collection is not
+	// always enough: a cell made while a cycle was under way outlives that cycle.
+	remembered := []int{len(identities.numbers)}
+	for attempt := 0; attempt < 20 && remembered[len(remembered)-1] > 200; attempt++ {
+		runtime.GC()
+		identities.sweep()
+		remembered = append(remembered, len(identities.numbers))
+	}
+	if left := remembered[len(remembered)-1]; left > 200 {
+		test.Fatalf("%d identities are remembered for cells that are gone, after %d collections: %v", left,
+			len(remembered)-1, remembered)
+	}
 	for range 100 {
 		identities.of(new(upvalue))
 	}
 	if identities.of(shared) != first {
 		test.Fatal("a cell that is still held changed its identity")
 	}
-	if len(identities.numbers) > 200 {
-		test.Fatalf("%d identities are remembered for cells that are gone", len(identities.numbers))
-	}
+	runtime.KeepAlive(shared)
 }

@@ -3,6 +3,7 @@ package conformance
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -78,25 +79,53 @@ func ReferenceExecutable(test *testing.T) string {
 	return executable
 }
 
-// ReferenceOutput is what the reference returns for a chunk, encoded as Results encodes.
+// referenceTimeout is how long the reference is given for one chunk. the slowest chunk takes
+// it a second on an idle machine, and a machine that is busy with many tests several times
+// that: the limit is there for a reference that hangs, not to time it.
+const referenceTimeout = 2 * time.Minute
+
+// ReferenceOutput is what the reference returns for a chunk, encoded as Results encodes. A
+// reference that could not be run to its end has given no answer, and the test fails saying
+// why: only an interpreter that ran the chunk and reported failure has answered with an error.
 func ReferenceOutput(test *testing.T, executable, source string) string {
 	test.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	output, err := referenceAnswer(executable, source, test.TempDir(), referenceTimeout)
+	if err != nil {
+		test.Fatalf("%v:\n%s", err, source)
+	}
+	return output
+}
+
+// referenceAnswer runs the reference on a chunk in a directory it may write to. Its answer is
+// what it printed, or Failure when it ran the chunk and said the chunk failed, which is also
+// what it says of a chunk it refuses to compile. An error is a reference that gave no answer:
+// one that could not be started, did not finish in time, or was stopped by a signal.
+func referenceAnswer(executable, source, directory string, timeout time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	directory := test.TempDir()
 	chunk, encoder := filepath.Join(directory, "chunk.lua"), filepath.Join(directory, "encoder.lua")
 	if err := os.WriteFile(chunk, []byte(source), 0o600); err != nil {
-		test.Fatal(err)
+		return "", err
 	}
 	if err := os.WriteFile(encoder, []byte(referenceEncoder), 0o600); err != nil {
-		test.Fatal(err)
+		return "", err
 	}
+	started := time.Now()
 	output, err := exec.CommandContext(ctx, executable, "-E", encoder, chunk).CombinedOutput()
-	if err != nil {
-		// a chunk the reference refuses to compile is an error like any other.
-		return Failure
+	if err == nil {
+		return string(output), nil
 	}
-	return string(output)
+	var exited *exec.ExitError
+	switch {
+	case ctx.Err() != nil:
+		return "", fmt.Errorf("the reference did not finish within %v, so its answer is not known", timeout)
+	case !errors.As(err, &exited):
+		return "", fmt.Errorf("the reference could not be run: %w", err)
+	case !exited.Exited():
+		return "", fmt.Errorf("the reference was stopped after %v (%v) having printed %q, so its answer is not known",
+			time.Since(started).Round(time.Millisecond), exited, output)
+	}
+	return Failure, nil
 }
 
 // RequireReferenceOutput fails the test unless the reference returns actual for the chunk.

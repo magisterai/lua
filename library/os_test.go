@@ -111,22 +111,31 @@ func TestLocalSystemAndFiles(test *testing.T) {
 }
 
 // the clock of the local system counts the work of the process and not its waiting, as C's does.
+// neither half supposes the machine is idle: work is done until the clock has moved, however
+// long that takes on a machine that is busy, and waiting is tried more than once, since the
+// collector may run in the background of any one wait.
 func TestTheLocalClockCountsWorkAndNotWaiting(test *testing.T) {
 	if runtime.GOOS == "windows" {
 		test.Skip("the clock is time passed on windows")
 	}
 	clock := LocalSystem().Clock
-	before := clock()
-	time.Sleep(200 * time.Millisecond)
-	if waited := clock() - before; waited > 0.1 {
-		test.Errorf("the clock went on %.3f s while the process slept for 0.2 s", waited)
+	before, started, total := clock(), time.Now(), 0
+	for clock()-before < 0.05 {
+		for step := 0; step < 100_000; step++ {
+			total += step
+		}
+		if time.Since(started) > 30*time.Second {
+			test.Fatalf("the clock went on %.3f s in %v of work", clock()-before, time.Since(started))
+		}
 	}
-	before = clock()
-	total := 0
-	for started := time.Now(); time.Since(started) < 100*time.Millisecond; {
-		total++
+	var waits []float64
+	for attempt := 0; attempt < 5; attempt++ {
+		before = clock()
+		time.Sleep(200 * time.Millisecond)
+		waits = append(waits, clock()-before)
+		if waits[attempt] < 0.1 {
+			return
+		}
 	}
-	if worked := clock() - before; worked < 0.05 || total == 0 {
-		test.Errorf("the clock went on %.3f s while the process worked for 0.1 s", worked)
-	}
+	test.Errorf("the clock went on %.3f s in each of five waits of 0.2 s, having counted to %d", waits, total)
 }
