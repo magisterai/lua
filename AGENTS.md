@@ -1,7 +1,34 @@
-# Lua experiment
+# Lua 5.5 for Go: project rules
 
-This experiment develops a Lua implementation in Go. These rules apply to our own code, tools, and documentation.
-Downloaded reference checkouts under `refrences/` retain their upstream layout and conventions.
+This project is an embeddable Lua 5.5 runtime written in Go. These rules apply to our own code, tools, and
+documentation. Downloaded reference checkouts under `refrences/` retain their upstream layout and conventions.
+
+## What the project is for
+
+The project has three aims. A change must agree with all three. The [README](README.md) explains the aims
+for users.
+
+### Performance
+
+- Measure each change to the interpreter against the previous build.
+- Use the paired benchmark suite and the four-engine comparison.
+- Record the cost in `performance/`.
+- The speed of the interpreter depends on the layout of its code, so measure a change even if it looks free.
+
+### A controlled environment
+
+- A script can use only what the application lists.
+- A script runs only as long as the application permits.
+- The runtime must not use a file, a clock, the network or a process unless the application supplies it
+  through a library.
+- If a script can make a loop run for a long time, the loop must count against the instruction budget of
+  the call.
+
+### Conformance
+
+- The reference is C Lua 5.5.1.
+- A difference from C Lua is a defect or a decision. Record each decision in `TODO.md`.
+- Add comparison chunks for new behavior.
 
 ## Language and tooling
 
