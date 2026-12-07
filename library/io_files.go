@@ -56,10 +56,41 @@ func (handle *fileHandle) settle() {
 	if handle.reader == nil {
 		return
 	}
-	if ahead := handle.reader.Buffered(); ahead != 0 && handle.seeker != nil {
-		_, _ = handle.seeker.Seek(-int64(ahead), io.SeekCurrent)
+	if ahead := handle.readAhead(); ahead != 0 && handle.seeker != nil {
+		_, _ = handle.seeker.Seek(-ahead, io.SeekCurrent)
 	}
+	handle.forgetRead()
+}
+
+// readAhead is how far the file itself is ahead of the script: what has been read and not yet
+// used, in bytes of the file.
+func (handle *fileHandle) readAhead() int64 {
+	if handle.reader == nil {
+		return 0
+	}
+	unread := handle.reader.Buffered()
+	if text, translated := handle.source.(*textSource); translated {
+		return text.rawLength(unread)
+	}
+	return int64(unread)
+}
+
+// forgetRead drops what was read ahead, for a file that is read next from another position.
+func (handle *fileHandle) forgetRead() {
 	handle.reader = nil
+	if text, translated := handle.source.(*textSource); translated {
+		text.reset()
+	}
+}
+
+// inText puts the sides the file has in text mode.
+func (handle *fileHandle) inText() {
+	if handle.source != nil {
+		handle.source = &textSource{raw: handle.source}
+	}
+	if handle.sink != nil {
+		handle.sink = textSink{handle.sink}
+	}
 }
 
 func (handle *fileHandle) close(call lua.CallContext) (int, error) {
@@ -166,11 +197,11 @@ func fileSeek(call lua.CallContext) (int, error) {
 	if err := handle.flushPending(); err != nil {
 		return fileResult(call, err, "")
 	}
-	if handle.reader != nil && whence == io.SeekCurrent {
+	if whence == io.SeekCurrent {
 		// the file itself is ahead of the script by what has been read and not yet used.
-		offset -= int64(handle.reader.Buffered())
+		offset -= handle.readAhead()
 	}
-	handle.reader = nil
+	handle.forgetRead()
 	position, err := handle.seeker.Seek(offset, whence)
 	if err != nil {
 		return fileResult(call, err, "")

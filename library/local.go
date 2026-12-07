@@ -68,8 +68,25 @@ func LocalFiles() Files {
 			return file, nil
 		},
 		Run:   runCommand,
-		Input: os.Stdin, Output: os.Stdout, Error: os.Stderr,
+		Input: standardInput(), Output: standardOutput(os.Stdout), Error: standardOutput(os.Stderr),
+		Text: textFiles,
 	}
+}
+
+// standardInput and standardOutput are the standard files of the process as the C library has
+// them: in text mode where files are.
+func standardInput() io.Reader {
+	if textFiles {
+		return &textSource{raw: os.Stdin}
+	}
+	return os.Stdin
+}
+
+func standardOutput(file *os.File) io.Writer {
+	if textFiles {
+		return textSink{file}
+	}
+	return file
 }
 
 // removedAtClose is a temporary file whose name outlives it until it is closed.

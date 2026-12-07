@@ -82,7 +82,13 @@ func runInterpreter(test *testing.T, executable, input string, environment, argu
 	if err != nil && !errors.As(err, &ended) {
 		test.Fatalf("lua %q: %v", arguments, err)
 	}
-	return outcome{Output: output.String(), Errors: problems.String(), Status: command.ProcessState.ExitCode()}
+	result := outcome{Output: output.String(), Errors: problems.String(), Status: command.ProcessState.ExitCode()}
+	if runtime.GOOS == "windows" {
+		// the standard files are in text mode there, as a C program's are.
+		result.Output = strings.ReplaceAll(result.Output, "\r\n", "\n")
+		result.Errors = strings.ReplaceAll(result.Errors, "\r\n", "\n")
+	}
+	return result
 }
 
 // a commandCase is a command line whose outcome the reference decides.

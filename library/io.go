@@ -79,10 +79,18 @@ type Files struct {
 	Temporary func() (File, error)
 	// Run starts a command for io.popen, to be written to or read from.
 	Run func(command string, writing bool) (Process, error)
-	// Input, Output and Error are io.stdin, io.stdout and io.stderr.
+	// Input, Output and Error are io.stdin, io.stdout and io.stderr. A writer that keeps output
+	// of its own and has a method Flush() error is asked to write it out when a script flushes
+	// the file.
 	Input  io.Reader
 	Output io.Writer
 	Error  io.Writer
+	// Text says that a file opened without "b" in its mode, and the pipe of a command, are in
+	// the text mode of the C library on Windows: a line end is a carriage return and a line
+	// feed in the file and a line feed to the script, and a byte of value 26 ends a file that
+	// is read. LocalFiles sets it on Windows. The three standard files are as the host gives
+	// them.
+	Text bool
 }
 
 // IO is the io library, the table "io", over what files lets it reach. Each environment has
@@ -255,7 +263,7 @@ func modeFlags(mode string) (flag int, valid bool) {
 }
 
 // openNamed opens a file for a script, or returns the error of the attempt.
-func (files Files) openNamed(call lua.CallContext, name string, flag int) (lua.Value, error) {
+func (files Files) openNamed(call lua.CallContext, name string, flag int, binary bool) (lua.Value, error) {
 	if files.Open == nil {
 		return lua.Nil(), os.ErrPermission
 	}
@@ -271,6 +279,9 @@ func (files Files) openNamed(call lua.CallContext, name string, flag int) (lua.V
 	}
 	if flag&(os.O_WRONLY|os.O_RDWR) != 0 {
 		handle.sink = file
+	}
+	if files.Text && !binary {
+		handle.inText()
 	}
 	value, failure := newFile(call.State(), call.Captured(capturedMetatable), handle)
 	if failure != nil {
@@ -300,7 +311,7 @@ func (files Files) openFile(call lua.CallContext) (int, error) {
 	if !valid {
 		return 0, call.ArgumentError(1, "invalid mode")
 	}
-	file, err := files.openNamed(call, name, flag)
+	file, err := files.openNamed(call, name, flag, mode[len(mode)-1] == 'b')
 	if failure, internal := err.(*hostFailure); internal {
 		return 0, failure.cause
 	}
@@ -353,6 +364,9 @@ func (files Files) run(call lua.CallContext) (int, error) {
 	} else {
 		handle.source = process
 	}
+	if files.Text {
+		handle.inText()
+	}
 	value, err := newFile(call.State(), call.Captured(capturedMetatable), handle)
 	if err != nil {
 		process.Close()
@@ -373,7 +387,7 @@ func (files Files) redirect(call lua.CallContext, which string, flag int) (int, 
 	if argument.Kind() != lua.NilKind {
 		file := argument
 		if name, isName := state.ToText(argument); isName && argument.Kind() != lua.UserdataKind {
-			opened, err := files.openNamed(call, name, flag)
+			opened, err := files.openNamed(call, name, flag, false)
 			if failure, internal := err.(*hostFailure); internal {
 				return 0, failure.cause
 			}
@@ -470,7 +484,7 @@ func (files Files) lines(call lua.CallContext) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	file, err := files.openNamed(call, name, os.O_RDONLY)
+	file, err := files.openNamed(call, name, os.O_RDONLY, false)
 	if failure, internal := err.(*hostFailure); internal {
 		return 0, failure.cause
 	}

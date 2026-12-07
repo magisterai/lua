@@ -29,9 +29,9 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
   [the design note](documentation/architecture/io-os-libraries.md#differences-from-c-lua). `os.setlocale`
   knows the C locale only, and `os.clock` of the local system is time passed,
   not processor time, on Windows. The commands of `io.popen` and `os.execute` are run by `/bin/sh`, and on
-  Windows by `cmd`. Files are read and written as they are on Windows too: C Lua there opens a file in text
-  mode unless it is asked for binary, and turns each line end into two bytes on the way out and back on the
-  way in.
+  Windows by `cmd`. On Windows the local files are in text mode unless a script asks for binary, as C Lua's
+  are; a position in such a file is a count of the file's bytes, where the C library's own is known to be
+  unreliable.
 - **debug**: `debug.debug` reads the keyboard, so the library leaves it out and the [`lua`
   command](README.md#the-lua-command) supplies it. The few places where a listing of locals or of lines differs
   from C Lua's are in [the design note](documentation/architecture/debug-library.md#differences-from-c-lua).

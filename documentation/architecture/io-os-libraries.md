@@ -120,8 +120,15 @@ in `System.Location`, which is UTC when the host names none.
   and `popen` do on each.
 - **On Windows a failed system call is numbered and worded as C numbers and words it**, not as Go or the
   system does: a file that is not there is error 2, `No such file or directory`. A temporary file is removed
-  when it is closed, since Windows does not remove a file that is open. Files are not opened in text mode:
-  what is written is what the file holds.
+  when it is closed, since Windows does not remove a file that is open.
+- **Text mode.** A host says with `Files.Text` that a file opened without `b`, and the pipe of a command,
+  are in the text mode of the C library of Windows, and `LocalFiles` says so there: a line end is a carriage
+  return and a line feed in the file and a line feed to the script, and a byte of value 26 ends a file that
+  is read. The standard files are as the host gives them, and `LocalFiles` gives them in text mode there.
+  The carriage returns left out are counted, so that `seek` and a write after a read find the place in the
+  file that the script has reached.
+- **A script's flush reaches the host's writer.** `io.flush` and `file:flush` write out what the file holds
+  and then ask the writer the host gave, when it has a method `Flush`, to write out what it holds.
 - **Stopping a command kills the shell alone.** What the shell started lives on until it ends by itself; a
   script does not wait for it.
 

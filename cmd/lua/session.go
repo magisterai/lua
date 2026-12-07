@@ -28,6 +28,8 @@ type session struct {
 	input     *bufio.Reader
 	output    *standardOutput
 	errors    io.Writer
+	// files are the local files, whose standard files the three above are made of.
+	files library.Files
 	// variable reads a variable of the process's environment.
 	variable func(name string) (string, bool)
 	// terminal says that standard input is a terminal.
@@ -52,19 +54,22 @@ const (
 
 // run is the whole command, and returns the status the process exits with.
 func run(arguments []string) int {
-	output := newStandardOutput(os.Stdout)
+	// the standard files are the local ones, which on Windows are in text mode as a C program's
+	// are: the command writes through them whatever it writes.
+	files := library.LocalFiles()
+	output := newStandardOutput(os.Stdout, files.Output)
 	defer output.Flush()
 	chosen, err := collectOptions(arguments)
 	if err != nil {
-		writeUsage(os.Stderr, chosen.programName, err)
+		writeUsage(files.Error, chosen.programName, err)
 		return 1
 	}
 	if chosen.version {
 		fmt.Fprintln(output, version)
 	}
 	session := &session{
-		options: chosen, arguments: arguments, input: bufio.NewReaderSize(os.Stdin, 1<<16), output: output,
-		errors: os.Stderr, variable: os.LookupEnv, terminal: isTerminal(os.Stdin),
+		options: chosen, arguments: arguments, input: bufio.NewReaderSize(files.Input, 1<<16), output: output,
+		errors: files.Error, files: files, variable: os.LookupEnv, terminal: isTerminal(os.Stdin),
 	}
 	if chosen.ignoreEnvironment {
 		session.variable = func(string) (string, bool) { return "", false }
@@ -188,7 +193,7 @@ func (session *session) chosenLibraries() ([]lua.Library, error) {
 		_ = session.output.Flush()
 		os.Exit(code)
 	}
-	files := library.LocalFiles()
+	files := session.files
 	started := files.Run
 	files.Run = func(command string, writing bool) (library.Process, error) {
 		_ = session.output.Flush()

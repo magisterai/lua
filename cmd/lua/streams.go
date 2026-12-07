@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"io"
 	"os"
 )
 
@@ -10,18 +11,20 @@ import (
 // terminal nothing is kept back. written to a file or a pipe it is kept until there is a buffer
 // of it, as the output of a C program is, and Flush writes what is kept.
 type standardOutput struct {
-	file     *os.File
+	// file is what is written to in the end, by way of writer: the local standard output, which
+	// on Windows turns line ends as a C program's does.
+	writer   io.Writer
 	buffer   *bufio.Writer
 	terminal bool
 }
 
-func newStandardOutput(file *os.File) *standardOutput {
-	return &standardOutput{file: file, buffer: bufio.NewWriterSize(file, 1<<16), terminal: isTerminal(file)}
+func newStandardOutput(file *os.File, writer io.Writer) *standardOutput {
+	return &standardOutput{writer: writer, buffer: bufio.NewWriterSize(writer, 1<<16), terminal: isTerminal(file)}
 }
 
 func (output *standardOutput) Write(content []byte) (int, error) {
 	if output.terminal {
-		return output.file.Write(content)
+		return output.writer.Write(content)
 	}
 	return output.buffer.Write(content)
 }

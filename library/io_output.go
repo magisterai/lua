@@ -96,7 +96,12 @@ func (handle *fileHandle) flushPending() error {
 }
 
 func (handle *fileHandle) flush(call lua.CallContext, file lua.Value) (int, error) {
-	if err := handle.flushPending(); err != nil {
+	err := handle.flushPending()
+	if err == nil && handle.sink != nil {
+		// a host's writer that keeps output of its own writes it out too: the script asked.
+		err = flushWriter(handle.sink)
+	}
+	if err != nil {
 		return fileResult(call, err, "")
 	}
 	return call.Return(file)
