@@ -45,6 +45,13 @@ limits of the state. `--libraries` is the list given to `NewEnvironment`. `--par
 scripts and run nothing; the second prints `Program.Listing`. The reference refuses any argument that begins
 with two dashes and goes on, so none of these changes what a command line it accepts means.
 
+## How it is built
+
+The directory holds `default.pgo`, a profile the Go tool gives the compiler when it builds the command. It
+names only the libraries and the accessors of a host function, so the compiler inlines the one into the
+other and leaves the interpreter as it is: a profile of the whole runtime makes method calls 12% slower.
+[The record](../../performance/profile-guided.md) has the measurements and how the profile is made.
+
 ## Differences from C Lua's `lua`
 
 They are listed in [what is missing](../../TODO.md#the-lua-command): no line editor, the version line, the

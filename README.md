@@ -301,6 +301,13 @@ lua -i
 
 The command `go build -o lua ./cmd/lua` builds the command from a copy of the repository.
 
+The directory contains the file `default.pgo`. The file is a profile for the Go compiler, and the Go tool
+uses it when it builds the command. The profile makes the standard libraries faster: the string functions
+by 1 to 9%, and most of the table and math functions by 4 to 13%. The profile does not change the
+interpreter. To use the profile in an application, copy the file into the directory of the main package of
+the application. The [record](performance/profile-guided.md) gives the measurements and the procedure to
+make the profile.
+
 - The command reads the variables `LUA_INIT`, `LUA_PATH` and `LUA_CPATH`, and it sets the table `arg`.
 - The command has the prompt of C Lua, with `_PROMPT` and `_PROMPT2`.
 - An error message has a traceback. The exit status is the exit status of C Lua.

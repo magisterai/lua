@@ -1,3 +1,5 @@
 # the recorded results and the chunks of lua are compared byte for byte, so every text file is
 # checked out with the line ends it was committed with, on windows too.
 * text=auto eol=lf
+# a profile for the compiler is not text.
+*.pgo binary
