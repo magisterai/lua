@@ -1,7 +1,7 @@
 package lua
 
 import (
-	"magisterai/lua/internal/benchmarks"
+	"github.com/magisterai/lua/internal/benchmarks"
 	"testing"
 )
 

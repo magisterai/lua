@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/syntax"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/syntax"
 )
 
 type sourceCompilation struct {

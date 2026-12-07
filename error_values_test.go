@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // an error raised with no value has the value the reference gives it by the time the host is

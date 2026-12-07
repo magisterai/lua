@@ -3,8 +3,8 @@ package compiler
 import (
 	"strconv"
 
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/syntax"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/syntax"
 )
 
 // call compiles a call. the function is asked for when it has been read, and a method when its

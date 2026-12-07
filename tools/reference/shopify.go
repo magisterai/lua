@@ -2,7 +2,7 @@ package main
 
 import (
 	shopify "github.com/Shopify/go-lua"
-	"magisterai/lua/internal/benchmarks"
+	"github.com/magisterai/lua/internal/benchmarks"
 )
 
 // The pinned upstream error function turns numeric error values into location-prefixed strings.

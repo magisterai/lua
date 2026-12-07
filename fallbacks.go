@@ -3,7 +3,7 @@ package lua
 import (
 	"errors"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 // errResume asks run to enter the interpreter again. it never leaves this package.

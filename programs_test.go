@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 func TestProgramValidation(test *testing.T) {

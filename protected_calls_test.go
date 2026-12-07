@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"magisterai/lua/internal/conformance"
+	"github.com/magisterai/lua/internal/conformance"
 )
 
 func compileControlSource(test testing.TB, state *State, source string, bindings map[string]Value) Value {

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 func TestTheSystemIsTheHosts(test *testing.T) {

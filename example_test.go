@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 // a host compiles a chunk once, gives a state the libraries it should have and a function of

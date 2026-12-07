@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // a waitingCommand is a command that says nothing until it is stopped.

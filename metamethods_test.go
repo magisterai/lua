@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"magisterai/lua/internal/conformance"
+	"github.com/magisterai/lua/internal/conformance"
 )
 
 var metamethodCases = []sourceCase{

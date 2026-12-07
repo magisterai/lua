@@ -4,7 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // the sort is the reference implementation's quicksort, step for step, so that elements that

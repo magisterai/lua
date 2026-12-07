@@ -1,6 +1,6 @@
 package library
 
-import "magisterai/lua"
+import "github.com/magisterai/lua"
 
 const (
 	maximumUnicode      = 0x10FFFF

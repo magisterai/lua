@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 func functions(named map[string]lua.HostFunction) func(*lua.State, lua.Value) error {

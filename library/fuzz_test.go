@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // fuzzState is a state that a script cannot keep busy or fill.

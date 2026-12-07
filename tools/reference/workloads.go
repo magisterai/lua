@@ -1,6 +1,6 @@
 package main
 
-import "magisterai/lua/internal/benchmarks"
+import "github.com/magisterai/lua/internal/benchmarks"
 
 const repetitions = 1000
 const warmup = 50

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 // modules is a host's files, and counts how often each is read.

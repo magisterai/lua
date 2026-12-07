@@ -3,7 +3,7 @@ package lua
 import (
 	"strings"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 // a hook is a function a script asks to have called as a thread runs: when a function is called

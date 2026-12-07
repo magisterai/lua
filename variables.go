@@ -3,7 +3,7 @@ package lua
 import (
 	"errors"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 var ErrGlobalDefined = errors.New("global variable already defined")

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 // a counter is what the tests wrap: a value of the host's with a method or two.

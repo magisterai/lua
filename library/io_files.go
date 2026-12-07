@@ -6,7 +6,7 @@ import (
 	"io"
 	"syscall"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // a fileHandle is what a file userdata holds. the three standard files have only the side they

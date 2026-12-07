@@ -1,6 +1,6 @@
 package lua
 
-import "magisterai/lua/internal/bytecode"
+import "github.com/magisterai/lua/internal/bytecode"
 
 type Routine = bytecode.Routine
 type Constant = bytecode.Constant

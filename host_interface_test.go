@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // hostEnvironment is a state with the base library and the given host functions as globals.

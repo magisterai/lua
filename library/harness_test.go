@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
-	"magisterai/lua/internal/conformance"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/internal/conformance"
 )
 
 func newState(test testing.TB) *lua.State {

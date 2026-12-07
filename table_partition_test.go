@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"magisterai/lua/internal/conformance"
+	"github.com/magisterai/lua/internal/conformance"
 )
 
 func checkPartitionContents(test testing.TB, state *State, table Value, expected map[Value]Value) {

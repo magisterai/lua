@@ -10,7 +10,7 @@ import (
 	"strings"
 	"syscall"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // messageHandler is the handler every chunk runs under, the reference's msghandler: it makes

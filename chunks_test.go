@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 func dumped(test *testing.T, state *lua.State, source string, strip bool) []byte {

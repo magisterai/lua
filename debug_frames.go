@@ -1,6 +1,6 @@
 package lua
 
-import "magisterai/lua/internal/bytecode"
+import "github.com/magisterai/lua/internal/bytecode"
 
 // what follows describes the activations of a thread for the debug library and for tracebacks.
 // a level counts frames from the top of a thread's stack: level 0 is the function running.

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // a conversion specification as C's printf reads it. Lua allows at most two digits each of

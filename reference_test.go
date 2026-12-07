@@ -3,7 +3,7 @@ package lua
 import (
 	"testing"
 
-	"magisterai/lua/internal/conformance"
+	"github.com/magisterai/lua/internal/conformance"
 )
 
 // encodeResults writes results in the form the reference's results are recorded in.

@@ -1,10 +1,10 @@
 package main
 
 import (
+	implementation "github.com/magisterai/lua"
+	"github.com/magisterai/lua/internal/benchmarks"
+	"github.com/magisterai/lua/library"
 	reference "github.com/yuin/gopher-lua"
-	implementation "magisterai/lua"
-	"magisterai/lua/internal/benchmarks"
-	"magisterai/lua/library"
 )
 
 func prepareCurrent(name string) (func(), func()) {

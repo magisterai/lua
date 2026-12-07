@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 // a handledScript runs scripts with functions through which a host function calls back into the

@@ -3,7 +3,7 @@ package lua
 import (
 	"testing"
 
-	"magisterai/lua/internal/conformance"
+	"github.com/magisterai/lua/internal/conformance"
 )
 
 // conformanceSources are chunks about the language and the runtime's own libraries. the chunks

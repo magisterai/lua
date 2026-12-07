@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/compiler"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/compiler"
 )
 
 const chunkSource = `local up = 1

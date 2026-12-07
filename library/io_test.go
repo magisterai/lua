@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // a memoryFile is a file a host keeps for a script: bytes under a name, and a position.

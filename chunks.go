@@ -7,7 +7,7 @@ import (
 	"errors"
 	"sync"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 // a binary chunk is a function written out by Dump, which is what string.dump returns, for load

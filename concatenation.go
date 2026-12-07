@@ -1,6 +1,6 @@
 package lua
 
-import "magisterai/lua/internal/bytecode"
+import "github.com/magisterai/lua/internal/bytecode"
 
 // a concatenation of three or more values, or one written over several lines, is one
 // instruction over consecutive registers, as in the reference: ConcatenateRun joins the values

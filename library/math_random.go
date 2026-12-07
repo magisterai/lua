@@ -4,7 +4,7 @@ import (
 	"math/bits"
 	"math/rand/v2"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // randomState is xoshiro256**, the generator of the reference implementation, so that a seeded

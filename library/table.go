@@ -5,7 +5,7 @@ import (
 	"math"
 	"strconv"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // Table is the table library, the table "table".

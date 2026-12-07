@@ -4,7 +4,7 @@ import (
 	"errors"
 	"math"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 // the verifier rejects unknown operations; the interpreter still refuses to guess their meaning.

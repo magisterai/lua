@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"magisterai/lua/internal/conformance"
+	"github.com/magisterai/lua/internal/conformance"
 )
 
 var loopCases = []sourceCase{

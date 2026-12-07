@@ -3,8 +3,8 @@ package compiler
 import (
 	"math"
 
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/syntax"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/syntax"
 )
 
 // Arithmetic applies an arithmetic or bitwise instruction to numeric constants, and reports

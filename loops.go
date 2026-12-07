@@ -4,7 +4,7 @@ import (
 	"errors"
 	"math"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 var (

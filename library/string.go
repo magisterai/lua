@@ -3,7 +3,7 @@ package library
 import (
 	"strings"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // String is the string library, the table "string". opening it makes that table the __index of

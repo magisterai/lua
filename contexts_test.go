@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 // a watchedScript is a script and the functions through which these tests end it and see what

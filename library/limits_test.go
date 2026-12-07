@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 func TestPackIsBounded(test *testing.T) {

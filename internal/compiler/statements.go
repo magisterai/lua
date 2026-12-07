@@ -1,8 +1,8 @@
 package compiler
 
 import (
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/syntax"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/syntax"
 )
 
 // a table target's key is a register, or a constant pool index when constantKey is set.

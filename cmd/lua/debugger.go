@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // addDebugger gives the debug library its function debug, which the runtime leaves out because

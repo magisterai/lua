@@ -4,7 +4,7 @@ import (
 	"slices"
 	"weak"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 // hiddenVarargTable says the debug library lists a variable for this function's vararg table,

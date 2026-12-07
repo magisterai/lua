@@ -3,8 +3,8 @@ package compiler
 import (
 	"fmt"
 
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/syntax"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/syntax"
 )
 
 // a label records how many declarations and registers are in scope where it stands. a label

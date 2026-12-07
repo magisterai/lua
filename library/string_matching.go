@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // matchers are the pattern matchers of one opened string library. they are reused: one is taken

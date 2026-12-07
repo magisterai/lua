@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 // an operator applied to numeric constants is the constant: the program is the one that was

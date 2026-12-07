@@ -5,7 +5,7 @@ import (
 	"io"
 	"syscall"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // output is buffered as the reference's is, by the C library there and here by the file's

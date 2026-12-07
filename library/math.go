@@ -4,7 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // Math is the math library, the table "math". its functions that go through go's math package

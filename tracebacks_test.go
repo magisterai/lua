@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // tracedScript runs a chunk named host.lua with the base and coroutine libraries and the given

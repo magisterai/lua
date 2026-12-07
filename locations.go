@@ -1,6 +1,6 @@
 package lua
 
-import "magisterai/lua/internal/bytecode"
+import "github.com/magisterai/lua/internal/bytecode"
 
 type SourceLocation = bytecode.SourceLocation
 type SourceError = bytecode.SourceError

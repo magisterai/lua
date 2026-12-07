@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 // yieldingState is a state whose scripts have three host functions that yield: await yields its

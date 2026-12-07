@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 const (

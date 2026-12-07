@@ -5,7 +5,7 @@ import (
 	"io"
 	"os"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // File is an open file as the io library uses one. *os.File is one.

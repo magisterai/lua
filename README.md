@@ -158,7 +158,16 @@ The example runs a script that does not return. The application lists the librar
 sets a deadline. The example omits error handling. The file `example_test.go` contains the complete example,
 and the test suite runs it.
 
+```sh
+go get github.com/magisterai/lua
+```
+
 ```go
+import (
+    "github.com/magisterai/lua"
+    "github.com/magisterai/lua/library"
+)
+
 program, _ := lua.Compile("tool.lua", `
     local total = 0
     while true do total = total + price("widget") end
@@ -279,11 +288,13 @@ The directory `cmd/lua` contains a command that runs Lua scripts from a terminal
 options of the `lua` program of C Lua and prints the same messages.
 
 ```sh
-go build -o lua ./cmd/lua
-./lua script.lua first second
-./lua -e 'print(_VERSION)'
-./lua -i
+go install github.com/magisterai/lua/cmd/lua@latest
+lua script.lua first second
+lua -e 'print(_VERSION)'
+lua -i
 ```
+
+The command `go build -o lua ./cmd/lua` builds the command from a copy of the repository.
 
 - The command reads the variables `LUA_INIT`, `LUA_PATH` and `LUA_CPATH`, and it sets the table `arg`.
 - The command has the prompt of C Lua, with `_PROMPT` and `_PROMPT2`.
@@ -309,7 +320,7 @@ A script cannot catch a stop from the first three options. The command prints th
 and the exit status is 1.
 
 ```sh
-./lua --timeout=2s --memory=64m --libraries=base,string,table,math tool.lua
+lua --timeout=2s --memory=64m --libraries=base,string,table,math tool.lua
 ```
 
 The command has these differences from the `lua` program of C Lua:

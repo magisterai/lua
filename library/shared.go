@@ -7,7 +7,7 @@
 // of the runtime, because protected calls, errors, collection and coroutines are its machinery.
 package library
 
-import "magisterai/lua"
+import "github.com/magisterai/lua"
 
 // spend charges the instruction budget for work on bytes bytes of text.
 func spend(call lua.CallContext, bytes int) error {

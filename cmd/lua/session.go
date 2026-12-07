@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 // version is the first line the reference prints, with the name of this implementation in it.

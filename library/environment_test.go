@@ -3,7 +3,7 @@ package library
 import (
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 func setField(test *testing.T, state *lua.State, table lua.Value, name string, value lua.Value) {

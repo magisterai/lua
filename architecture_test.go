@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 func TestArenaPointersSurviveGrowth(test *testing.T) {

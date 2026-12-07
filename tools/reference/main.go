@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"magisterai/lua/internal/benchmarks"
+	"github.com/magisterai/lua/internal/benchmarks"
 )
 
 type measurement struct {

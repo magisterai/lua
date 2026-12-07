@@ -1,8 +1,8 @@
 package compiler
 
 import (
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/syntax"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/syntax"
 )
 
 // maximumExpressionDepth bounds how deep the compiler goes into one expression. the parser

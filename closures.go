@@ -5,7 +5,7 @@ import (
 	"math"
 	"sort"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 // An upvalue is either an open (thread, integer stack index) or a closed Lua value.

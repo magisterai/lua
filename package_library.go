@@ -5,7 +5,7 @@ import (
 	"io/fs"
 	"strings"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 // the reference's package.config: the directory separator, the separator of path templates, the

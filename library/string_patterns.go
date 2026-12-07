@@ -3,7 +3,7 @@ package library
 import (
 	"strings"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // the matcher is a port of C Lua's, kept close to it so that it accepts and rejects the same

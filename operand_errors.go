@@ -1,6 +1,6 @@
 package lua
 
-import "magisterai/lua/internal/bytecode"
+import "github.com/magisterai/lua/internal/bytecode"
 
 // binaryError words a failed binary operation the way C Lua does. a string operand reaches the
 // string library's arithmetic there, which reports both operand types.

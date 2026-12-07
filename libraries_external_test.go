@@ -7,8 +7,8 @@ import (
 	"strings"
 	"syscall"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 func init() {

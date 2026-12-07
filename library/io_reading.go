@@ -6,7 +6,7 @@ import (
 	"io"
 	"syscall"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // maximumNumeralLength is the reference's limit on the text of a number that "n" reads.

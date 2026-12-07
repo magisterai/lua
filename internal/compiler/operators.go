@@ -1,8 +1,8 @@
 package compiler
 
 import (
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/syntax"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/syntax"
 )
 
 // operations is the instruction that computes each operator. the operators not listed have no

@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // System is what the os library may reach outside the state. A state reads no clock, no

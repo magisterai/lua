@@ -1,8 +1,8 @@
 package lua
 
 import (
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/compiler"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/compiler"
 )
 
 // Program is an immutable compiled chunk, shareable across states.

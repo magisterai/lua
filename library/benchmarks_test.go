@@ -3,7 +3,7 @@ package library
 import (
 	"testing"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // libraryWorkloads are functions that spend their time inside one library function each. the

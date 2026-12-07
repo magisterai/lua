@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"magisterai/lua"
-	"magisterai/lua/library"
+	"github.com/magisterai/lua"
+	"github.com/magisterai/lua/library"
 )
 
 func coroutineFunction(test *testing.T, state *lua.State, source string) lua.Value {

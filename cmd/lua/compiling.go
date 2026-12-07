@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // compileOnly is --parse and --list: every file named is compiled, and listed if that was

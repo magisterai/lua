@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 func baseHandledCall(call CallContext) (int, error) {

@@ -3,7 +3,7 @@ package lua
 import (
 	"math"
 
-	"magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/bytecode"
 )
 
 type collectionPhase uint8

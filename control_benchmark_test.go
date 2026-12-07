@@ -3,7 +3,7 @@ package lua
 import (
 	"testing"
 
-	"magisterai/lua/internal/benchmarks"
+	"github.com/magisterai/lua/internal/benchmarks"
 )
 
 func prepareControlWorkload(test testing.TB, specification benchmarks.Workload) kernelWorkload {

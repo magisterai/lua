@@ -1,8 +1,8 @@
 package compiler
 
 import (
-	"magisterai/lua/internal/bytecode"
-	"magisterai/lua/internal/syntax"
+	"github.com/magisterai/lua/internal/bytecode"
+	"github.com/magisterai/lua/internal/syntax"
 )
 
 func (compiler *functionCompiler) beginLoop() *loopCompilation {

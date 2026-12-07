@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"magisterai/lua/internal/benchmarks"
+	"github.com/magisterai/lua/internal/benchmarks"
 )
 
 // The budget is part of the sandbox contract: these are the exact units each workload consumes.

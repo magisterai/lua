@@ -1,6 +1,6 @@
 package lua
 
-import "magisterai/lua/internal/bytecode"
+import "github.com/magisterai/lua/internal/bytecode"
 
 // arithmetic on strings belongs to the string library, as in C Lua: a string that spells a
 // number is an operand only because the metatable every string shares holds these functions.

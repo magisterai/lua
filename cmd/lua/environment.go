@@ -3,7 +3,7 @@ package main
 import (
 	"strings"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // versionSuffix ends the name of a variable that is meant for this version of Lua alone.

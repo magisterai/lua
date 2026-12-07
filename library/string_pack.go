@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"magisterai/lua"
+	"github.com/magisterai/lua"
 )
 
 // string.pack, string.unpack, and string.packsize, after the reference implementation. the
