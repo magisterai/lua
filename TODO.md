@@ -62,10 +62,13 @@ suite is in [the suite's record](documentation/architecture/official-suite.md).
 
 ## Embedding
 
-- **A read from a file is not interrupted.** A [context](documentation/architecture/contexts.md) ends a
-  script that runs, a function that charges for its work, and a wait for a command. A script that waits in
-  `io.read` for a file to have something, standard input above all, waits on. A command that is stopped is the
-  shell alone: what the shell started lives on.
+- **A write to a file is not interrupted.** A [context](documentation/architecture/contexts.md) ends a
+  script that runs, a function that charges for its work, a wait for a command, and a read that waits for
+  standard input or for a file that can be told when to stop, as a pipe or a terminal can. A script that
+  writes to a pipe nobody reads waits on, and so does one that reads a file of the host's own kind that can
+  wait and has no `SetReadDeadline`. A command that is stopped is the shell alone: what the shell started
+  lives on. A read of standard input that was given up leaves a goroutine waiting for the input, which keeps
+  what it reads for the next reader.
 - **A host function that yields cannot go on afterwards.** `CallContext.Yield` is the function's last act,
   and what the resume passes are its results. C Lua's `lua_yieldk` names a function to continue in.
 - **A context that raises** does not interrupt a host function that works for long, as an interrupt does

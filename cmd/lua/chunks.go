@@ -82,6 +82,9 @@ const interruptedStatus = 130
 func (session *session) protected(function lua.Value, arguments ...lua.Value) (results []lua.Value, message string,
 	failed bool, err error) {
 	ctx, cancel := context.WithCancelCause(session.call.Context())
+	outer, reported := session.interrupt, session.interruptRead
+	session.interrupt, session.interruptRead = ctx, false
+	defer func() { session.interrupt, session.interruptRead = outer, reported }()
 	signals, returned := make(chan os.Signal, 1), make(chan struct{})
 	signal.Notify(signals, os.Interrupt)
 	go func() {

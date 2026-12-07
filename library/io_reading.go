@@ -45,7 +45,11 @@ func (handle *fileHandle) readFormats(call lua.CallContext, formats []lua.Value,
 		return 0, false, failure, nil
 	}
 	if handle.reader == nil {
-		handle.reader = bufio.NewReader(handle.source)
+		if shared, isShared := handle.source.(*bufio.Reader); isShared {
+			handle.reader = shared
+		} else {
+			handle.reader = bufio.NewReader(handle.source)
+		}
 	}
 	state := call.State()
 	if len(formats) == 0 {

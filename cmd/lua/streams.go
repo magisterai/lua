@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"io"
 	"os"
 )
@@ -50,6 +52,30 @@ func (lines printed) Write(content []byte) (int, error) {
 	count, err := lines.output.Write(content)
 	if err == nil {
 		err = lines.output.Flush()
+	}
+	return count, err
+}
+
+// readContext is the context a read of standard input does not wait past: an interrupt from
+// the keyboard that no read has reported yet, and otherwise the limit on the whole run.
+func (session *session) readContext() context.Context {
+	if session.interrupt != nil && !session.interruptRead {
+		return session.interrupt
+	}
+	return session.limit
+}
+
+// keyboard is standard input as every reader of it reads it. a read that an interrupt from the
+// keyboard ended says so once, so that a script that catches the interrupt can read again.
+type keyboard struct {
+	session *session
+	reader  io.Reader
+}
+
+func (input keyboard) Read(buffer []byte) (int, error) {
+	count, err := input.reader.Read(buffer)
+	if errors.Is(err, errInterrupted) {
+		input.session.interruptRead = true
 	}
 	return count, err
 }

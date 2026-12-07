@@ -30,6 +30,11 @@ type session struct {
 	errors    io.Writer
 	// files are the local files, whose standard files the three above are made of.
 	files library.Files
+	// limit is the context of the whole run. interrupt is the context of the chunk that is
+	// running, which an interrupt from the keyboard ends, and interruptRead says a read of
+	// standard input has reported that interrupt: the next read waits again.
+	limit, interrupt context.Context
+	interruptRead    bool
 	// variable reads a variable of the process's environment.
 	variable func(name string) (string, bool)
 	// terminal says that standard input is a terminal.
@@ -68,9 +73,11 @@ func run(arguments []string) int {
 		fmt.Fprintln(output, version)
 	}
 	session := &session{
-		options: chosen, arguments: arguments, input: bufio.NewReaderSize(files.Input, 1<<16), output: output,
-		errors: files.Error, files: files, variable: os.LookupEnv, terminal: isTerminal(os.Stdin),
+		options: chosen, arguments: arguments, output: output, errors: files.Error, files: files,
+		variable: os.LookupEnv, terminal: isTerminal(os.Stdin), limit: context.Background(),
 	}
+	session.input = bufio.NewReaderSize(keyboard{session, library.Interruptible(files.Input, session.readContext)},
+		1<<16)
 	if chosen.ignoreEnvironment {
 		session.variable = func(string) (string, bool) { return "", false }
 	}
@@ -112,13 +119,12 @@ func (session *session) execute() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	ctx := context.Background()
 	if session.options.timeout != 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, session.options.timeout)
+		session.limit, cancel = context.WithTimeout(session.limit, session.options.timeout)
 		defer cancel()
 	}
-	results, err := state.CallWithContext(ctx, main, nil, nil)
+	results, err := state.CallWithContext(session.limit, main, nil, nil)
 	return len(results) == 1 && results[0].Truth(), err
 }
 

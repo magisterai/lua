@@ -92,9 +92,13 @@ when it returns to the script. A context made from a marked one is not marked.
 
 ## What is not covered
 
-- **A read from a file waits.** A script blocked in `io.read` of standard input, or of a file that has
-  nothing to give yet, waits until the file lets it go: a file is anything that reads and writes, and nothing
-  about it can be interrupted. [Commands](io-os-libraries.md#commands-and-contexts) are stopped.
+- **A read from a file ends with the context in two cases.** A file that can be told when to stop waiting,
+  which is one with a method `SetReadDeadline` that works, as a pipe, a terminal or a socket of package `os`
+  has, is told. Standard input is read on a goroutine of its own when it cannot be told, and what that read
+  brings after the context has ended is kept for the next read. `library.Interruptible` is both, for a host
+  that reads standard input itself. The read returns the cause of the context to the script as a failed
+  read, and the script ends where it next runs. A file of a host's own kind that can wait and cannot be told
+  waits on, and so does any write. [Commands](io-os-libraries.md#commands-and-contexts) are stopped.
 - **Finalizers and `State.Close` run under no context.** The instruction limit bounds them.
 - **Noticing takes up to a slice.** A context that is done is seen within 16,384 instructions, or at the next
   charge of a function that works for long. [Measured](../../performance/conformance.md#contexts), a script

@@ -276,10 +276,15 @@ A script can wait for the application and not occupy a goroutine. The applicatio
 coroutine. A host function yields a request to the application. The application resumes the script with the
 result.
 
-### Known limit
+### Known limits
 
-If a script reads from a file that has no data yet, the read blocks until the file returns. A context does
-not interrupt the read. See [contexts](documentation/architecture/contexts.md) and
+- A script that waits for standard input, a pipe or a terminal stops waiting when its context ends. If the
+  application supplies its own type of file, and a read of that file can wait, the type must have the method
+  `SetReadDeadline`. Without the method, the read waits until the file returns.
+- A write to a file that cannot accept more data waits until the file accepts it. A context does not
+  interrupt the write.
+
+See [contexts](documentation/architecture/contexts.md) and
 [the io and os libraries](documentation/architecture/io-os-libraries.md).
 
 ## The `lua` command

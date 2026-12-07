@@ -344,6 +344,40 @@ func TestOptionsOfThisCommand(test *testing.T) {
 	}
 }
 
+// a script that waits for standard input, and a prompt that waits for a line, end with the time
+// the run was given, though the input never gives anything.
+func TestADeadlineEndsAWaitForStandardInput(test *testing.T) {
+	for name, arguments := range map[string][]string{
+		"a script":   {"--timeout=200ms", "-e", "local line, why = io.read() print(line, why) while true do end"},
+		"the prompt": {"--timeout=200ms", "-i"},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			reading, writing, err := os.Pipe()
+			if err != nil {
+				test.Fatal(err)
+			}
+			defer reading.Close()
+			defer writing.Close()
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			command := exec.CommandContext(ctx, commandPath, arguments...)
+			command.Args[0] = "lua"
+			command.Stdin = reading
+			var output, problems bytes.Buffer
+			command.Stdout, command.Stderr = &output, &problems
+			err = command.Run()
+			if ctx.Err() != nil || command.ProcessState.ExitCode() != 1 ||
+				!strings.Contains(problems.String(), "context deadline exceeded") {
+				test.Fatalf("%v\noutput: %q\nerrors: %q", err, output.String(), problems.String())
+			}
+			if name == "a script" && !strings.HasPrefix(output.String(), "nil\tcontext deadline exceeded") {
+				test.Fatalf("what the read gave the script: %q", output.String())
+			}
+		})
+	}
+}
+
 // an interrupt from the keyboard raises an error in the script, which the script may catch
 // and go on from.
 func TestAnInterruptIsAnErrorTheScriptCatches(test *testing.T) {

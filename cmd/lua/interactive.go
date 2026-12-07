@@ -157,6 +157,10 @@ func (session *session) readLine(first bool) (line string, read bool, err error)
 	_ = session.output.Flush()
 	line, readErr := session.input.ReadString('\n')
 	if readErr != nil && line == "" {
+		if session.limit.Err() != nil {
+			// the wait for a line ended with the time the run was given.
+			return "", false, readErr
+		}
 		return "", false, nil
 	}
 	return strings.TrimSuffix(line, "\n"), true, nil

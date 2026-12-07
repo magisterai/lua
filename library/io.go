@@ -1,6 +1,7 @@
 package library
 
 import (
+	"bufio"
 	"context"
 	"io"
 	"os"
@@ -81,7 +82,9 @@ type Files struct {
 	Run func(command string, writing bool) (Process, error)
 	// Input, Output and Error are io.stdin, io.stdout and io.stderr. A writer that keeps output
 	// of its own and has a method Flush() error is asked to write it out when a script flushes
-	// the file.
+	// the file. Input is read through Interruptible, so that a script does not wait for it past
+	// the context of its call, unless it is a *bufio.Reader: that one is read as it is, buffer
+	// and all, which lets a host that reads standard input itself share it with a script.
 	Input  io.Reader
 	Output io.Writer
 	Error  io.Writer
@@ -177,6 +180,10 @@ func (files Files) open(state *lua.State, members lua.Value) error {
 			handle.seeker = seeker
 		} else if seeker, seekable := handle.sink.(io.Seeker); seekable {
 			handle.seeker = seeker
+		}
+		// a script that waits for standard input does not wait past the context of its call.
+		if _, shared := handle.source.(*bufio.Reader); handle.source != nil && !shared {
+			handle.source = Interruptible(handle.source, state.Context)
 		}
 		value, err := newFile(state, metatable, handle)
 		if err != nil {
@@ -276,6 +283,11 @@ func (files Files) openNamed(call lua.CallContext, name string, flag int, binary
 	handle := &fileHandle{seeker: file, closer: file}
 	if flag&os.O_WRONLY == 0 {
 		handle.source = file
+		// a file that can wait and can be told when to stop is told with the context of the
+		// call that reads it. a host's file that cannot be told is read as it is.
+		if limited := untilDeadline(file, call.State().Context); limited != nil {
+			handle.source = limited
+		}
 	}
 	if flag&(os.O_WRONLY|os.O_RDWR) != 0 {
 		handle.sink = file
