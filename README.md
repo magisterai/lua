@@ -4,6 +4,8 @@ The project is a Lua 5.5 runtime written in Go. A Go application embeds it to ru
 Lua source to verified bytecode and runs the bytecode on explicit call frames, so a Lua call does not use a
 Go stack frame. It uses only the Go standard library.
 
+[Magister AI](https://www.magisterai.com) develops and maintains the project.
+
 ## What problem does this solve?
 
 An application that runs Lua scripts has these requirements:
@@ -390,7 +392,8 @@ directory. No test requires the directory.
 
 ## License
 
-The project has the MIT license. The file [LICENSE](LICENSE) contains the text.
+The project has the MIT license. The file [LICENSE](LICENSE) contains the text. The copyright holder is
+[Magister AI](https://www.magisterai.com).
 
 Lua also has the MIT license. The `lua` command follows the standalone interpreter of C Lua, and the tests
 store results from C Lua. The file [NOTICE](NOTICE) contains the copyright notice of Lua.
