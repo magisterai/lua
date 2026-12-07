@@ -103,6 +103,10 @@ func describeSystemError(err error) (message string, number int) {
 	var code syscall.Errno
 	isCode := errors.As(err, &code)
 	if isCode {
+		if foreignErrors && code == syscall.ENOTDIR {
+			// what go makes of a path with a part that is not there, which C calls no such file.
+			code = syscall.ENOENT
+		}
 		if message, number = systemError(code); message != "" {
 			return message, number
 		}

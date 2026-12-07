@@ -124,7 +124,9 @@ func TestLocalSystemAndFiles(test *testing.T) {
 		file:write("on the disk")
 		file:close()
 		assert(os.rename(name, name .. ".moved"))
-		local text = io.open(name .. ".moved"):read("a")
+		local moved = io.open(name .. ".moved")
+		local text = moved:read("a")
+		moved:close()
 		local temporary = os.tmpname()
 		local exists = io.open(temporary) ~= nil
 		return text, os.remove(name .. ".moved"), io.open(name .. ".moved"), exists, os.remove(temporary),
