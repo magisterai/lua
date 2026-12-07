@@ -4,9 +4,18 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## The call path
+
+The latest record is of [the call path](call-path.md). The usual call and the usual return were written to
+make no call of their own, which keeps what they work with out of memory, and the frame record is written
+where it stands. Lua calls are 16 to 22% faster, multiple results 20%, closure calls 17%, method calls 15%
+and varargs 10%; three loops that make no call are 3 to 5% slower for where the loop's code now lies. The
+median against C Lua 5.5.1 goes from 1.83 to 1.75. Two guesses were measured first and dropped: the count of
+the instruction budget and the clearing of a new frame cost nothing that can be measured.
+
 ## A profile for the compiler
 
-The latest record is of [a build with a profile, and what the profile pointed at](profile-guided.md). The
+The record before is of [a build with a profile, and what the profile pointed at](profile-guided.md). The
 whole profile makes the libraries faster and the interpreter slower, method calls by 12%. What it showed in
 the pattern matcher was done by hand: `string.find` with a pattern is 40% faster, `upper` and `lower` 25%,
 `gsub` 13% and `match` 10%, and the median against C Lua 5.5.1 goes from 1.88 to 1.81. The part of the
@@ -15,7 +24,7 @@ and math functions 4 to 13% faster.
 
 ## Conformance work
 
-The record before is of [the `lua` command and what it asked of the runtime](command.md): nothing a script
+An earlier record is of [the `lua` command and what it asked of the runtime](command.md): nothing a script
 runs is slower, and one check had to be written where it does not move the code after it.
 
 The current [results](conformance.md) measure the 31 revisions that brought the debug library, the io and os

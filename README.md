@@ -27,7 +27,7 @@ This runtime addresses the three requirements:
 - The runtime conforms to C Lua 5.5.1. It passes all 27 files of the C Lua test suite that test the language,
   the standard libraries and the standalone interpreter. It gives the same result as C Lua for 2,432
   comparison chunks. See [Conformance](#conformance).
-- The runtime is fast. The median time is 1.8 times the time of C Lua 5.5.1 in 30 workloads. The median
+- The runtime is fast. The median time is 1.75 times the time of C Lua 5.5.1 in 30 workloads. The median
   time is approximately one fifth of the time of the two Go implementations. A workload that has run before
   allocates no memory in 28 of the 30 workloads. See [Performance](#performance).
 - The application controls the script. A script has only the libraries that the application lists. A script
@@ -86,43 +86,43 @@ microseconds for one call of the workload. Each time is the median of nine sampl
 
 | Workload | This runtime | C Lua 5.5.1 | Times C | GopherLua | Shopify go-lua |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Numeric | 12.2 | 8.0 | 1.54 | 98.6 | 111.5 |
-| Array | 18.9 | 10.5 | 1.80 | 127.7 | 142.7 |
-| Field | 19.8 | 10.4 | 1.90 | 148.8 | 178.8 |
-| LuaCall | 77.7 | 31.6 | 2.45 | 312.2 | 325.6 |
-| HostCall | 71.7 | 30.1 | 2.38 | 292.3 | 223.4 |
-| WhileLoop | 18.1 | 13.7 | 1.32 | 94.1 | 110.0 |
-| Float | 17.9 | 5.9 | 3.04 | 97.6 | 111.5 |
-| Branches | 32.7 | 17.2 | 1.90 | 382.8 | 416.1 |
-| ArrayWrite | 31.5 | 17.7 | 1.79 | 223.1 | 228.8 |
-| HashMiss | 40.8 | 23.7 | 1.72 | 197.0 | 187.6 |
-| Sparse | 27.6 | 13.6 | 2.03 | 170.9 | 257.4 |
-| GenericFor | 36.4 | 38.6 | 0.94 | 388.4 | 210.3 |
-| ClosureCall | 86.2 | 39.0 | 2.21 | 356.1 | 367.5 |
-| MethodCall | 137.2 | 78.8 | 1.74 | 647.2 | 758.8 |
-| TailCall | 2.3 | 1.1 | 2.10 | 4.2 | 4.8 |
-| Varargs | 138.2 | 65.7 | 2.10 | 499.4 | 514.6 |
-| MultipleResults | 90.9 | 43.8 | 2.08 | 404.4 | 407.3 |
-| StringCompare | 31.7 | 44.0 | 0.72 | 170.4 | 139.2 |
-| ProtectedSuccess | 168.8 | 99.3 | 1.70 | 643.6 | 883.1 |
-| ProtectedFailure | 28.3 | 16.9 | 1.67 | 478.2 | n/a |
-| HostReentry | 206.6 | 84.5 | 2.45 | 574.8 | 713.8 |
-| StringMethod | 109.9 | 49.0 | 2.24 | 429.3 | 413.6 |
-| StringByte | 136.2 | 66.8 | 2.04 | 659.8 | 704.4 |
-| StringSub | 206.7 | 103.7 | 1.99 | 939.3 | 1020.8 |
-| StringFormat | 74.8 | 131.3 | 0.57 | 778.1 | 367.7 |
-| StringFind | 130.3 | 125.7 | 1.04 | 1161.1 | n/a |
-| StringMatch | 121.4 | 78.1 | 1.55 | 1027.4 | n/a |
-| StringGsub | 167.6 | 130.4 | 1.29 | 1030.2 | n/a |
-| StringGmatch | 321.8 | 176.9 | 1.82 | 986.3 | n/a |
-| StringUpper | 52.2 | 73.3 | 0.71 | 204.3 | 213.1 |
+| Numeric | 12.3 | 7.8 | 1.59 | 96.0 | 108.0 |
+| Array | 19.5 | 10.4 | 1.88 | 123.7 | 139.0 |
+| Field | 19.5 | 10.3 | 1.90 | 145.8 | 169.7 |
+| LuaCall | 61.0 | 31.3 | 1.95 | 302.7 | 290.8 |
+| HostCall | 67.1 | 29.7 | 2.26 | 287.2 | 215.1 |
+| WhileLoop | 18.5 | 13.5 | 1.37 | 91.3 | 103.3 |
+| Float | 17.5 | 5.7 | 3.06 | 95.8 | 109.0 |
+| Branches | 31.9 | 17.0 | 1.88 | 400.7 | 413.8 |
+| ArrayWrite | 30.5 | 17.5 | 1.75 | 220.1 | 222.5 |
+| HashMiss | 40.0 | 23.4 | 1.71 | 190.9 | 172.4 |
+| Sparse | 28.1 | 13.4 | 2.10 | 166.9 | 251.5 |
+| GenericFor | 35.1 | 38.2 | 0.92 | 377.0 | 205.6 |
+| ClosureCall | 66.1 | 36.9 | 1.79 | 328.5 | 297.5 |
+| MethodCall | 113.0 | 70.0 | 1.62 | 548.0 | 691.0 |
+| TailCall | 2.2 | 1.1 | 2.02 | 4.0 | 4.7 |
+| Varargs | 125.6 | 65.1 | 1.93 | 480.9 | 459.5 |
+| MultipleResults | 71.1 | 42.9 | 1.66 | 399.9 | 365.2 |
+| StringCompare | 31.8 | 43.0 | 0.74 | 167.0 | 134.3 |
+| ProtectedSuccess | 165.7 | 97.3 | 1.70 | 590.9 | 848.1 |
+| ProtectedFailure | 25.3 | 16.4 | 1.55 | 461.9 | n/a |
+| HostReentry | 188.4 | 83.6 | 2.25 | 561.6 | 663.2 |
+| StringMethod | 105.3 | 48.7 | 2.16 | 421.2 | 391.3 |
+| StringByte | 131.3 | 66.5 | 1.98 | 662.3 | 670.0 |
+| StringSub | 198.8 | 103.2 | 1.93 | 915.3 | 991.2 |
+| StringFormat | 72.0 | 130.7 | 0.55 | 837.0 | 359.7 |
+| StringFind | 124.9 | 120.5 | 1.04 | 1148.2 | n/a |
+| StringMatch | 118.5 | 78.5 | 1.51 | 1017.8 | n/a |
+| StringGsub | 162.5 | 128.8 | 1.26 | 1023.2 | n/a |
+| StringGmatch | 307.6 | 175.8 | 1.75 | 978.9 | n/a |
+| StringUpper | 49.6 | 72.3 | 0.69 | 197.2 | 210.3 |
 
-- The median time of this runtime is 1.81 times the time of C Lua. The range is 0.57 to 3.04.
+- The median time of this runtime is 1.75 times the time of C Lua. The range is 0.55 to 3.06.
 - The runtime is faster than C Lua in four workloads: StringFormat, StringUpper, StringCompare and
   GenericFor.
-- GopherLua takes 1.8 to 17 times as long as this runtime. The median is 5.0 times.
-- Shopify go-lua takes 2.1 to 13 times as long as this runtime in the 25 workloads that it can run. The
-  median is 4.9 times.
+- GopherLua takes 1.8 to 18 times as long as this runtime. The median is 5.1 times.
+- Shopify go-lua takes 2.2 to 13 times as long as this runtime in the 25 workloads that it can run. The
+  median is 5.1 times.
 - The table shows a build without a profile for the compiler. The [`lua` command](#the-lua-command) is
   built with a profile.
 

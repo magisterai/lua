@@ -98,17 +98,24 @@ of `main.lua` in C Lua's suite, with these differences:
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 30 shared workloads is 1.81 times C. The largest gaps: the float loop 3.04, Lua calls
-  2.45, host reentry 2.45, host calls 2.38, a string method 2.24, closure calls 2.21, varargs 2.10, and tail
-  calls 2.10.
+- The median over the 30 shared workloads is 1.75 times C. The largest gaps: the float loop 3.06, host calls
+  2.26, host reentry 2.25, a string method 2.16, a sparse table 2.10, tail calls 2.02, `string.byte` 1.98,
+  Lua calls 1.95, and varargs 1.93.
 - **Compiling is 14 to 17% slower than before the reference's lines and debug information were recorded**,
   and an error that reaches the host 45% slower for the copy of its stack; see
   [the measurements](performance/conformance.md).
 - **`table.insert` and `table.remove` at the front** move each element by a call across the package
   boundary, and their speed varies by a third with how the code around them is laid out.
-- **Calls are the largest remaining gap.** A Lua call and return cost about 10 ns against C's 4. The cost is
-  spread evenly over entering the frame, returning, and reloading the interpreter's state, with no single hot
-  spot; closing it needs a different frame design, not tuning.
+- **Calls are still twice C's.** One turn of a loop that calls a Lua function takes 14.4 ns against C's 7.7,
+  where it took 18.4. What is left is that a call and a return each leave the interpreter's loop and come
+  back to it, and the loop reads its frame's state again and stores seven values of it; see
+  [the measurements](performance/call-path.md). The count of the instruction budget and the clearing of a new
+  frame's registers were measured and cost nothing, so a frame laid over its arguments as C's is would not
+  help. Tail calls and varargs take the general entry, which still makes calls on its usual path.
+- **Host calls are 2.3 times C's.** A host call keeps what it works with across the callback, and counts an
+  activation, the collector's debt and the finalizers due on each call.
+- **Three loops are 3 to 5% slower than before the call path was rewritten**, the `while` loop, branches and
+  string comparison, for where the loop's code lies now.
 - **Metamethods that are functions** cost about three times C's: `__index`, `__add`, `__lt`, and `__call`
   handlers at 29 to 45 ns against 9 to 15. An instruction's rule fails, and the fallback finds and enters the
   handler; the remaining cost is in that detour.
