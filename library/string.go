@@ -74,7 +74,9 @@ func stringSub(call lua.CallContext) (int, error) {
 	return call.ReturnString(text[first-1 : last])
 }
 
-func mapBytes(call lua.CallContext, convert func(byte) byte) (int, error) {
+// changeCase is upper and lower: every letter from first to last becomes the same letter of the
+// other case, which in ASCII differs from it in one bit.
+func changeCase(call lua.CallContext, first, last byte) (int, error) {
 	text, err := call.StringArgument(0)
 	if err != nil {
 		return 0, err
@@ -82,28 +84,16 @@ func mapBytes(call lua.CallContext, convert func(byte) byte) (int, error) {
 	var storage [128]byte
 	converted := append(storage[:0], text...)
 	for index, character := range converted {
-		converted[index] = convert(character)
+		if character >= first && character <= last {
+			converted[index] = character ^ 0x20
+		}
 	}
 	return call.ReturnBytes(converted)
 }
 
-func stringUpper(call lua.CallContext) (int, error) {
-	return mapBytes(call, func(character byte) byte {
-		if character >= 'a' && character <= 'z' {
-			return character - 'a' + 'A'
-		}
-		return character
-	})
-}
+func stringUpper(call lua.CallContext) (int, error) { return changeCase(call, 'a', 'z') }
 
-func stringLower(call lua.CallContext) (int, error) {
-	return mapBytes(call, func(character byte) byte {
-		if character >= 'A' && character <= 'Z' {
-			return character - 'A' + 'a'
-		}
-		return character
-	})
-}
+func stringLower(call lua.CallContext) (int, error) { return changeCase(call, 'A', 'Z') }
 
 func stringReverse(call lua.CallContext) (int, error) {
 	text, err := call.StringArgument(0)

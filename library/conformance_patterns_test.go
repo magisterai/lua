@@ -55,6 +55,80 @@ func init() {
 			("12ab"):match("%D+"), ("ab12"):match("%A+"), ("a_1"):match("%W")`,
 		`return ("x"):match(".-"), (""):match(".*"), (""):match("^$"),
 			("abc"):match("b-"), ("abc"):match("b-c"), ("ab"):match("a.-b")`,
+		// every class against every character, alone and in a set, and the letters that name none.
+		`local out = {}
+			for class in ("acdglpsuwxzACDGLPSUWXZ"):gmatch(".") do
+				local count, sum, inSet = 0, 0, 0
+				for code = 0, 255 do
+					local character = string.char(code)
+					if character:find("%" .. class) then count, sum = count + 1, sum + code end
+					if character:find("[%" .. class .. "]") then inSet = inSet + 1 end
+				end
+				out[#out + 1] = class .. count .. ":" .. sum .. ":" .. inSet
+			end
+			return table.concat(out, " ")`,
+		`return ("q"):find("%q"), ("Q"):find("%q"), ("Q"):find("%Q"), ("b"):find("%B"), ("e"):find("%e"),
+			("\200"):find("%\200"), ("@"):find("%~"), ("~"):find("%~"), ("{"):find("%["), ("["):find("%{")`,
+		// a pattern that begins with a plain character is tried only where that character is.
+		`return ("lorem ipsum dolor"):find("d%a+r"), ("abcabc"):find("c", 4), ("abc"):find("d%a"),
+			("aXbXc"):find("X.", 3), ("xxab"):find("ab."), ("aab"):match("a+b"), ("abab"):find("b$"), ("ab"):find("a$")`,
+		`return ("xyz"):find("a?y"), ("xyz"):find("a*z"), ("xyz"):find("a-z"), ("aaz"):match("a-z"),
+			("xyz"):match("z?"), ("xyz"):find("y?z")`,
+		`return ("a*b"):find("*b"), ("a+b"):find("+"), ("a-b"):find("-b"), ("a?b"):find("?b"), ("a^b"):find("a^"),
+			("x^y"):match("^y"), ("x^y"):match(".^y"), ("a*b"):find("**"), ("a--b"):find("--"), ("a-b"):find("-?b")`,
+		`return ("abc"):find("c", 3), ("abc"):find("c.", 3), ("abc"):find("a", 4), ("abc"):find("a.", 4),
+			("abc"):match("c()", -1), (""):find("a%a"), ("a\0b\0c"):find("\0c"), ("a\0b"):match("b\0?")`,
+		collect + `local out = ""; for s in ("a1 b2 a3 a"):gmatch("a%d") do out = out .. s .. ";" end; return out`,
+		collect + `local out = ""; for s, p in ("xaxaxa"):gmatch("(a)()", 3) do out = out .. s .. p .. ";" end; return out`,
+		collect + `local out = ""; for s in ("xyz"):gmatch("q.") do out = out .. s end; return out .. "none"`,
+		`local it = ("ab"):gmatch("b"); return it(), it(), it()`,
+		`return ("a1b22a333"):gsub("a%d+", "<%0>"), ("aaaa"):gsub("a", "b", 2), ("xyz"):gsub("q%a", "!"),
+			("abcabc"):gsub("c", ""), ("abab"):gsub("b$", "!"), ("abab"):gsub("a", "%0%0", 1)`,
+		`return ("k1 k2 j3"):gsub("k(%d)", function(digit) return digit + 1 end),
+			("k1 k2 j3"):gsub("k%d", {k1 = "one", k2 = false}), ("k1 k2"):gsub("k", function() end),
+			("x.y.z"):gsub(".%.", "<%0>"), ("aXbXc"):gsub("X", "%%")`,
+		// three thousand patterns and subjects put together at random, each given to find, match,
+		// gsub and gmatch. the results, and the messages of the patterns that are malformed, are
+		// summed, so that one number stands for all of them.
+		`local seed, sum = 1, 0
+			local function random(limit)
+				seed = (seed * 1103515245 + 12345) % 2147483648
+				return (seed // 65536) % limit + 1
+			end
+			local pieces = { "a", "b", "c", "a", "b", "x", ".", "%a", "%d", "%s", "%w", "%A", "%.", "%%", "[ab]",
+				"[^a]", "[a-c]", "(", ")", "()", "*", "+", "-", "?", "^", "$", "%b()", "%f[a]", "%1", " ", "1", "]",
+				"[", "%", "(a)", "(b+)" }
+			local letters = { "a", "b", "c", "x", " ", "1", "a", "b", "(", ")", ".", "^", "$", "-", "*" }
+			local function build(list, length)
+				local out = {}
+				for index = 1, length do out[index] = list[random(#list)] end
+				return table.concat(out)
+			end
+			local function add(...)
+				for index = 1, select("#", ...) do
+					local text = tostring((select(index, ...)))
+					for position = 1, #text do sum = (sum * 31 + text:byte(position)) % 2147483647 end
+					sum = (sum * 31 + 7) % 2147483647
+				end
+			end
+			for _ = 1, 3000 do
+				local subject, pattern = build(letters, random(12) - 1), build(pieces, random(4))
+				local start = random(8) - 3
+				add(pcall(string.find, subject, pattern, start))
+				add(pcall(string.match, subject, pattern, start))
+				add(pcall(string.gsub, subject, pattern, "<%0>"))
+				add(pcall(string.gsub, subject, pattern, "#", random(3) - 1))
+				add(pcall(function()
+					local count = 0
+					for first, second in string.gmatch(subject, pattern, start) do
+						count = count + 1
+						add(first, second)
+						if count > 40 then break end
+					end
+					return count
+				end))
+			end
+			return sum, seed`,
 		// gmatch
 		collect + `local out = "";
 			for word in ("one two three"):gmatch("%a+") do out = out .. word .. ";" end; return out`,

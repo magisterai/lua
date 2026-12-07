@@ -29,11 +29,13 @@ type patternMatcher struct {
 	source, pattern string
 	level           int
 	captures        [maximumCaptures]patternCapture
-	depth           int
 	// steps are the matching steps not yet charged to the instruction budget, and limit is how
 	// many the matcher may take before it charges them to call.
 	steps, limit uint64
 	call         lua.CallContext
+	// lead is the plain character the pattern begins with, when seeks says that it must.
+	lead  byte
+	seeks bool
 }
 
 // patternFailure carries a malformed-pattern message, or the error of a charge the call could
@@ -75,9 +77,7 @@ func at(text string, position int) byte {
 	return 0
 }
 
-func (matcher *patternMatcher) reset() {
-	matcher.level, matcher.depth = 0, maximumPatternDepth
-}
+func (matcher *patternMatcher) reset() { matcher.level = 0 }
 
 func (matcher *patternMatcher) classEnd(position int) int {
 	pattern := matcher.pattern
@@ -111,41 +111,61 @@ func (matcher *patternMatcher) classEnd(position int) int {
 	return position
 }
 
-func classMatches(character, class byte) bool {
-	lower := class | 0x20
-	var matches bool
-	switch lower {
+// characterClasses has, for each character, a bit for every class it is in, and classBits the
+// bit of the class a lower-case letter names. a test of a character against a class is then two
+// loads, where the reference asks the C library.
+var characterClasses, classBits = classTables()
+
+func classTables() (characters [256]uint16, bits [256]uint16) {
+	for index, letter := range []byte("acdglpsuwxz") {
+		bits[letter] = 1 << index
+		for character := range 256 {
+			if inClass(byte(character), letter) {
+				characters[character] |= 1 << index
+			}
+		}
+	}
+	return characters, bits
+}
+
+// inClass is what the classes are, in the C locale.
+func inClass(character, letter byte) bool {
+	digit := character >= '0' && character <= '9'
+	alphabetic := character|0x20 >= 'a' && character|0x20 <= 'z'
+	switch letter {
 	case 'a':
-		matches = character|0x20 >= 'a' && character|0x20 <= 'z'
+		return alphabetic
 	case 'c':
-		matches = character < 0x20 || character == 0x7f
+		return character < 0x20 || character == 0x7f
 	case 'd':
-		matches = character >= '0' && character <= '9'
+		return digit
 	case 'g':
-		matches = character > 0x20 && character < 0x7f
+		return character > 0x20 && character < 0x7f
 	case 'l':
-		matches = character >= 'a' && character <= 'z'
+		return character >= 'a' && character <= 'z'
 	case 'p':
-		matches = character > 0x20 && character < 0x7f && !(character >= '0' && character <= '9') &&
-			!(character|0x20 >= 'a' && character|0x20 <= 'z')
+		return character > 0x20 && character < 0x7f && !digit && !alphabetic
 	case 's':
-		matches = character == ' ' || character >= '\t' && character <= '\r'
+		return character == ' ' || character >= '\t' && character <= '\r'
 	case 'u':
-		matches = character >= 'A' && character <= 'Z'
+		return character >= 'A' && character <= 'Z'
 	case 'w':
-		matches = character >= '0' && character <= '9' || character|0x20 >= 'a' && character|0x20 <= 'z'
+		return digit || alphabetic
 	case 'x':
-		matches = character >= '0' && character <= '9' || character|0x20 >= 'a' && character|0x20 <= 'f'
-	case 'z':
-		// deprecated, and still honored by the reference implementation.
-		matches = character == 0
-	default:
+		return digit || character|0x20 >= 'a' && character|0x20 <= 'f'
+	}
+	// z is deprecated, and still honored by the reference implementation.
+	return character == 0
+}
+
+// classMatches tests a character against the class a letter after '%' names. an upper-case
+// letter is the complement of its class, and any other character stands for itself.
+func classMatches(character, class byte) bool {
+	bit := classBits[class|0x20]
+	if bit == 0 {
 		return class == character
 	}
-	if class >= 'A' && class <= 'Z' {
-		return !matches
-	}
-	return matches
+	return (characterClasses[character]&bit != 0) != (class&0x20 == 0)
 }
 
 // setMatches tests a character against the set from position to end, which are the indices of
@@ -214,22 +234,22 @@ func (matcher *patternMatcher) balance(source, position int) int {
 	return -1
 }
 
-func (matcher *patternMatcher) maximumExpansion(source, position, end int) int {
+func (matcher *patternMatcher) maximumExpansion(source, position, end, depth int) int {
 	count := 0
 	for matcher.singleMatches(source+count, position, end) {
 		count++
 	}
 	for ; count >= 0; count-- {
-		if result := matcher.match(source+count, end+1); result >= 0 {
+		if result := matcher.match(source+count, end+1, depth); result >= 0 {
 			return result
 		}
 	}
 	return -1
 }
 
-func (matcher *patternMatcher) minimumExpansion(source, position, end int) int {
+func (matcher *patternMatcher) minimumExpansion(source, position, end, depth int) int {
 	for {
-		if result := matcher.match(source, end+1); result >= 0 {
+		if result := matcher.match(source, end+1, depth); result >= 0 {
 			return result
 		}
 		if !matcher.singleMatches(source, position, end) {
@@ -239,20 +259,20 @@ func (matcher *patternMatcher) minimumExpansion(source, position, end int) int {
 	}
 }
 
-func (matcher *patternMatcher) startCapture(source, position, kind int) int {
+func (matcher *patternMatcher) startCapture(source, position, kind, depth int) int {
 	if matcher.level >= maximumCaptures {
 		matcher.fail("too many captures")
 	}
 	matcher.captures[matcher.level] = patternCapture{start: source, length: kind}
 	matcher.level++
-	result := matcher.match(source, position)
+	result := matcher.match(source, position, depth)
 	if result < 0 {
 		matcher.level--
 	}
 	return result
 }
 
-func (matcher *patternMatcher) endCapture(source, position int) int {
+func (matcher *patternMatcher) endCapture(source, position, depth int) int {
 	level := matcher.level - 1
 	for ; level >= 0; level-- {
 		if matcher.captures[level].length == captureUnfinished {
@@ -263,7 +283,7 @@ func (matcher *patternMatcher) endCapture(source, position int) int {
 		matcher.fail("invalid pattern capture")
 	}
 	matcher.captures[level].length = source - matcher.captures[level].start
-	result := matcher.match(source, position)
+	result := matcher.match(source, position, depth)
 	if result < 0 {
 		matcher.captures[level].length = captureUnfinished
 	}
@@ -292,24 +312,24 @@ func (matcher *patternMatcher) backReference(source int, digit byte) int {
 	return -1
 }
 
-// match reports where a match of the pattern from position ends when it starts at source.
-func (matcher *patternMatcher) match(source, position int) int {
-	if matcher.depth == 0 {
+// match reports where a match of the pattern from position ends when it starts at source. depth
+// is how many matches may still nest in this one, which bounds the go stack a pattern can use.
+func (matcher *patternMatcher) match(source, position, depth int) int {
+	if depth == 0 {
 		matcher.fail("pattern too complex")
 	}
-	matcher.depth--
-	defer func() { matcher.depth++ }()
+	depth--
 	pattern := matcher.pattern
 	for position != len(pattern) {
 		matcher.step()
 		switch pattern[position] {
 		case '(':
 			if at(pattern, position+1) == ')' {
-				return matcher.startCapture(source, position+2, capturePosition)
+				return matcher.startCapture(source, position+2, capturePosition, depth)
 			}
-			return matcher.startCapture(source, position+1, captureUnfinished)
+			return matcher.startCapture(source, position+1, captureUnfinished, depth)
 		case ')':
-			return matcher.endCapture(source, position+1)
+			return matcher.endCapture(source, position+1, depth)
 		case '$':
 			if position+1 == len(pattern) {
 				if source == len(matcher.source) {
@@ -349,7 +369,11 @@ func (matcher *patternMatcher) match(source, position int) int {
 				continue
 			}
 		}
-		end := matcher.classEnd(position)
+		// most items are one character, whose end needs no finding.
+		end := position + 1
+		if item := pattern[position]; item == '%' || item == '[' {
+			end = matcher.classEnd(position)
+		}
 		suffix := at(pattern, end)
 		if !matcher.singleMatches(source, position, end) {
 			if suffix == '*' || suffix == '?' || suffix == '-' {
@@ -360,16 +384,16 @@ func (matcher *patternMatcher) match(source, position int) int {
 		}
 		switch suffix {
 		case '?':
-			if result := matcher.match(source+1, end+1); result >= 0 {
+			if result := matcher.match(source+1, end+1, depth); result >= 0 {
 				return result
 			}
 			position = end + 1
 		case '+':
-			return matcher.maximumExpansion(source+1, position, end)
+			return matcher.maximumExpansion(source+1, position, end, depth)
 		case '*':
-			return matcher.maximumExpansion(source, position, end)
+			return matcher.maximumExpansion(source, position, end, depth)
 		case '-':
-			return matcher.minimumExpansion(source, position, end)
+			return matcher.minimumExpansion(source, position, end, depth)
 		default:
 			source++
 			position = end
@@ -395,6 +419,44 @@ func (matcher *patternMatcher) capture(index, start, end int) (text string, posi
 		return "", int64(captured.start) + 1, true
 	}
 	return matcher.source[captured.start : captured.start+captured.length], 0, false
+}
+
+// leadingLiteral is the plain character a pattern begins with, when it must: one that is no
+// class, set or capture, and that no '*', '?' or '-' after it makes optional. such a pattern
+// matches only where that character stands.
+func leadingLiteral(pattern string) (byte, bool) {
+	if len(pattern) == 0 {
+		return 0, false
+	}
+	switch pattern[0] {
+	case '(', ')', '$', '%', '.', '[':
+		return 0, false
+	}
+	if len(pattern) > 1 {
+		switch pattern[1] {
+		case '*', '?', '-':
+			return 0, false
+		}
+	}
+	return pattern[0], true
+}
+
+// seek is the next place from start where the pattern's leading character stands, or -1. a
+// search for a pattern that begins with one goes from one such place to the next, and is charged
+// the two steps that trying each place between them takes.
+func (matcher *patternMatcher) seek(start int) int {
+	found := strings.IndexByte(matcher.source[start:], matcher.lead)
+	skipped := found
+	if found < 0 {
+		skipped = len(matcher.source) - start + 1
+	}
+	if matcher.steps += 2 * uint64(skipped); matcher.steps > matcher.limit {
+		matcher.charge()
+	}
+	if found < 0 {
+		return -1
+	}
+	return start + found
 }
 
 func plainPattern(pattern string) bool { return !strings.ContainsAny(pattern, "^$*+?.([%-") }

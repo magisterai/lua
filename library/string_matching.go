@@ -23,6 +23,7 @@ func (pool *matchers) take(call lua.CallContext, source, pattern string) *patter
 	// the captures need no clearing: only those below level are ever read.
 	matcher.source, matcher.pattern, matcher.level, matcher.steps = source, pattern, 0, 0
 	matcher.call = call
+	matcher.lead, matcher.seeks = leadingLiteral(pattern)
 	matcher.limit = matcher.allowance()
 	return matcher
 }
@@ -115,8 +116,13 @@ func (pool *matchers) search(call lua.CallContext, find bool) (count int, err er
 	matcher := pool.take(call, source, pattern)
 	defer pool.end(call, matcher, &count, &err)
 	for ; start <= len(source); start++ {
+		if matcher.seeks && !anchored {
+			if start = matcher.seek(start); start < 0 {
+				break
+			}
+		}
 		matcher.reset()
-		if end := matcher.match(start, 0); end >= 0 {
+		if end := matcher.match(start, 0, maximumPatternDepth); end >= 0 {
 			if !find {
 				return returnCaptures(call, matcher, 0, start, end, true)
 			}
@@ -151,8 +157,16 @@ func (pool *matchers) globalMatch(call lua.CallContext) (int, error) {
 		matcher := pool.take(call, source, pattern)
 		defer pool.end(call, matcher, &count, &err)
 		for ; start <= len(source); start++ {
+			if matcher.seeks {
+				next := matcher.seek(start)
+				if next < 0 {
+					start = len(source) + 1
+					break
+				}
+				start = next
+			}
 			matcher.reset()
-			if end := matcher.match(start, 0); end >= 0 && end != lastMatch {
+			if end := matcher.match(start, 0, maximumPatternDepth); end >= 0 && end != lastMatch {
 				from := start
 				start, lastMatch = end, end
 				return returnCaptures(call, matcher, 0, from, end, true)
@@ -195,8 +209,17 @@ func (pool *matchers) substitute(call lua.CallContext) (count int, err error) {
 	result := storage[:0]
 	position, lastMatch, matches, changed := 0, -1, int64(0), false
 	for matches < limit {
+		if matcher.seeks && !anchored {
+			// what stands before the next place the pattern can match is kept as it is.
+			next := matcher.seek(position)
+			if next < 0 {
+				break
+			}
+			result = append(result, source[position:next]...)
+			position = next
+		}
 		matcher.reset()
-		if end := matcher.match(position, 0); end >= 0 && end != lastMatch {
+		if end := matcher.match(position, 0, maximumPatternDepth); end >= 0 && end != lastMatch {
 			matches++
 			var replaced bool
 			if result, replaced, err = appendReplacement(call, matcher, result, replacement, position, end); err != nil {

@@ -53,6 +53,19 @@ back references, `%b`, and `%f`. Like the original it recurses for alternatives,
 most 32 captures. `gmatch` returns a new function for each call, whose state is the subject, the pattern, and
 two positions held in a Go closure; nothing in it needs tracing.
 
+Three things are done another way than the original does them, and give the same results:
+
+- **A class is two table lookups.** `%a`, `%d`, `%s` and the rest are bits in a table of 256 entries, one bit
+  for each class a character is in, where the original asks the C library. The classes are those of the C
+  locale, which is the only locale a script has here.
+- **The depth is an argument.** Each nested match is handed how many more may nest in it. The original counts
+  in the matcher and counts back on the way out, which in Go wants a `defer` in the function that recurses.
+- **A search goes to where the pattern can begin.** A pattern that begins with a plain character, one that is
+  no class, set or capture and that no `*`, `?` or `-` makes optional, matches only where that character
+  stands. `find`, `match`, `gmatch` and `gsub` go from one such place to the next and do not try the places
+  between. They charge the steps that trying them would have taken, so a search costs a script's budget what
+  it did.
+
 ## Packing
 
 `pack`, `unpack`, and `packsize` follow the reference implementation option by option, including alignment with
@@ -101,11 +114,14 @@ Concatenation with `..` is not charged by length; it predates this accounting.
 
 ## Verification
 
-- 232 string and pattern chunks agree with C Lua 5.5.1, including every error message.
+- 245 string and pattern chunks agree with C Lua 5.5.1, including every error message. One of them tests
+  every class against every character. One gives 3,000 patterns and subjects, put together at random, to
+  `find`, `match`, `gsub` and `gmatch`, and compares the sum of what they return and raise. The same
+  comparison was run once over 320,000.
 - A fuzz target feeds arbitrary subjects, patterns, and replacements to `find`, `match`, `gsub`, `gmatch`, and
   `format` under a small budget and requires that each either finishes or stops at the limit. It found one
   defect: a back reference to a position capture read a negative length. The input is kept as a seed.
-- Go tests cover the budget for eight kinds of expensive call, the memory bounds, and the library under a
+- Go tests cover the budget for ten kinds of expensive call, the memory bounds, and the library under a
   collector step at every allocation.
 - Of 21 rules deliberately broken, 19 make a test fail or hang. The other two change no result: reserving
   memory for `rep` before building it, which only avoids a wasted allocation, and returning early when `rep`

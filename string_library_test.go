@@ -38,6 +38,8 @@ func TestStringWorkIsBudgeted(test *testing.T) {
 		"repeating":       `for i = 1, 100000 do local s = ("x"):rep(100000) end`,
 		"formatting":      `local s = ("x"):rep(100000); for i = 1, 100000 do local u = ("%s%s"):format(s, s) end`,
 		"gmatch":          `local s = ("a"):rep(100000); for i = 1, 1000 do for _ in s:gmatch("a-b") do end end`,
+		"find seeking":    `local s = ("x"):rep(100000); for i = 1, 1000 do s:find("y%a") end`,
+		"gmatch seeking":  `local s = ("x"):rep(100000); for i = 1, 1000 do for _ in s:gmatch("y") do end end`,
 	}
 	for name, source := range sources {
 		test.Run(name, func(test *testing.T) {
