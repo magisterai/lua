@@ -374,9 +374,9 @@ go test -run '^$' -bench . -benchmem -count 9 -cpu 1 . ./library
   successful protected calls and host reentry allocate no memory.
 - The race detector changes allocation, so the allocation checks do not run with `-race`. The functional
   tests run with `-race`.
-- GitHub runs the tests for each push and each pull request. It runs them on Linux and on macOS, with the
-  race detector, with 32-bit integers, and against C Lua 5.5.1 that it builds from source. The file
-  `.github/workflows/test.yml` contains the steps.
+- GitHub runs the tests for each push and each pull request. It runs them on Linux, on macOS and on
+  Windows, with the race detector, with 32-bit integers, and against C Lua 5.5.1 that it builds from source.
+  The file `.github/workflows/test.yml` contains the steps.
 - A separate tool compares timings with a baseline from the same computer.
 - The performance suite has more than 100 cases in the root package and 13 cases in `library`. See
   [table partitioning](performance/table-partitioning.md) for the comparison of table layouts.

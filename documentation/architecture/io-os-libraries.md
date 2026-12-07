@@ -116,8 +116,12 @@ in `System.Location`, which is UTC when the host names none.
 - **`os.date("!%z")` is `+0000`.** C on some systems gives the local offset there.
 - **`os.tmpname` makes the file**, as the reference does where it is built for POSIX.
 - **A buffer is at most 4,096 bytes** whatever size `setvbuf` names.
-- **`LocalFiles` and `LocalSystem` run commands with `/bin/sh`**, so `io.popen` and `os.execute` are for
-  systems that have one.
+- **`LocalFiles` and `LocalSystem` run commands with `/bin/sh`, and on Windows with `cmd`**, as C's `system`
+  and `popen` do on each.
+- **On Windows a failed system call is numbered and worded as C numbers and words it**, not as Go or the
+  system does: a file that is not there is error 2, `No such file or directory`. A temporary file is removed
+  when it is closed, since Windows does not remove a file that is open. Files are not opened in text mode:
+  what is written is what the file holds.
 - **Stopping a command kills the shell alone.** What the shell started lives on until it ends by itself; a
   script does not wait for it.
 
