@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -326,6 +327,9 @@ func TestCommandsAreTheHosts(test *testing.T) {
 // a pipe is closed with what its command has not yet said left unread: a command that never
 // stops writing is ended by that, and closing does not wait for it.
 func TestClosingAPipeDoesNotWaitForWhatIsUnread(test *testing.T) {
+	if runtime.GOOS == "windows" {
+		test.Skip("the command that never stops writing is a Unix one")
+	}
 	state := newState(test)
 	environment, err := state.NewEnvironment(lua.Base, IO(quietFiles()))
 	if err != nil {

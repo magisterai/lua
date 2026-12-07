@@ -19,6 +19,8 @@ type Suite struct {
 	Sources map[string][]string
 	// Run returns a chunk's results as a Results wrote them, or Failure.
 	Run func(test *testing.T, source string) string
+	// Skip, when it is set, gives the reason a chunk is not run on this machine, or nothing.
+	Skip func(source string) string
 }
 
 func (suite *Suite) recorded(test *testing.T) map[string]string {
@@ -38,6 +40,11 @@ func (suite *Suite) Check(test *testing.T) {
 	for area, sources := range suite.Sources {
 		for _, source := range sources {
 			test.Run(area, func(test *testing.T) {
+				if suite.Skip != nil {
+					if reason := suite.Skip(source); reason != "" {
+						test.Skip(reason)
+					}
+				}
 				expected, recorded := golden[source]
 				if !recorded {
 					test.Fatalf("no reference result recorded; run the reference test with "+

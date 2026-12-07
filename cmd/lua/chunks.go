@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"strconv"
@@ -204,14 +205,18 @@ func (session *session) readFile(name string) (contents, chunkName string, err e
 	return string(read), "@" + name, nil
 }
 
-// reasonOf is what the system said of a failure, as C's strerror words it.
+// reasonOf is what the system said of a failure, as C's strerror words it. a file that is not
+// there is worded here, since Windows has words of its own for it.
 func reasonOf(err error) string {
 	var number syscall.Errno
-	if !errors.As(err, &number) {
-		return ""
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return ": No such file or directory"
+	case errors.As(err, &number):
+		reason := number.Error()
+		return ": " + strings.ToUpper(reason[:1]) + reason[1:]
 	}
-	reason := number.Error()
-	return ": " + strings.ToUpper(reason[:1]) + reason[1:]
+	return ""
 }
 
 // withoutFirstLine prepares a file to be loaded as the reference does: a mark of byte order is

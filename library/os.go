@@ -73,28 +73,61 @@ func fileResult(call lua.CallContext, err error, name string) (int, error) {
 	return call.Return(lua.Nil(), text, lua.Integer(int64(number)))
 }
 
+// the errors of the C library a script is most likely to meet, with the number and the words C
+// has for each on every system. on Windows go numbers them in its own way, and words what the
+// system reports in the system's words.
+var systemErrors = []struct {
+	code    syscall.Errno
+	number  int
+	message string
+}{
+	{syscall.ENOENT, 2, "No such file or directory"}, {syscall.EBADF, 9, "Bad file descriptor"},
+	{syscall.EACCES, 13, "Permission denied"}, {syscall.EEXIST, 17, "File exists"},
+	{syscall.ENOTDIR, 20, "Not a directory"}, {syscall.EISDIR, 21, "Is a directory"},
+	{syscall.EINVAL, 22, "Invalid argument"}, {syscall.EMFILE, 24, "Too many open files"},
+	{syscall.ENOSPC, 28, "No space left on device"}, {syscall.ESPIPE, 29, "Illegal seek"},
+	{syscall.EPIPE, 32, "Broken pipe"},
+}
+
+func systemError(code syscall.Errno) (message string, number int) {
+	for _, known := range systemErrors {
+		if known.code == code {
+			return known.message, known.number
+		}
+	}
+	return "", 0
+}
+
 // describeSystemError words an error as the C library does, which a script may compare with.
 func describeSystemError(err error) (message string, number int) {
 	var code syscall.Errno
+	isCode := errors.As(err, &code)
+	if isCode {
+		if message, number = systemError(code); message != "" {
+			return message, number
+		}
+		if !foreignErrors {
+			// go words these as the C library does, but for the capital it begins with.
+			message = code.Error()
+			if message != "" && message[0] >= 'a' && message[0] <= 'z' {
+				message = string(message[0]-'a'+'A') + message[1:]
+			}
+			return message, int(code)
+		}
+	}
 	switch {
-	case errors.As(err, &code):
-		message, number = code.Error(), int(code)
 	case errors.Is(err, fs.ErrNotExist):
-		return "No such file or directory", int(syscall.ENOENT)
+		return systemError(syscall.ENOENT)
 	case errors.Is(err, fs.ErrPermission):
-		return "Permission denied", int(syscall.EACCES)
+		return systemError(syscall.EACCES)
 	case errors.Is(err, fs.ErrExist):
-		return "File exists", int(syscall.EEXIST)
+		return systemError(syscall.EEXIST)
 	case errors.Is(err, fs.ErrClosed):
-		return "Bad file descriptor", int(syscall.EBADF)
-	default:
-		return err.Error(), 0
+		return systemError(syscall.EBADF)
+	case isCode:
+		return code.Error(), int(code)
 	}
-	// go words these as the C library does, but for the capital it begins with.
-	if message != "" && message[0] >= 'a' && message[0] <= 'z' {
-		message = string(message[0]-'a'+'A') + message[1:]
-	}
-	return message, number
+	return err.Error(), 0
 }
 
 func (system System) clock(call lua.CallContext) (int, error) {

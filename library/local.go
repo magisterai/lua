@@ -30,7 +30,7 @@ func LocalSystem() System {
 		},
 		Execute: func(ctx context.Context, command string) (Exit, error) {
 			// the shell is killed when the context is done.
-			shell := exec.CommandContext(ctx, "/bin/sh", "-c", command)
+			shell := shellCommand(ctx, command)
 			shell.Stdin, shell.Stdout, shell.Stderr = os.Stdin, os.Stdout, os.Stderr
 			return exitOf(shell.Run())
 		},
@@ -60,12 +60,27 @@ func LocalFiles() Files {
 			if err != nil {
 				return nil, err
 			}
-			// the file has no name from here on, and is gone when it is closed.
-			return file, os.Remove(file.Name())
+			// the file has no name from here on, and is gone when it is closed. a system that
+			// does not let go of the name of a file that is open has it removed at the close.
+			if os.Remove(file.Name()) != nil {
+				return removedAtClose{file}, nil
+			}
+			return file, nil
 		},
 		Run:   runCommand,
 		Input: os.Stdin, Output: os.Stdout, Error: os.Stderr,
 	}
+}
+
+// removedAtClose is a temporary file whose name outlives it until it is closed.
+type removedAtClose struct{ *os.File }
+
+func (file removedAtClose) Close() error {
+	err := file.File.Close()
+	if removal := os.Remove(file.Name()); err == nil {
+		err = removal
+	}
+	return err
 }
 
 // a localProcess is a shell command with a pipe to its input or from its output.
@@ -76,7 +91,7 @@ type localProcess struct {
 }
 
 func runCommand(command string, writing bool) (Process, error) {
-	process := &localProcess{command: exec.Command("/bin/sh", "-c", command)}
+	process := &localProcess{command: shellCommand(context.Background(), command)}
 	process.command.Stderr = os.Stderr
 	var err error
 	if writing {

@@ -128,7 +128,8 @@ func TestLocalSystemAndFiles(test *testing.T) {
 		local temporary = os.tmpname()
 		local exists = io.open(temporary) ~= nil
 		return text, os.remove(name .. ".moved"), io.open(name .. ".moved"), exists, os.remove(temporary),
-			os.time() > 1700000000, os.clock() < 60, os.getenv("PATH") ~= nil, io.popen("echo piped"):read("l")`)
+			os.time() > 1700000000, os.clock() < 60, os.getenv("PATH") ~= nil,
+			(io.popen("echo piped"):read("l"):gsub("\r", ""))`)
 	if err != nil {
 		test.Fatal(err)
 	}

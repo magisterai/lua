@@ -2,6 +2,7 @@ package library
 
 import (
 	"io"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -96,7 +97,16 @@ func chunk(test testing.TB, state *lua.State, source string) lua.Value {
 var conformanceSources = map[string][]string{}
 
 var conformanceSuite = conformance.Suite{
-	Golden: "testdata/conformance.json", Sources: conformanceSources, Run: conformanceResult,
+	Golden: "testdata/conformance.json", Sources: conformanceSources, Run: conformanceResult, Skip: forAUnixShell,
+}
+
+// forAUnixShell is the reason a chunk is not run on Windows: the commands it gives the shell are
+// a Unix shell's, and so are the results recorded for it.
+func forAUnixShell(source string) string {
+	if runtime.GOOS == "windows" && (strings.Contains(source, "io.popen(") || strings.Contains(source, `os.execute("`)) {
+		return "the chunk runs commands of a Unix shell"
+	}
+	return ""
 }
 
 func conformanceResult(test *testing.T, source string) string {
