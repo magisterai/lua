@@ -98,8 +98,8 @@ of `main.lua` in C Lua's suite, with these differences:
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 30 shared workloads is 1.85 times C. The largest gaps: the float loop 3.07, Lua calls
-  2.43, host reentry 2.38, host calls 2.36, closure calls 2.23, a string method 2.22, varargs 2.11, and tail
+- The median over the 30 shared workloads is 1.81 times C. The largest gaps: the float loop 3.04, Lua calls
+  2.45, host reentry 2.45, host calls 2.38, a string method 2.24, closure calls 2.21, varargs 2.10, and tail
   calls 2.10.
 - **Compiling is 14 to 17% slower than before the reference's lines and debug information were recorded**,
   and an error that reaches the host 45% slower for the copy of its stack; see
@@ -114,6 +114,12 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   handler; the remaining cost is in that detour.
 - **Concatenation** of two or three short values takes 1.5 times C's time, and of four 1.3 times; eight
   values, and a line built of pieces with numbers in it, take what they take C.
+- **A profile for the compiler makes the interpreter slower**: method calls 12%, the `while` loop 9%, Lua
+  calls 4 to 7%. Only the part of it that names the libraries is used, and only for the `lua` command; see
+  [the measurements](performance/profile-guided.md). The profile is of the benchmarks and wants making again
+  after a large change to the libraries.
+- **`string.gmatch` is 1.8 times C's**, and the matcher's helpers still do not inline without a profile,
+  which makes `find`, `match` and `format` 8 to 9% faster.
 - **The interpreter's speed depends on how its one function is laid out.** A case more in its switch, or an
   argument more to a call in it, has made an unrelated loop 5% slower, and a case more in the function a
   call returns through a method call 16%, in one binary and not another; see
@@ -147,6 +153,10 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   functions that do least up to 9%; see [the measurements](performance/restructuring.md). A table checked once
   and then read and written without further checks would remove most of what the table functions pay, and
   `CallContext.Spend` is eight units of the compiler's cost over what inlines into a library function.
+- **The accessors of a host function do not inline**, `StringArgument`, `IntegerArgument`, `Return` and the
+  rest: the usual case alone costs the compiler 106 units against its limit of 80. A profile makes the
+  compiler inline them, and the `lua` command is built with one; a program that embeds the runtime has to
+  copy it. See [the measurements](performance/profile-guided.md).
 - **Some tests of the libraries remain in the root package**: those that look inside the runtime while a
   library function runs, at its frames, the values it holds and the collector under stress. They reach the
   libraries through a hook, as the benchmarks that use strings do.

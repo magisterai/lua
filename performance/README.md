@@ -4,9 +4,18 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## A profile for the compiler
+
+The latest record is of [a build with a profile, and what the profile pointed at](profile-guided.md). The
+whole profile makes the libraries faster and the interpreter slower, method calls by 12%. What it showed in
+the pattern matcher was done by hand: `string.find` with a pattern is 40% faster, `upper` and `lower` 25%,
+`gsub` 13% and `match` 10%, and the median against C Lua 5.5.1 goes from 1.88 to 1.81. The part of the
+profile that leaves the interpreter alone is kept for the `lua` command, where it makes most of the table
+and math functions 4 to 13% faster.
+
 ## Conformance work
 
-The latest record is of [the `lua` command and what it asked of the runtime](command.md): nothing a script
+The record before is of [the `lua` command and what it asked of the runtime](command.md): nothing a script
 runs is slower, and one check had to be written where it does not move the code after it.
 
 The current [results](conformance.md) measure the 31 revisions that brought the debug library, the io and os
