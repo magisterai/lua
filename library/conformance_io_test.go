@@ -26,7 +26,8 @@ func init() {
 		`local file = with("")
 			return clean(io.type(file), io.type(io.stdout), io.type(42), io.type(nil), tostring(file), file:close(),
 				io.type(file), tostring(file), pcall(io.type))`,
-		`local file = assert(io.open(name, "w"))
+		// positions are counted in a binary file, where a line end is one byte on every system.
+		`local file = assert(io.open(name, "wb"))
 			local written = file:write("one\n", 2, " ", 3.5, "\n") == file
 			return clean(written, file:seek("cur"), file:seek("set", 2), file:seek("end"), file:seek("cur", -3),
 				file:close(), pcall(file.write, file, "x"))`,
