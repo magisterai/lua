@@ -14,7 +14,7 @@ import (
 )
 
 // version is the first line the reference prints, with the name of this implementation in it.
-const version = "Lua 5.5.1 for Go. Lua is Copyright (C) 1994-2026 Lua.org, PUC-Rio"
+const version = "Lua 5.5.1 for Go, by Magister AI. Lua is Copyright (C) 1994-2026 Lua.org, PUC-Rio"
 
 // unlimitedInstructions is the budget of a script that was given none: more than a script runs
 // in a lifetime.
