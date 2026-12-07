@@ -59,7 +59,11 @@ func (thread *executionThread) closeUpvalues(first int) {
 
 type loadedRoutine struct {
 	*bytecode.Routine
-	constants []Value
+	// code, registers and parameters are the routine's own, kept here so that a call and a
+	// return reach them without going through the routine.
+	code                  []bytecode.Instruction
+	registers, parameters int
+	constants             []Value
 	// hints holds, for each instruction that reads or writes a constant key, the hash slot where
 	// that key was last found. a hint is only a place to look first: the slot's key is compared
 	// before it is used, in the table at hand, so a stale hint costs a lookup and nothing else.
@@ -178,6 +182,7 @@ func (state *State) load(program *Program, environment Value) (*LoadedProgram, e
 		}
 		code.routines[position] = loadedRoutine{
 			Routine: &program.code.Routines[position], constants: constants,
+			code: routine.Instructions, registers: routine.Registers, parameters: routine.Parameters,
 			hints:        make([]uint32, len(routine.Instructions)),
 			generalEntry: routine.Variadic || routine.Registers > fixedEntryRegisters,
 		}

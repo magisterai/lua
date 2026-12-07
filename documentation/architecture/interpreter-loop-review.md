@@ -32,9 +32,9 @@ take time proportional to the table, outside the instruction budget.
 ## What the loop relies on
 
 1. **Register window.** Storage extends 256 slots beyond the live top, so every frame base converts to a complete
-   array. Only `resizeStack` raises the top, growing the stack through `growStack`; `finish` and `unwind` only
-   lower it or restore a previous value. A test checks the window during deep calls, variable arguments, open
-   results, and host results.
+   array. `resizeStack` raises the top, growing the stack through `growStack`, and `enterFixed` raises it where
+   it has found the storage already there; `finish` and `unwind` only lower it or restore a previous value. A
+   test checks the window during deep calls, variable arguments, open results, and host results.
 2. **No reassignment while a frame runs.** Calls, returns, and variable-argument loading store the position and
    budget, call their single implementation, and restart from the innermost frame. Nothing inside the instruction
    loop appends frames or grows the stack.

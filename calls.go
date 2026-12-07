@@ -231,7 +231,8 @@ func (thread *executionThread) invoke(function Value, object *functionObject,
 
 // stack retains its high-water storage; only [0:stackTop] is live to Lua and its collector.
 // Callers initialize newly activated registers before execution or collection can observe them.
-// This is the only place the stack's top rises, and growStack the only place it grows. Storage
+// The stack's top rises here and in enterFixed, which makes the same test of the storage and
+// leaves the growing to this function. growStack is the only place the stack grows. Storage
 // always extends one register window beyond the top, so every frame base can address a complete
 // window. The common case, with storage already present, stays small enough to inline.
 func (thread *executionThread) resizeStack(size int) {
@@ -351,23 +352,26 @@ func (thread *executionThread) enter(function Value, object *functionObject,
 		thread.argumentScratch = thread.argumentScratch[:0]
 	}
 	clear(thread.stack[base+min(count, parameters) : base+registers])
-	frame := callFrame{
-		function: function, routine: routine, base: base, returnBase: returnBase,
-		expectedResults: int32(expected),
-		variableCount:   int32(variableCount),
-		tail:            reuse && len(thread.frames) != 0,
-	}
-	if routine == nil {
-		frame.top = int32(count)
-	}
-	if reuse && len(thread.frames) != 0 {
-		thread.frames[len(thread.frames)-1] = frame
+	// the frame is written where it stands, as enterFixed writes it.
+	depth := len(thread.frames)
+	replaces := reuse && depth != 0
+	if replaces {
+		depth--
 	} else {
-		if len(thread.frames) == cap(thread.frames) {
+		if depth == cap(thread.frames) {
 			thread.growFrames()
 		}
-		thread.frames = append(thread.frames, frame)
+		thread.frames = thread.frames[:depth+1]
 	}
+	top := 0
+	if routine == nil {
+		top = count
+	}
+	frame := &thread.frames[depth]
+	frame.function, frame.routine, frame.base, frame.instruction = function, routine, base, 0
+	frame.returnBase, frame.variableCount, frame.top = returnBase, int32(variableCount), int32(top)
+	frame.expectedResults, frame.continuation, frame.tail = int32(expected), continuationNone, replaces
+	frame.extraArguments, frame.marks = 0, 0
 	return nil
 }
 

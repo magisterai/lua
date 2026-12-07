@@ -16,29 +16,54 @@ func (thread *executionThread) enterFixed(function Value, arguments, count, retu
 	if routine == nil {
 		return thread.callHost(function, object, arguments, count, returnBase, expected)
 	}
+	// one test finds every call that is not the usual one. each of them ends this function, so
+	// that the usual call makes none of its own and keeps what it works with in registers.
+	depth, base := len(thread.frames), thread.stackTop
+	top := base + routine.registers
+	if routine.generalEntry || depth >= thread.frameLimit || depth == cap(thread.frames) ||
+		top+registerWindow > len(thread.stack) {
+		return thread.enterUnusual(function, object, arguments, count, returnBase, expected)
+	}
+	thread.stackTop = top
+	// even trusted bytecode may read a register before writing it. stale storage is not nil.
+	// the window is small, so loops avoid the fixed cost of a bulk copy and a bulk clear.
+	stack := thread.stack
+	window, available := stack[base:top], min(count, routine.parameters)
+	for index := 0; index < available; index++ {
+		window[index] = stack[arguments+index]
+	}
+	for index := available; index < len(window); index++ {
+		window[index] = Nil()
+	}
+	// the frame is written where it stands, field by field: built first and then stored, it is
+	// copied through the collector's check of every pointer in it.
+	thread.frames = thread.frames[:depth+1]
+	frame := &thread.frames[depth]
+	frame.function, frame.routine, frame.base, frame.instruction = function, routine, base, 0
+	frame.returnBase, frame.variableCount, frame.top, frame.expectedResults = returnBase, 0, 0, int32(expected)
+	frame.continuation, frame.tail, frame.extraArguments, frame.marks = continuationNone, false, 0, 0
+	return nil
+}
+
+// enterUnusual is the rest of enterFixed: a routine that takes the general entry, a stack of
+// frames that is full, and storage that has to grow. once there is room the call is the usual
+// one.
+//
+//go:noinline
+func (thread *executionThread) enterUnusual(function Value, object *functionObject,
+	arguments, count, returnBase, expected int) error {
+	routine := object.routine
 	if routine.generalEntry {
 		return thread.enter(function, object, arguments, count, returnBase, expected, false)
 	}
 	if len(thread.frames) >= thread.frameLimit {
 		return thread.overflow()
 	}
-	base := thread.stackTop
-	thread.resizeStack(base + routine.Registers)
-	// even trusted bytecode may read a register before writing it. stale storage is not nil.
-	// the window is small, so loops avoid the fixed cost of a bulk copy and a bulk clear.
-	window, available := thread.stack[base:base+routine.Registers], min(count, routine.Parameters)
-	for index := 0; index < available; index++ {
-		window[index] = thread.stack[arguments+index]
-	}
-	for index := available; index < len(window); index++ {
-		window[index] = Nil()
-	}
 	if len(thread.frames) == cap(thread.frames) {
 		thread.growFrames()
 	}
-	thread.frames = append(thread.frames, callFrame{
-		function: function, routine: routine, base: base,
-		returnBase: returnBase, expectedResults: int32(expected),
-	})
-	return nil
+	top := thread.stackTop
+	thread.resizeStack(top + routine.Registers)
+	thread.stackTop = top
+	return thread.enterFixed(function, arguments, count, returnBase, expected)
 }

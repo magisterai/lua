@@ -139,9 +139,12 @@ func (thread *executionThread) callHost(function Value, object *functionObject, 
 	if position == cap(thread.frames) {
 		thread.growFrames()
 	}
-	thread.frames = append(thread.frames, callFrame{
-		function: function, base: arguments, returnBase: returnBase, expectedResults: int32(expected), top: int32(count),
-	})
+	// written where it stands, as enterFixed writes a lua frame.
+	thread.frames = thread.frames[:position+1]
+	frame := &thread.frames[position]
+	frame.function, frame.routine, frame.base, frame.instruction = function, nil, arguments, 0
+	frame.returnBase, frame.variableCount, frame.top, frame.expectedResults = returnBase, 0, int32(count), int32(expected)
+	frame.continuation, frame.tail, frame.extraArguments, frame.marks = continuationNone, false, 0, 0
 	// what follows is invokeHost, with the function already in hand.
 	previous, rootBase, extent := thread.activeHost, len(thread.hostRoots), thread.hostExtent
 	thread.nextHost++
@@ -185,7 +188,7 @@ func (thread *executionThread) callHost(function Value, object *functionObject, 
 		copy(thread.stack[returnBase:], thread.stack[arguments:arguments+available])
 		clear(thread.stack[returnBase+available : end])
 	}
-	thread.resizeStack(max(caller.base+caller.routine.Registers, end))
+	thread.resizeStack(max(caller.base+caller.routine.registers, end))
 	// a host frame holds no pointer, so the slot it leaves needs no clearing.
 	thread.frames = thread.frames[:position]
 	return nil

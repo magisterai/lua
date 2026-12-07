@@ -134,6 +134,16 @@ stack on every instruction: one such value cost the call benchmarks about 8%. A 
 call reads it first. A failed instruction returns through `rescue`, which rereads the instruction from the frame,
 continues it through its metamethod where one applies, and asks `run` to enter the interpreter again.
 
+**The usual call and the usual return make no call of their own.** `enterFixed` enters a Lua function of a
+fixed number of arguments, and `finish` returns a few results to a Lua frame that waits for nothing else. Each
+makes one test for everything else, a function that takes the general entry, storage that has to grow, a frame
+limit reached, results without a fixed count, a caller with a continuation, and hands all of it to a second
+function as the last thing it does. The Go compiler keeps a value that is live across a call in memory, and it
+stores the value where every path that needs it again has passed: with a call on a rare path in the middle,
+the usual path stored seven values it never read back. The frame record is written field by field where it
+stands. Built as a value and appended, it was zeroed, filled, checked for the collector and copied. Together
+these made a Lua call 16 to 22% faster; [the record](../../performance/call-path.md) has the measurements.
+
 The instruction budget stays exact. One unit is one instruction or one host activation; a fused comparison and
 its branch word are one unit, and a numeric loop spends one unit per iteration. A test pins the exact units
 consumed by all 25 workloads.

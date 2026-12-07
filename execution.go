@@ -37,7 +37,7 @@ activation:
 			}
 			continue
 		}
-		code, constants := frame.routine.Instructions, frame.routine.constants
+		code, constants := frame.routine.code, frame.routine.constants
 		base := frame.base
 		registers := (*[registerWindow]Value)(thread.stack[base:])
 		position, remaining := frame.instruction, thread.remaining

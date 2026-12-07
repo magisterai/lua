@@ -23,26 +23,63 @@ const (
 	continuationConcatenate
 )
 
+// finish returns from the innermost frame: count results from start go where the caller wants
+// them. it reports true when the frame is the one at the boundary, whose results the caller of
+// execute takes from the stack.
+//
+// the usual return, of a few results to a lua frame that waits for nothing else, makes no call:
+// every other return ends in finishGenerally, so that nothing has to be kept for after one.
 func (thread *executionThread) finish(start, count, boundary int) (bool, int, int) {
-	frame := &thread.frames[len(thread.frames)-1]
 	if len(thread.openUpvalues) != 0 {
-		thread.closeUpvalues(frame.base)
+		thread.closeUpvalues(thread.frames[len(thread.frames)-1].base)
 	}
-	if len(thread.frames) == boundary+1 {
+	depth := len(thread.frames) - 1
+	if depth == boundary {
 		return true, start, count
 	}
+	frame, caller := &thread.frames[depth], &thread.frames[depth-1]
+	expected, returnBase := int(frame.expectedResults), frame.returnBase
+	if expected < 0 || expected > smallResults || returnBase > start || caller.continuation != continuationNone {
+		return thread.finishGenerally(start, count)
+	}
+	stack := thread.stack
+	if expected == 1 && count != 0 {
+		// The usual single result needs neither a block copy nor nil padding.
+		stack[returnBase] = stack[start]
+	} else {
+		// a few results are moved one by one, which costs less than asking for a block copy.
+		available := min(count, expected)
+		for index := 0; index < available; index++ {
+			stack[returnBase+index] = stack[start+index]
+		}
+		for index := available; index < expected; index++ {
+			stack[returnBase+index] = Nil()
+		}
+	}
+	thread.stackTop = max(caller.base+caller.routine.registers, returnBase+expected)
+	// the routine is the one pointer a frame holds. the rest of a discarded frame is never read.
+	frame.routine = nil
+	thread.frames = thread.frames[:depth]
+	return false, 0, 0
+}
+
+// smallResults is the most results finish moves one by one.
+const smallResults = 4
+
+// finishGenerally is finish for every return but the usual one: of all the results there are,
+// of many, or to a caller that waits with a continuation, which is a protected call, a host
+// function that returns its callee's results, or a comparison whose handler has returned.
+//
+//go:noinline
+func (thread *executionThread) finishGenerally(start, count int) (bool, int, int) {
+	frame := &thread.frames[len(thread.frames)-1]
 	expected := int(frame.expectedResults)
 	if expected < 0 {
 		expected = count
 	}
-	if expected == 1 && count != 0 {
-		// The usual single result needs neither a block copy nor nil padding.
-		thread.stack[frame.returnBase] = thread.stack[start]
-	} else {
-		available := min(count, expected)
-		copy(thread.stack[frame.returnBase:frame.returnBase+available], thread.stack[start:start+available])
-		clear(thread.stack[frame.returnBase+available : frame.returnBase+expected])
-	}
+	available := min(count, expected)
+	copy(thread.stack[frame.returnBase:frame.returnBase+available], thread.stack[start:start+available])
+	clear(thread.stack[frame.returnBase+available : frame.returnBase+expected])
 	caller := &thread.frames[len(thread.frames)-2]
 	end := frame.returnBase + expected
 	switch caller.continuation {
@@ -57,15 +94,14 @@ func (thread *executionThread) finish(start, count, boundary int) (bool, int, in
 	case continuationComparison:
 		caller.continuation = continuationNone
 		thread.completeComparison(caller, thread.stack[frame.returnBase].Truth())
-		end = caller.base + caller.routine.Registers
+		end = caller.base + caller.routine.registers
 	default:
 		if frame.expectedResults < 0 {
 			caller.top = int32(end - caller.base)
 		}
-		end = max(caller.base+caller.routine.Registers, end)
+		end = max(caller.base+caller.routine.registers, end)
 	}
 	thread.stackTop = end
-	// the routine is the one pointer a frame holds. the rest of a discarded frame is never read.
 	frame.routine = nil
 	thread.frames = thread.frames[:len(thread.frames)-1]
 	return false, 0, 0
