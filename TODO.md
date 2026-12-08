@@ -98,9 +98,30 @@ of `main.lua` in C Lua's suite, with these differences:
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 30 shared workloads is 1.75 times C. The largest gaps: the float loop 3.06, host calls
-  2.26, host reentry 2.25, a string method 2.16, a sparse table 2.10, tail calls 2.02, `string.byte` 1.98,
-  Lua calls 1.95, and varargs 1.93.
+- The median over the 33 shared workloads is 1.76 times C. The largest gaps: appending to a table 3.21, the
+  float loop 3.06, host calls 2.28, host reentry 2.26, a string method 2.15, tail calls 2.01, a sparse table
+  1.99, `string.byte` 1.96, Lua calls 1.95, and varargs 1.93.
+- **The sweep goes over every slot a state has ever used.** After 100,000 tables were made and dropped, a
+  constructor of two fields takes 251 ns where it takes 51, and C Lua 45: the state is small again, so its
+  cycles are short and many, and each one walks the arenas to their high-water mark. See
+  [the measurements](performance/table-storage.md#what-else-was-found), which list what follows too.
+- **Making a coroutine and running it takes 2.8 µs against C's 0.17.** Its stack and frames come from Go's
+  allocator each time, as a table's storage did.
+- **`t[#t + 1] = v` is 3.2 times C's**, 18 ns against 5.5. The length, the sum and the store are three
+  instructions that each take the general path, and an array part past 32 elements is not made of kept
+  storage.
+- **An operator with a constant operand takes two instructions**, but for `+`: `i - 1`, `i * 2`, `i % 3`,
+  `i // 2` and `i / 2` load the constant first and are 2.0 to 2.4 times C's. `t[1]` with a constant index is
+  2.9 times C's to read and 3.7 to write: it goes the way a constant name does and misses.
+- **Small tables take more memory than C's.** A hash part has eight slots at least, 256 bytes, where C gives
+  a table of one or two fields a node for each. Sizing it to the constructor was measured: it saves 3 to 8 ns
+  a table, makes a table that gets fields after its constructor twice as slow for the rebuilding, and
+  exposes the item below.
+- **A finalizer that reaches the memory limit gets no collection**, because none runs while a finalizer
+  does, and the finalizers an automatic cycle queued run one after another without a step between them. A
+  state with a tight limit whose finalizers allocate runs out of memory with garbage it could free. C Lua
+  collects in an emergency from inside a finalizer.
+- `x ^ 2` is 6 times C's, which multiplies. `string.rep` of 100 characters is 3.9 times C's.
 - **Compiling is 14 to 17% slower than before the reference's lines and debug information were recorded**,
   and an error that reaches the host 45% slower for the copy of its stack; see
   [the measurements](performance/conformance.md).
@@ -139,7 +160,7 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
 - **Comparing two strings** with `<` is 5% slower than before the fast-path revision, which tests the left
   operand's type once for strings and floats alike.
 - `and` and `or` used for a value, as in `x = a or b`, still compute through a temporary and a jump.
-- `tonumber` of a string and `select("#", ...)` are 2.6 to 2.8 times C's and have not been looked at.
+- `tonumber` of a string and `select("#", ...)` are 3 times C's and have not been looked at.
 - The `ValueCopy` benchmark is one large `copy` whose time depends on where the allocator puts its buffers. It
   fails the timing gate at random and should be replaced or given aligned buffers.
 - Calls with a variable number of arguments or results, and tail calls, to a host function still take the

@@ -72,7 +72,8 @@ How each part works:
 - Execution: [execution and bytecode](execution.md), [call continuations](continuations.md),
   [host calls in place](host-calls.md), [coroutines](coroutines.md), [stack overflow](stack-overflow.md),
   [contexts](contexts.md), [tracebacks for a host](tracebacks.md), [the `lua` command](command.md)
-- Speed: [fast paths](fast-paths.md), [slot hints and float results](slot-hints.md)
+- Speed: [fast paths](fast-paths.md), [slot hints and float results](slot-hints.md),
+  [table storage kept for reuse](table-storage.md)
 - Language and libraries: [source compilation and embedding](source.md),
   [core language and base library](core-language.md), [memory limits, loops, and metamethods](language-features.md),
   [string library](string-library.md), [table and math libraries](table-math-libraries.md),
@@ -88,7 +89,7 @@ Records of the reviews that shaped it, kept as they were written:
 ## Conformance boundaries
 
 The language and every standard library are complete apart from the points in [what is missing](../../TODO.md).
-Every run compares 2,432 chunks with the results C Lua 5.5.1 gave for them, and 77 command lines of the
+Every run compares 2,446 chunks with the results C Lua 5.5.1 gave for them, and 77 command lines of the
 [`lua` command](command.md) with what C Lua's `lua` did for them. All 27 files of
 [C Lua's own suite](official-suite.md) that are run finish, three with an assertion about string identity
 struck and one, the tests of the interpreter, with two tests struck.

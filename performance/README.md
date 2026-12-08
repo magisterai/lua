@@ -4,9 +4,20 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Table storage
+
+The latest record is of [table storage kept for reuse](table-storage.md). No shared workload made a table,
+and a constructor of two fields took 2.3 times C Lua's time, for the storage it took from Go's allocator and
+gave back to Go's collector. A state now keeps the storage of the tables its collector frees, up to a bound,
+and makes the next tables of it. A constructor of one to eight fields takes about half the time it took,
+`table.pack` 27% less, and a table filled key by key after `{}` about half. Three workloads that make tables
+joined the comparison with C Lua 5.5.1: over its 33 workloads the median is 1.76 times C, and a table of two
+fields goes from 1.80 times C to 1.13. The record lists what else the search found, which is most of the
+gaps now known.
+
 ## The call path
 
-The latest record is of [the call path](call-path.md). The usual call and the usual return were written to
+The record before is of [the call path](call-path.md). The usual call and the usual return were written to
 make no call of their own, which keeps what they work with out of memory, and the frame record is written
 where it stands. Lua calls are 16 to 22% faster, multiple results 20%, closure calls 17%, method calls 15%
 and varargs 10%; three loops that make no call are 3 to 5% slower for where the loop's code now lies. The
@@ -15,7 +26,7 @@ the instruction budget and the clearing of a new frame cost nothing that can be 
 
 ## A profile for the compiler
 
-The record before is of [a build with a profile, and what the profile pointed at](profile-guided.md). The
+An earlier record is of [a build with a profile, and what the profile pointed at](profile-guided.md). The
 whole profile makes the libraries faster and the interpreter slower, method calls by 12%. What it showed in
 the pattern matcher was done by hand: `string.find` with a pattern is 40% faster, `upper` and `lower` 25%,
 `gsub` 13% and `match` 10%, and the median against C Lua 5.5.1 goes from 1.88 to 1.81. The part of the
