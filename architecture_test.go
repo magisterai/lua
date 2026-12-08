@@ -17,7 +17,7 @@ func TestArenaPointersSurviveGrowth(test *testing.T) {
 	if slot != storage.find(value) || slot.value.text != "first" {
 		test.Fatal("arena growth moved a live slot")
 	}
-	slot.marked = true
+	storage.mark(value)
 	storage.sweep(nil)
 	if slot != storage.find(value) {
 		test.Fatal("collection moved a rooted slot")

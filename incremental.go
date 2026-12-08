@@ -23,7 +23,8 @@ const minimumThreshold = 64 << 10
 // collection is everything the collector keeps: the cycle under way, its pacing, and the tables
 // it treats specially. it belongs to the state, whichever thread reaches it. outside a cycle every
 // slot is unmarked. while marking, a marked slot is live; the work list holds marked objects not
-// yet traversed. while sweeping, arenas are swept in order and sweptKind/position say how far.
+// yet traversed. while sweeping, arenas are swept in order, each from its high end down, and
+// sweptKind/position say how far: position is where the slots not yet swept end.
 type collection struct {
 	phase     collectionPhase
 	automatic bool
@@ -119,9 +120,9 @@ func (state *State) markRoots() {
 	tracer.mark(state.thread.self)
 	// a coroutine traversed earlier in the cycle may have run since, and its stack is written
 	// without a barrier, so every reachable one is traversed again.
-	for index := uint32(0); index < state.coroutines.count; index++ {
-		if slot := state.coroutines.at(index); slot.occupied && slot.marked {
-			state.markThread(&slot.value)
+	for index, coroutine := range state.coroutines.held {
+		if state.coroutines.markedAt(index) {
+			state.markThread(coroutine)
 		}
 	}
 	tracer.mark(state.libraries.iterators.next)
@@ -224,82 +225,8 @@ func (state *State) finishMarking(finalize bool) []finalization {
 	state.collection.phase = collectionSweeping
 	state.spare.age()
 	state.setMarking(false)
-	state.collection.sweptKind, state.collection.position = StringKind, 0
+	state.collection.sweptKind, state.collection.position = StringKind, state.beginSweep(StringKind)
 	return pending
-}
-
-// sweepStep sweeps about budget slots and reports whether the cycle has ended.
-func (state *State) sweepStep(budget int) bool {
-	cycle := &state.collection
-	for budget > 0 && cycle.sweptKind <= UserdataKind {
-		count, limit := uint32(min(budget, 1<<30)), uint32(0)
-		switch cycle.sweptKind {
-		case StringKind:
-			limit = state.strings.count
-			cycle.position, _ = state.strings.sweepRange(cycle.position, count, func(object *stringObject) {
-				delete(state.interned, object.text)
-				state.release(stringOverheadBytes + len(object.text))
-			})
-		case TableKind:
-			limit = state.tables.count
-			cycle.position, _ = state.tables.sweepRange(cycle.position, count, func(object *tableObject) {
-				footprint := object.footprint()
-				state.release(tableOverheadBytes + footprint)
-				// a full collection that was asked for, which runs with the collector marked as
-				// running, keeps nothing: it is asked for to give memory back.
-				if footprint != 0 && !state.collection.running {
-					state.keepStorage(object)
-				}
-			})
-		case FunctionKind:
-			limit = state.functions.count
-			cycle.position, _ = state.functions.sweepRange(cycle.position, count, func(object *functionObject) {
-				state.release(object.footprint())
-				if code := object.code; code != nil {
-					if code.references--; code.references == 0 {
-						state.release(code.bytes)
-					}
-				} else {
-					state.libraries.collectedHostFunctions++
-				}
-			})
-		case UserdataKind:
-			limit = state.userdata.count
-			cycle.position, _ = state.userdata.sweepRange(cycle.position, count, func(object *userdataObject) {
-				state.release(userdataOverheadBytes + object.bytes)
-			})
-		case ThreadKind:
-			limit = state.coroutines.count
-			cycle.position, _ = state.coroutines.sweepRange(cycle.position, count, func(object *coroutineObject) {
-				// a closure may outlive the coroutine whose local it captured.
-				thread := object.thread
-				thread.closeUpvalues(0)
-				state.release(coroutineOverheadBytes + cap(thread.stack)*valueBytes + cap(thread.frames)*frameBytes +
-					len(thread.hostRoots)*valueBytes)
-			})
-		}
-		budget -= int(count)
-		if cycle.position >= limit {
-			cycle.sweptKind, cycle.position = cycle.sweptKind+1, 0
-		}
-	}
-	if cycle.sweptKind <= UserdataKind {
-		return false
-	}
-	state.forgetCollectedNames()
-	cycle.phase = collectionPaused
-	cycle.threshold = state.pauseThreshold()
-	if state.spare != nil {
-		state.spare.share = int(min(state.memoryUsed/4, math.MaxInt32))
-	}
-	return true
-}
-
-// unswept reports whether the current sweep has yet to reach a slot.
-func (state *State) unswept(value Value) bool {
-	cycle := &state.collection
-	return cycle.phase == collectionSweeping &&
-		(value.Kind() > cycle.sweptKind || value.Kind() == cycle.sweptKind && value.index() >= cycle.position)
 }
 
 // born gives a new object the color its cycle needs. while marking it is marked and queued for
@@ -320,8 +247,8 @@ func (state *State) color(value Value) {
 }
 
 func (state *State) setMark(value Value) {
-	if marked := state.markOf(value); marked != nil {
-		*marked = true
+	if flags, bit := state.locate(value); bit != 0 {
+		flags.marked |= bit
 	}
 }
 

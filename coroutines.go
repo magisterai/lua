@@ -81,10 +81,8 @@ func (state *State) mainCoroutine() Value {
 // setMarking mirrors the collector's marking phase into every thread.
 func (state *State) setMarking(marking bool) {
 	state.thread.marking = marking
-	for index := uint32(0); index < state.coroutines.count; index++ {
-		if slot := state.coroutines.at(index); slot.occupied {
-			slot.value.thread.marking = marking
-		}
+	for _, coroutine := range state.coroutines.held {
+		coroutine.thread.marking = marking
 	}
 }
 

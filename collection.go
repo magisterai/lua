@@ -109,7 +109,7 @@ func (state *State) pendingFinalizers(includeLive bool) []finalization {
 	var pending []finalization
 	for _, value := range state.collection.finalizable {
 		entry, found := state.registrationOf(value)
-		if !found || *entry.callback == nil || *state.markOf(value) && !includeLive {
+		if !found || *entry.callback == nil || state.isMarked(value) && !includeLive {
 			continue
 		}
 		pending = append(pending, finalization{value: value, callback: *entry.callback, order: *entry.order})
@@ -199,43 +199,30 @@ func (tracer *collector) mark(value Value) bool {
 	if !value.isObject() || value.owner() != tracer.state.owner {
 		return false
 	}
-	var marked *bool
+	fresh := false
 	switch value.Kind() {
 	case StringKind:
-		if slot := tracer.state.strings.find(value); slot != nil {
-			marked = &slot.marked
-		}
+		fresh = tracer.state.strings.mark(value)
 	case TableKind:
-		if slot := tracer.state.tables.find(value); slot != nil {
-			marked = &slot.marked
-		}
+		fresh = tracer.state.tables.mark(value)
 	case FunctionKind:
-		if slot := tracer.state.functions.find(value); slot != nil {
-			marked = &slot.marked
-		}
+		fresh = tracer.state.functions.mark(value)
 	case ThreadKind:
-		if slot := tracer.state.coroutines.find(value); slot != nil {
-			marked = &slot.marked
-		}
+		fresh = tracer.state.coroutines.mark(value)
 	case UserdataKind:
-		if slot := tracer.state.userdata.find(value); slot != nil {
-			marked = &slot.marked
-		}
+		fresh = tracer.state.userdata.mark(value)
 	}
-	if marked == nil || *marked {
-		return false
+	if fresh {
+		tracer.work = append(tracer.work, value)
 	}
-	*marked = true
-	tracer.work = append(tracer.work, value)
-	return true
+	return fresh
 }
 
 func (tracer *collector) marked(value Value) bool {
 	if !value.isObject() {
 		return true
 	}
-	marked := tracer.state.markOf(value)
-	return marked != nil && *marked
+	return tracer.state.isMarked(value)
 }
 
 func weakCollectible(value Value) bool {
@@ -333,16 +320,25 @@ func (tracer *collector) traverse(budget int) int {
 	return budget
 }
 
+// reached returns a weak table the cycle has marked, and nil for one it has not or one that is gone.
+func (tracer *collector) reached(handle Value) *tableObject {
+	slot := tracer.state.tables.find(handle)
+	if slot == nil || !tracer.state.tables.markedAt(handle.index()) {
+		return nil
+	}
+	return &slot.value
+}
+
 func (tracer *collector) converge() {
 	for {
 		tracer.drain(math.MaxInt)
 		changed := false
 		for _, handle := range tracer.state.collection.weakTables {
-			slot := tracer.state.tables.find(handle)
-			if slot == nil || !slot.marked || !slot.value.weakKeys || slot.value.weakValues {
+			table := tracer.reached(handle)
+			if table == nil || !table.weakKeys || table.weakValues {
 				continue
 			}
-			for _, entry := range slot.value.entries.slots {
+			for _, entry := range table.entries.slots {
 				if entry.value.Kind() == NilKind {
 					continue
 				}
@@ -360,22 +356,22 @@ func (tracer *collector) converge() {
 
 func (tracer *collector) clearWeakValues() {
 	for _, handle := range tracer.state.collection.weakTables {
-		slot := tracer.state.tables.find(handle)
-		if slot == nil || !slot.marked || !slot.value.weakValues {
+		table := tracer.reached(handle)
+		if table == nil || !table.weakValues {
 			continue
 		}
-		for position, value := range slot.value.array {
+		for position, value := range table.array {
 			if weakCollectible(value) && !tracer.marked(value) {
-				slot.value.array[position] = Nil()
+				table.array[position] = Nil()
 			}
 		}
-		for position, entry := range slot.value.entries.slots {
+		for position, entry := range table.entries.slots {
 			if entry.value.Kind() == NilKind {
 				continue
 			}
 			value := entry.value
 			if weakCollectible(value) && !tracer.marked(value) {
-				slot.value.entries.remove(position)
+				table.entries.remove(position)
 			}
 		}
 	}
@@ -383,17 +379,17 @@ func (tracer *collector) clearWeakValues() {
 
 func (tracer *collector) clearWeakKeys() {
 	for _, handle := range tracer.state.collection.weakTables {
-		slot := tracer.state.tables.find(handle)
-		if slot == nil || !slot.marked || !slot.value.weakKeys {
+		table := tracer.reached(handle)
+		if table == nil || !table.weakKeys {
 			continue
 		}
-		for position, entry := range slot.value.entries.slots {
+		for position, entry := range table.entries.slots {
 			if entry.value.Kind() == NilKind {
 				continue
 			}
 			key := entry.key
 			if weakCollectible(key) && !tracer.marked(key) {
-				slot.value.entries.remove(position)
+				table.entries.remove(position)
 			}
 		}
 	}

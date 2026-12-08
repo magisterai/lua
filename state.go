@@ -109,33 +109,48 @@ func NewState() *State {
 	return state
 }
 
-// markOf is the collector's mark of the object a handle of this state names, or nil when that
-// object is gone. it is how a value is taken to the arena of its kind when the kind is not known;
-// the collector's own marking, which is the busiest such place, repeats the switch.
-func (state *State) markOf(value Value) *bool {
+// locate takes a handle of this state to the collector's flags for it when its kind is not known:
+// it returns the flags of the chunk that holds the object and the object's bit in them, and a bit
+// of zero when the object is gone. the collector's own marking, which is the busiest such place,
+// repeats the switch.
+func (state *State) locate(value Value) (*chunkFlags, uint32) {
 	switch value.Kind() {
 	case StringKind:
-		if slot := state.strings.find(value); slot != nil {
-			return &slot.marked
-		}
+		return state.strings.locate(value)
 	case TableKind:
-		if slot := state.tables.find(value); slot != nil {
-			return &slot.marked
-		}
+		return state.tables.locate(value)
 	case FunctionKind:
-		if slot := state.functions.find(value); slot != nil {
-			return &slot.marked
-		}
+		return state.functions.locate(value)
 	case ThreadKind:
-		if slot := state.coroutines.find(value); slot != nil {
-			return &slot.marked
-		}
+		return state.coroutines.locate(value)
 	case UserdataKind:
-		if slot := state.userdata.find(value); slot != nil {
-			return &slot.marked
-		}
+		return state.userdata.locate(value)
 	}
-	return nil
+	return nil, 0
+}
+
+// exists reports whether a handle of this state names an object that is still there.
+func (state *State) exists(value Value) bool {
+	switch value.Kind() {
+	case StringKind:
+		return state.strings.find(value) != nil
+	case TableKind:
+		return state.tables.find(value) != nil
+	case FunctionKind:
+		return state.functions.find(value) != nil
+	case ThreadKind:
+		return state.coroutines.find(value) != nil
+	case UserdataKind:
+		return state.userdata.find(value) != nil
+	}
+	return false
+}
+
+// isMarked reports whether the collector has marked the object a handle names. one that is gone
+// is not marked.
+func (state *State) isMarked(value Value) bool {
+	flags, bit := state.locate(value)
+	return bit != 0 && flags.marked&bit != 0
 }
 
 // validate is short enough to inline, so that checking a number or a boolean, which most values
@@ -157,7 +172,7 @@ func (state *State) validateObject(value Value) error {
 	if value.owner() != state.owner {
 		return ErrInvalidValue
 	}
-	if state.markOf(value) == nil {
+	if !state.exists(value) {
 		return ErrInvalidValue
 	}
 	return nil

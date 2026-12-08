@@ -82,7 +82,7 @@ func BenchmarkCollectionPause(benchmark *testing.B) {
 func markedTables(state *State, values []Value) int {
 	count := 0
 	for _, value := range values {
-		if state.tables.at(value.index()).marked {
+		if state.isMarked(value) {
 			count++
 		}
 	}
@@ -243,13 +243,35 @@ func TestInterruptedTraversalSurvivesTableChanges(test *testing.T) {
 // these programs discard nearly everything they allocate. without automatic collection their
 // charge grows with every iteration; with it the benchmark measures allocation plus collection.
 func BenchmarkCollectionAutomatic(benchmark *testing.B) {
+	benchmarkChurn(benchmark, "")
+}
+
+// a state that held 100,000 tables, strings and closures once runs the same programs. its
+// cycles are for the objects there are, and not for the most there have been.
+func BenchmarkCollectionAfterPeak(benchmark *testing.B) {
+	benchmarkChurn(benchmark, `local kept = {}
+		for index = 1, 100000 do
+			kept[index] = {index, name = "peak " .. index, read = function() return index end}
+		end
+		return #kept`)
+}
+
+// benchmarkChurn times the programs that discard what they allocate, in a state that has run
+// peak first, if there is one, and collected what it left.
+func benchmarkChurn(benchmark *testing.B, peak string) {
 	for _, name := range []string{"string churn", "table churn", "closure churn"} {
 		benchmark.Run(name, func(benchmark *testing.B) {
 			state := newTestState(benchmark)
-			function := compileControlSource(benchmark, state, collectionWorkloads[name], nil)
 			if err := state.SetLimits(1<<40, 10_000); err != nil {
 				benchmark.Fatal(err)
 			}
+			if peak != "" {
+				if _, err := state.Call(compileControlSource(benchmark, state, peak, nil), nil, nil); err != nil {
+					benchmark.Fatal(err)
+				}
+				collectTestState(benchmark, state)
+			}
+			function := compileControlSource(benchmark, state, collectionWorkloads[name], nil)
 			if _, err := state.Call(function, nil, nil); err != nil {
 				benchmark.Fatal(err)
 			}
