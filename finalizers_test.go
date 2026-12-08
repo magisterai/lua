@@ -167,3 +167,81 @@ func TestCollectRunsQueuedFinalizers(test *testing.T) {
 		test.Fatalf("%d finalized, %d ran, %d still queued", stats.Finalized, ran, len(state.collection.finalizeQueue))
 	}
 }
+
+// a finalizer that reaches the memory limit gets the full collection any other code gets there,
+// which frees what the finalizers before it left behind. each of these leaves 100 tables.
+func TestFinalizersCollectAtTheMemoryLimit(test *testing.T) {
+	sources := map[string]string{
+		"queued by automatic cycles": `local count = 0
+			for index = 1, 400 do
+				setmetatable({weight = index}, {__gc = function(self)
+					for _ = 1, 100 do local garbage = {index, index, index, index} end
+					count = count + self.weight
+				end})
+			end
+			collectgarbage()
+			return count`,
+		"found by one collection": `local count, held = 0, {}
+			collectgarbage("stop")
+			for index = 1, 400 do
+				held[index] = setmetatable({weight = index}, {__gc = function(self)
+					for _ = 1, 100 do local garbage = {index, index, index, index} end
+					count = count + self.weight
+				end})
+			end
+			collectgarbage("restart")
+			held = nil
+			collectgarbage()
+			return count`,
+	}
+	for name, source := range sources {
+		for _, stress := range []bool{false, true} {
+			test.Run(name, func(test *testing.T) {
+				state := limitedState(test, 512<<10)
+				state.collection.stress = stress
+				values, err := state.Call(compileControlSource(test, state, source, nil), nil, nil)
+				requireResults(test, values, []Value{Integer(400 * 401 / 2)}, err)
+				verifyHeap(test, state)
+			})
+		}
+	}
+}
+
+// the object a host's finalizer is given stays through a collection that the finalizer needs.
+func TestFinalizedObjectOutlivesACollection(test *testing.T) {
+	state := limitedState(test, 128<<10)
+	ran := 0
+	var failure error
+	make := mustHost(test, state, func(call CallContext) (int, error) {
+		state := call.State()
+		table, err := state.NewTable(1)
+		if err != nil {
+			return 0, err
+		}
+		if err := state.Set(table, Integer(1), Integer(7)); err != nil {
+			return 0, err
+		}
+		return 0, state.SetFinalizer(table, func(state *State, value Value) error {
+			ran++
+			// half the limit: there is room for it only once the script's garbage is gone.
+			if _, failure = state.NewTable(4096); failure != nil {
+				return failure
+			}
+			var held Value
+			if held, failure = state.Get(value, Integer(1)); failure == nil && held != Integer(7) {
+				failure = errors.New("the object being finalized was collected")
+			}
+			return failure
+		})
+	})
+	function := compileControlSource(test, state, `make_table()
+		local kept = {}
+		for index = 1, 20000 do kept[index % 10 + 1] = {index, index} end
+		return #kept`, map[string]Value{"make_table": make})
+	values, err := state.Call(function, nil, nil)
+	requireResults(test, values, []Value{Integer(10)}, err)
+	if ran != 1 || failure != nil {
+		test.Fatalf("the finalizer ran %d times: %v", ran, failure)
+	}
+	verifyHeap(test, state)
+}

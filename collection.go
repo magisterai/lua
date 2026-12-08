@@ -124,12 +124,14 @@ func (state *State) runFinalizers(pending []finalization, stats *CollectionStats
 		if entry, found := state.registrationOf(finalizer.value); found {
 			*entry.callback, *entry.scripted = nil, false
 		}
+		state.collection.finalizing = finalizer.value
 		// a handler that asks for the state to be closed is stopped by that, which is no warning.
 		if err := finalizer.callback(state, finalizer.value); err != nil && !errors.Is(err, ErrClosedState) {
 			stats.Warnings = append(stats.Warnings, err)
 		}
 		stats.Finalized++
 	}
+	state.collection.finalizing = Nil()
 }
 
 // Close runs registered finalizers and releases state-owned storage. Call it explicitly.

@@ -52,6 +52,10 @@ type collection struct {
 	// finalizeQueue holds objects whose __gc an automatic cycle found pending. they run at the
 	// next point where the interpreter can call lua, and are roots until then.
 	finalizeQueue []Value
+	// finalizing is the object whose finalizer a collection is running. it is a root, so that a
+	// full cycle the finalizer needs when memory runs out leaves it be. the objects whose turn
+	// has not come are kept by that cycle as every object with a finalizer is.
+	finalizing Value
 	// deferred holds what automatic finalization did since the last Collect reported it.
 	deferred CollectionStats
 }
@@ -129,6 +133,7 @@ func (state *State) markRoots() {
 	for _, value := range state.collection.finalizeQueue {
 		tracer.mark(value)
 	}
+	tracer.mark(state.collection.finalizing)
 	if state.events != nil {
 		for _, name := range state.events {
 			tracer.mark(name)
@@ -436,8 +441,9 @@ func (state *State) finalizeAutomatically(pending []finalization) {
 }
 
 // reclaim finishes a full automatic cycle at once. it reports false when it is not allowed to run.
+// it runs no finalizer, so it may run under one, as C Lua's emergency collection does.
 func (state *State) reclaim() bool {
-	if !state.collection.automatic || state.collection.running {
+	if !state.collection.automatic {
 		return false
 	}
 	state.fullCycle(false)
