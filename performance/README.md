@@ -4,9 +4,20 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## The sweep
+
+The latest record is of [the sweep, and a state after a peak](arena-sweep.md). A sweep read every slot a
+state had ever used, so a state that had held 100,000 tables and dropped them made a table of two fields in
+248 ns where a new state made it in 49. An arena now keeps its flags apart from its slots, a sweep reads the
+slots it releases and no other, and the chunks at the high end of an arena that held nothing for a cycle are
+let go of. After a peak a table is made in 49 ns again, C Lua's 45, and a cycle over a million tables takes
+18% less. A Lua call and a host call measure 3 to 4% slower for where the fields of a state now lie, and
+the comparison with C Lua 5.5.1 is where it was, the median 1.76 times C. A finalizer that reaches the
+memory limit now gets a collection, which the change brought out.
+
 ## Table storage
 
-The latest record is of [table storage kept for reuse](table-storage.md). No shared workload made a table,
+The record before is of [table storage kept for reuse](table-storage.md). No shared workload made a table,
 and a constructor of two fields took 2.3 times C Lua's time, for the storage it took from Go's allocator and
 gave back to Go's collector. A state now keeps the storage of the tables its collector frees, up to a bound,
 and makes the next tables of it. A constructor of one to eight fields takes about half the time it took,
@@ -17,7 +28,7 @@ gaps now known.
 
 ## The call path
 
-The record before is of [the call path](call-path.md). The usual call and the usual return were written to
+An earlier record is of [the call path](call-path.md). The usual call and the usual return were written to
 make no call of their own, which keeps what they work with out of memory, and the frame record is written
 where it stands. Lua calls are 16 to 22% faster, multiple results 20%, closure calls 17%, method calls 15%
 and varargs 10%; three loops that make no call are 3 to 5% slower for where the loop's code now lies. The

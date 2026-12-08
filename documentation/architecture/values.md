@@ -16,8 +16,9 @@ No production implementation code uses `unsafe` or encodes Go pointers as intege
 
 Strings, tables, and functions live in typed arenas backed by fixed 32-slot Go-allocated chunks. Slot indices and addresses survive growth.
 Reusing a released slot increments its generation. A slot whose generation cannot advance is retired, preventing
-an old handle from becoming valid again. State identities separate handles from different states. State operations
-reject stale or foreign object values.
+an old handle from becoming valid again. An arena lets go of chunks at its high end that have emptied, and
+remembers their generations; see [the sweep](collection.md#the-sweep-and-the-size-of-an-arena). State
+identities separate handles from different states. State operations reject stale or foreign object values.
 
 Arena growth allocates another chunk without copying existing slots. Internal slot pointers remain valid across
 allocation. Collection can invalidate an unrooted slot; a pointer held across a collecting callback still requires

@@ -70,8 +70,9 @@ or reachable from one. Steps are not charged to the instruction budget; their si
 
 **Phases.** Outside a cycle every object is unmarked. Starting a cycle marks the roots. Marking steps traverse
 objects from a work list. One atomic step ends marking: it marks the roots again, settles ephemerons, and clears
-weak references. Sweep steps then walk the three arenas in order, releasing unmarked objects and unmarking the
-survivors. The atomic step is proportional to the stack and the weak tables, not to the heap.
+weak references. Sweep steps then go over the arenas in order, releasing unmarked objects and unmarking the
+survivors; [the sweep](#the-sweep-and-the-size-of-an-arena) is described below. The atomic step is
+proportional to the stack and the weak tables, not to the heap.
 
 **Large tables.** A step traverses a table only as far as its budget allows, and at least 64 slots, then leaves
 it as the cycle's one partial table; the next step continues it before anything else. Writes into the table need
@@ -86,7 +87,8 @@ traversed and the stack slot is about to die. The stack, frames, and host roots 
 the atomic step marks them again. Making a weak table strong during marking marks its contents.
 
 **New objects.** An object created while marking is marked and queued for traversal. An object created ahead
-of the sweep is marked so the sweep keeps it; one created behind the sweep stays unmarked like every survivor.
+of the sweep, which is below it in the arena being swept or in an arena not yet swept, is marked so the sweep
+keeps it; one created behind the sweep stays unmarked like every survivor.
 Looking up an interned string that the sweep has not reached marks it, and the weak function cache ignores such
 a function: both would otherwise hand out an object about to be released.
 
@@ -96,7 +98,10 @@ memory it needs is live and the error stands. The limit therefore bounds live me
 An allocation a host callback requests through the state gets the same full cycle before it is refused, but
 the callback is never run again. Stack and frame growth past the limit stops execution at the next instruction;
 a full cycle runs there, and if it makes room execution continues with its instruction budget intact. A call
-that ends over the limit gives its stack and frame storage back, so the state stays usable.
+that ends over the limit gives its stack and frame storage back, so the state stays usable. A finalizer that
+reaches the limit gets the same full cycle, as it does from C Lua's emergency collection: the cycle runs no
+finalizer, the object being finalized is a root while its finalizer runs, and the objects whose finalizers
+have yet to run are kept as every object with a finalizer is.
 
 **Host values.** Collection never runs while only host code is running. During a callback, values the host
 creates through the state and results it receives from a reentrant call are held as roots until the callback
@@ -109,8 +114,8 @@ call whose results cannot be rooted within the limit fails with `ErrMemoryLimit`
 in the same order and with the same resurrection rule as `Collect`; a later cycle releases them. Lua `__gc`
 handlers are queued there and run at the next allocating instruction or host call; see
 [core language](core-language.md#finalizers). A finalizer
-therefore runs between two Lua instructions or on entry to a host callback. It cannot start a collection or call
-Lua, and what it creates is rooted only while it runs. Its errors, and the count of finalizers run, are reported
+therefore runs between two Lua instructions or on entry to a host callback. It cannot ask for a collection or
+call Lua, and what it creates is rooted only while it runs. Its errors, and the count of finalizers run, are reported
 by the next `Collect` (at most 64 errors are kept). An emergency cycle at the memory limit keeps finalizer tables
 alive without running them, because it can happen inside a callback.
 
@@ -121,6 +126,47 @@ memory over the limit, automatic finalization, explicit collection inside a call
 and stack growth at the limit. Removing any of eleven of those rules also makes a test fail. Large-table
 traversal is tested against every way a table's storage can change while it is partly traversed.
 
+## The sweep and the size of an arena
+
+An arena keeps two bits for each slot, occupied and marked, in a word of each for every chunk of 32 slots,
+apart from the slots. The collector marks an object by its bit, and sweeps a chunk by its two words: the
+slots to release are those occupied and not marked, and clearing the marks of the survivors is one store. A
+sweep therefore reads no slot but the ones it releases. A chunk with nothing to release costs it a word,
+whether the chunk is full of live objects or empty. Marking an object that is already marked reads no slot
+either, which is most of the marking of a string that many tables have as a key.
+
+Before, the two were fields of the slot, and a sweep read every slot the state had ever used. A state that
+had held 100,000 tables and dropped them then made a table of two fields in 248 ns, where a new state made
+it in 49: every cycle went over 100,000 empty slots. Measurements are in the
+[performance record](../../performance/arena-sweep.md).
+
+**Giving room back.** The sweep of an arena goes from its high end down. The slots it frees go on a list
+that gives out the last one first, so the next object gets the lowest free slot. Objects then gather at the
+low end, and the high end empties. When the sweep of an arena begins, the chunks above the last one that
+holds an object are let go of, but for a quarter as many as are in use and one at least. Nothing but a sweep
+frees a slot, so a chunk that is empty when a sweep begins has held nothing since the sweep before went over
+it. The quarter is for a program that uses a little more in one cycle than in the next, which would
+otherwise make the same chunks again and again.
+
+**Generations.** A handle holds the generation of its slot, and a slot that is freed moves to the next one,
+so a handle to an object that is gone matches nothing. A chunk that is let go of takes the generations of
+its slots with it. The arena therefore remembers the highest generation any slot of a chunk it let go of had
+given out, and a slot made later begins after it. A slot whose generations are used up is given out no more,
+and its chunk is never let go of.
+
+**What it does not do.** A chunk in the middle of an arena that empties stays, and costs each sweep its
+word. An object that lives long and was made while a sweep was at the high end can keep chunks below it from
+being let go of.
+
+**Verification.** A test runs an arena against a model for 200 rounds of allocation, marking and sweeping in
+steps of every size, with the chunks let go of in a third of them, and checks after each that every object
+is there, that no released handle is found, and that no mark is left. Others check that objects are given
+the lowest slots, that an arena lets go of its high end and makes the chunks again without a handle to what
+they held being taken for a new one, that a slot with no generation left is never given out and keeps its
+chunk, and that a state that held 20,000 tables, strings, closures and coroutines keeps fewer than 4,000
+slots of each afterwards. Seven comparison chunks hold a peak of objects, drop most or all of them, and go
+on: all agree with C Lua 5.5.1.
+
 ## Remaining design work
 
 - A generational mode would need object ages and a second barrier; no workload has shown the need.
@@ -130,8 +176,8 @@ traversal is tested against every way a table's storage can change while it is p
 - Coroutine stacks, captured locals, explicit host references and [userdata](userdata.md) all participate in
   tracing, including captures closed during error cleanup.
 - There is no generational collector; the mode is accepted and is a name.
-- Arena capacity follows its high-water mark until closure. Sweeping releases object payloads but does not shrink
-  arena chunks. Retained-memory and pause measurements must cover long-lived states.
+- An arena lets go of the chunks at its high end and of no other. Retained-memory and pause measurements
+  must cover long-lived states.
 
 The collection benchmark measures allocation churn followed by explicit collection and checks live object counts.
 It does not establish collection competitiveness with C Lua. Both Go collection costs and Lua tracing costs must

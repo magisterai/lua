@@ -98,15 +98,12 @@ of `main.lua` in C Lua's suite, with these differences:
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 33 shared workloads is 1.76 times C. The largest gaps: appending to a table 3.21, the
-  float loop 3.06, host calls 2.28, host reentry 2.26, a string method 2.15, tail calls 2.01, a sparse table
-  1.99, `string.byte` 1.96, Lua calls 1.95, and varargs 1.93.
-- **The sweep goes over every slot a state has ever used.** After 100,000 tables were made and dropped, a
-  constructor of two fields takes 251 ns where it takes 51, and C Lua 45: the state is small again, so its
-  cycles are short and many, and each one walks the arenas to their high-water mark. See
-  [the measurements](performance/table-storage.md#what-else-was-found), which list what follows too.
+- The median over the 33 shared workloads is 1.76 times C. The largest gaps: appending to a table 3.16, the
+  float loop 3.02, host calls 2.29, host reentry 2.21, a string method 2.19, a sparse table 2.08,
+  `string.sub` 2.01, tail calls 1.97, Lua calls 1.97, and `string.byte` 1.96.
 - **Making a coroutine and running it takes 2.8 µs against C's 0.17.** Its stack and frames come from Go's
-  allocator each time, as a table's storage did.
+  allocator each time, as a table's storage did. See
+  [the measurements](performance/table-storage.md#what-else-was-found), which list what follows too.
 - **`t[#t + 1] = v` is 3.2 times C's**, 18 ns against 5.5. The length, the sum and the store are three
   instructions that each take the general path, and an array part past 32 elements is not made of kept
   storage.
@@ -115,12 +112,15 @@ Measured against C Lua 5.5.1 on the shared workloads; see [performance](performa
   2.9 times C's to read and 3.7 to write: it goes the way a constant name does and misses.
 - **Small tables take more memory than C's.** A hash part has eight slots at least, 256 bytes, where C gives
   a table of one or two fields a node for each. Sizing it to the constructor was measured: it saves 3 to 8 ns
-  a table, makes a table that gets fields after its constructor twice as slow for the rebuilding, and
-  exposes the item below.
-- **A finalizer that reaches the memory limit gets no collection**, because none runs while a finalizer
-  does, and the finalizers an automatic cycle queued run one after another without a step between them. A
-  state with a tight limit whose finalizers allocate runs out of memory with garbage it could free. C Lua
-  collects in an emergency from inside a finalizer.
+  a table and makes a table that gets fields after its constructor twice as slow for the rebuilding. The
+  memory shows where many tables are alive: with 100,000 of them a table of two fields takes 119 ns to make
+  against C's 47, because each cycle marks a heap that no longer fits in the cache; see
+  [the measurements](performance/arena-sweep.md).
+- **An arena gives back its high end only.** A chunk that empties below an object that lives long stays, and
+  an object made while a sweep is at the high end can be that object. With one table kept in each chunk of
+  a million, a table of two fields takes 154 ns to make.
+- **A Lua call and a host call are 3 to 4% slower than before the arenas got their flags**, for where the
+  fields of a state lie. 48 unused bytes before the thread give the time back and no other padding does.
 - `x ^ 2` is 6 times C's, which multiplies. `string.rep` of 100 characters is 3.9 times C's.
 - **Compiling is 14 to 17% slower than before the reference's lines and debug information were recorded**,
   and an error that reaches the host 45% slower for the copy of its stack; see
