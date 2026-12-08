@@ -60,6 +60,14 @@ func init() {
 			Source: `local function increment(value) return value+1 end; return function(limit,invoke)
 			local total=0; for index=0,limit-1 do total=total+invoke(increment,index) end
 			return total end`},
+		Workload{Name: "TableFields", Iterations: 4096, Expected: 4096 * 4097, Source: `return function(limit)
+			local total=0; for index=1,limit do local point={x=index,y=index}
+			total=total+point.x+point.y end; return total end`},
+		Workload{Name: "TableList", Iterations: 4096, Expected: 4096 * 4097, Source: `return function(limit)
+			local total=0; for index=1,limit do local item={index,index,index}
+			total=total+item[1]+item[3] end; return total end`},
+		Workload{Name: "TableAppend", Iterations: 4096, Expected: 4096, Source: `return function(limit)
+			local items={}; for index=1,limit do items[#items+1]=index end; return #items end`},
 		Workload{Name: "ClosureAllocation", Collect: true, Iterations: 128, Expected: 8128,
 			Source: `return function(limit) local total=0; for index=0,limit-1 do
 			local value=index; local read=function() return value end; total=total+read() end

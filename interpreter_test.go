@@ -19,7 +19,7 @@ var exactInstructionBudgets = map[string]uint64{
 	"TableAllocation": 775, "ShortStrings": 647, "LongStrings": 520, "ProtectedSuccess": 49159,
 	"ProtectedFailure": 3847, "HostReentry": 36871, "StringByte": 36870, "StringFind": 19462,
 	"StringFormat": 11270, "StringGmatch": 18950, "StringGsub": 6150, "StringMatch": 11270, "StringMethod": 24582,
-	"StringSub": 53254, "StringUpper": 7174,
+	"StringSub": 53254, "StringUpper": 7174, "TableFields": 40966, "TableList": 45062, "TableAppend": 20487,
 }
 
 func budgetWorkloads(test *testing.T) map[string]kernelWorkload {
