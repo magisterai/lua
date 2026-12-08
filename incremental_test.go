@@ -323,6 +323,16 @@ func TestWriteBarriersKeepStoredObjects(test *testing.T) {
 			callSource(test, state, `return function(black, white)
 				for round = 1, 2 do black.present = round == 2 and white or 0 end end`, black, white)
 		},
+		"new field of a table with room": func(test *testing.T, state *State, black, white Value) {
+			callSource(test, state, `return function(black, white) black.plain.added = white end`, black, white)
+		},
+		"removed field stored again": func(test *testing.T, state *State, black, white Value) {
+			callSource(test, state, `return function(black, white)
+				black.plain.held = nil; black.plain.held = white end`, black, white)
+		},
+		"new key that is an object": func(test *testing.T, state *State, black, white Value) {
+			callSource(test, state, `return function(black, white) black.plain[white] = true end`, black, white)
+		},
 		"table key": func(test *testing.T, state *State, black, white Value) {
 			callSource(test, state, `return function(black, white) black[white] = true end`, black, white)
 		},
@@ -338,7 +348,7 @@ func TestWriteBarriersKeepStoredObjects(test *testing.T) {
 			}
 			created := callSource(test, state, `return function()
 				local cell = 0
-				return {0, present = 0, write = function(value) cell = value end,
+				return {0, present = 0, plain = {held = 0}, write = function(value) cell = value end,
 					read = function() return cell end}
 			end`)
 			black := created[0]

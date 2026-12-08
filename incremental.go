@@ -217,6 +217,7 @@ func (state *State) finishMarking(finalize bool) []finalization {
 	tracer.clearWeakValues()
 	tracer.clearWeakKeys()
 	state.collection.phase = collectionSweeping
+	state.spare.age()
 	state.setMarking(false)
 	state.collection.sweptKind, state.collection.position = StringKind, 0
 	return pending
@@ -237,7 +238,13 @@ func (state *State) sweepStep(budget int) bool {
 		case TableKind:
 			limit = state.tables.count
 			cycle.position, _ = state.tables.sweepRange(cycle.position, count, func(object *tableObject) {
-				state.release(tableOverheadBytes + object.footprint())
+				footprint := object.footprint()
+				state.release(tableOverheadBytes + footprint)
+				// a full collection that was asked for, which runs with the collector marked as
+				// running, keeps nothing: it is asked for to give memory back.
+				if footprint != 0 && !state.collection.running {
+					state.keepStorage(object)
+				}
 			})
 		case FunctionKind:
 			limit = state.functions.count
@@ -277,6 +284,9 @@ func (state *State) sweepStep(budget int) bool {
 	state.forgetCollectedNames()
 	cycle.phase = collectionPaused
 	cycle.threshold = state.pauseThreshold()
+	if state.spare != nil {
+		state.spare.share = int(min(state.memoryUsed/4, math.MaxInt32))
+	}
 	return true
 }
 

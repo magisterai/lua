@@ -95,6 +95,8 @@ func (state *State) Collect() (CollectionStats, error) {
 			state.userdata.live
 	}
 	before := live()
+	// a full collection the host or a script asked for leaves nothing kept for later.
+	state.spare.drop()
 	pending := state.fullCycle(true)
 	stats := state.collection.deferred
 	state.collection.deferred = CollectionStats{}

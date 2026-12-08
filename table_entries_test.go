@@ -32,6 +32,56 @@ func TestHashTableAgainstMap(test *testing.T) {
 	}
 }
 
+// seat is find and the search of insert in one walk, so a hash part filled through it holds
+// what one filled through set holds, and counts the same.
+func TestSeatAgainstMap(test *testing.T) {
+	entries := makeTableEntries(256, 17)
+	expected := make(map[Value]Value)
+	random := rand.New(rand.NewPCG(3, 4))
+	for iteration := 0; iteration < 20000; iteration++ {
+		key := Integer(-int64(random.IntN(150)))
+		position, held, known := entries.seat(key)
+		if _, present := expected[key]; present != held {
+			test.Fatalf("seat reports %v for a key that is present: %v", held, present)
+		}
+		if found := entries.find(key); known != (found >= 0) || known && found != position {
+			test.Fatalf("seat found the key at %d, known %v; find at %d", position, known, found)
+		}
+		switch {
+		case random.IntN(3) == 0:
+			if held {
+				entries.remove(position)
+			}
+			delete(expected, key)
+		case held:
+			entries.slots[position].value = Integer(int64(iteration))
+			expected[key] = Integer(int64(iteration))
+		default:
+			if !known && entries.full() {
+				test.Fatal("the hash part filled up")
+			}
+			entries.occupy(position, key, Integer(int64(iteration)))
+			expected[key] = Integer(int64(iteration))
+		}
+		if int(entries.live) != len(expected) {
+			test.Fatalf("%d live entries counted, %d held", entries.live, len(expected))
+		}
+	}
+	used := 0
+	for _, entry := range entries.slots {
+		if entry.key.Kind() == NilKind {
+			continue
+		}
+		used++
+		if entry.value.Kind() != NilKind && expected[entry.key] != entry.value {
+			test.Fatalf("key %v holds %v, want %v", entry.key, entry.value, expected[entry.key])
+		}
+	}
+	if used != int(entries.used) {
+		test.Fatalf("%d slots counted as used, %d are", entries.used, used)
+	}
+}
+
 func TestNextWithDeletedCurrentKey(test *testing.T) {
 	state := newTestState(test)
 	table := newTestTable(test, state, 0)

@@ -92,23 +92,38 @@ func (state *State) inheritedConstant(table *tableObject, key Value, hint *uint3
 	return state.inherited(table, key)
 }
 
-// writeConstant replaces a present value where it finds it. a table with nothing hashed has
-// nothing to find, which keeps a constructor's first field at one lookup.
+// writeConstant stores under a key that is no number, and so never belongs in the array part,
+// with one walk of the hash part: it replaces a value that is there, and gives a key that is
+// not there a slot when the table has room for it and no metatable to ask. that is every field
+// of a constructor, whose table is made with the room. anything else is write.
 func (state *State) writeConstant(tableValue, key, value Value, hint *uint32) error {
-	if tableValue.Kind() == TableKind && plainKey(key) && value.Kind() != NilKind {
-		entries := &state.tables.at(tableValue.index()).value.entries
-		if entries.live != 0 {
-			if position := entries.find(key); position >= 0 && entries.slots[position].value.Kind() != NilKind {
-				*hint = uint32(position)
-				if state.thread.marking {
-					state.barrier(value)
-				}
-				entries.slots[position].value = value
-				return nil
-			}
-		}
+	if tableValue.Kind() != TableKind || value.Kind() == NilKind || key.Kind() == IntegerKind || !plainKey(key) {
+		return state.write(tableValue, key, value, false)
 	}
-	return state.write(tableValue, key, value, false)
+	table := &state.tables.at(tableValue.index()).value
+	entries := &table.entries
+	if len(entries.slots) == 0 {
+		return state.write(tableValue, key, value, false)
+	}
+	position, held, known := entries.seat(key)
+	if !held {
+		// a key that was removed keeps its slot. a new one counts against the room.
+		if table.metatable.Kind() != NilKind || !known && entries.full() {
+			return state.write(tableValue, key, value, false)
+		}
+		if state.thread.marking {
+			state.barrier(key)
+			state.barrier(value)
+		}
+		entries.occupy(position, key, value)
+	} else {
+		if state.thread.marking {
+			state.barrier(value)
+		}
+		entries.slots[position].value = value
+	}
+	*hint = uint32(position)
+	return nil
 }
 
 // readOther is read for a value that is not a table. it stays out of line so that the table

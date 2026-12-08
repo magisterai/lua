@@ -5,11 +5,15 @@ import "math/bits"
 const maximumArrayBits = 24
 const maximumArraySlots = 1 << maximumArrayBits
 
+// firstHashSize is the least a hash part has, so that a table filled key by key is not rebuilt
+// for each of its first keys.
+const firstHashSize = 8
+
 func hashCapacity(count int) int {
 	if count == 0 {
 		return 0
 	}
-	size := 8
+	size := firstHashSize
 	for count*4 >= size*3 {
 		size *= 2
 	}
@@ -84,7 +88,7 @@ func (table *tableObject) partitionSizes(incoming Value) (int, int, int) {
 func (table *tableObject) repartition(incoming Value) {
 	if table.entries.live == 0 && (incoming.Kind() != IntegerKind || incoming.payload-1 >= maximumArraySlots) {
 		// The first non-array key needs no scan of a possibly preallocated array.
-		table.entries = makeTableEntries(8, table.entries.seed)
+		table.entries = makeTableEntries(firstHashSize, table.entries.seed)
 		return
 	}
 	arraySize, hashSize, hashCount := table.partitionSizes(incoming)

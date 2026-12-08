@@ -89,6 +89,8 @@ type State struct {
 	hostHandler   Value
 	handlerThread *executionThread
 	handlerDepth  int
+	// spare is the storage of freed tables, which the next ones are made of.
+	spare *spareStorage
 }
 
 func NewState() *State {

@@ -42,7 +42,7 @@ func (state *State) NewTable(arrayCapacity int) (Value, error) {
 	if arrayCapacity < 0 || arrayCapacity > maximumArraySlots {
 		return Nil(), errors.New("array capacity outside the limit")
 	}
-	if err := state.reserveForHost(tableOverheadBytes + arrayCapacity*valueBytes); err != nil {
+	if err := state.reserveForHost(tableOverheadBytes + arrayRoom(arrayCapacity)*valueBytes); err != nil {
 		return Nil(), err
 	}
 	return state.hold(state.newTable(arrayCapacity)), nil
@@ -65,7 +65,7 @@ func (state *State) NewTableWithCapacity(arrayCapacity, entryCapacity int) (Valu
 	if err := state.reserveForHost(size * tableEntryBytes); err != nil {
 		return Nil(), err
 	}
-	state.tables.at(table.index()).value.entries = makeTableEntries(size, 0)
+	state.tables.at(table.index()).value.entries = state.roomyEntries(size)
 	state.charge(size * tableEntryBytes)
 	return table, nil
 }
@@ -79,13 +79,13 @@ func (state *State) newTable(arrayCapacity int) Value {
 func (state *State) newTableWithRoom(arrayCapacity, entryCapacity int) Value {
 	table := tableObject{}
 	if arrayCapacity != 0 {
-		table.array = make([]Value, arrayCapacity)
+		table.array = state.roomyArray(arrayCapacity)
 		// a search for a border begins in the middle of a table made with room, as the
 		// reference's does: with holes in it, that decides which border is found.
 		table.lengthHint = uint32(min(uint64(arrayCapacity/2), math.MaxUint32))
 	}
 	if entryCapacity != 0 {
-		table.entries = makeTableEntries(hashCapacity(entryCapacity), 0)
+		table.entries = state.roomyEntries(hashCapacity(entryCapacity))
 	}
 	state.charge(tableOverheadBytes + table.footprint())
 	value := state.tables.allocate(table, TableKind, state.owner)
@@ -230,7 +230,7 @@ func (table *tableObject) set(key, value Value) {
 	if value.Kind() == NilKind {
 		return
 	}
-	if (int(table.entries.used)+1)*4 >= len(table.entries.slots)*3 {
+	if table.entries.full() {
 		table.repartition(key)
 		if slot := table.arraySlot(key); slot != nil {
 			*slot = value
@@ -285,13 +285,23 @@ func (state *State) store(table *tableObject, key, value Value) error {
 		return nil
 	}
 	if length := len(table.array); key.Kind() == IntegerKind && key.payload == uint64(length)+1 &&
-		length < cap(table.array) && table.entries.live == 0 && value.Kind() != NilKind {
-		// an append into storage already charged for: set's own rule, without the accounting.
-		table.array = table.array[:length+1]
-		table.array[length] = value
-		return nil
+		table.entries.live == 0 && value.Kind() != NilKind {
+		if length < cap(table.array) {
+			// an append into storage already charged for: set's own rule, without the accounting.
+			table.array = table.array[:length+1]
+			table.array[length] = value
+			return nil
+		}
+		if state.widenArray(table) {
+			table.array = table.array[:length+1]
+			table.array[length] = value
+			return state.memoryError()
+		}
 	}
 	before := table.footprint()
+	if len(table.entries.slots) == 0 && value.Kind() != NilKind {
+		state.firstEntries(table, key)
+	}
 	table.set(key, value)
 	if after := table.footprint(); after != before {
 		state.memoryUsed += uint64(after - before)

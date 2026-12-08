@@ -46,6 +46,43 @@ func (entries *tableEntries) find(key Value) int {
 	}
 }
 
+// seat finds where a key that is about to be stored belongs, in a hash part that has slots: the
+// slot that holds the key, which known reports, or else the slot insert would give it. held
+// reports that the key is there with a value. it is find and the search of insert in one walk.
+func (entries *tableEntries) seat(key Value) (position int, held, known bool) {
+	position, vacant := entries.position(key), -1
+	for {
+		entry := &entries.slots[position]
+		if entry.key == key {
+			return position, entry.value.Kind() != NilKind, true
+		}
+		if entry.key.Kind() == NilKind {
+			if vacant >= 0 {
+				position = vacant
+			}
+			return position, false, false
+		}
+		if vacant < 0 && entry.value.Kind() == NilKind {
+			vacant = position
+		}
+		position = (position + 1) & (len(entries.slots) - 1)
+	}
+}
+
+// full reports that one key more wants the hash part rebuilt: a quarter of it stays empty.
+func (entries *tableEntries) full() bool {
+	return (int(entries.used)+1)*4 >= len(entries.slots)*3
+}
+
+// occupy stores a key that has no value in the hash part at the slot seat chose for it.
+func (entries *tableEntries) occupy(position int, key, value Value) {
+	if entries.slots[position].key.Kind() == NilKind {
+		entries.used++
+	}
+	entries.slots[position] = tableEntry{key, value}
+	entries.live++
+}
+
 func (entries *tableEntries) get(key Value) Value {
 	if position := entries.find(key); position >= 0 {
 		return entries.slots[position].value
