@@ -122,7 +122,6 @@ func coroutineWrap(call CallContext) (int, error) {
 		// the coroutine is held as a captured value, which is how the collector finds it.
 		upvalues: []*upvalue{{value: target}},
 	}))
-	state.charge(captureBytes)
 	return call.setResults(function)
 }
 

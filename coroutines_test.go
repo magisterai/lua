@@ -320,3 +320,47 @@ func TestCoroutineWritesDuringMarking(test *testing.T) {
 		})
 	}
 }
+
+// compileCoroutineSource is compileControlSource for a program that uses the coroutine library.
+func compileCoroutineSource(test testing.TB, state *State, source string) Value {
+	test.Helper()
+	program, err := Compile("coroutines.lua", source)
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := state.LoadWithEnvironment(program, newTestEnvironment(test, state, Base, Coroutine))
+	if err != nil {
+		test.Fatal(err)
+	}
+	test.Cleanup(loaded.Close)
+	function, err := loaded.Function(0)
+	if err != nil {
+		test.Fatal(err)
+	}
+	return function
+}
+
+// what coroutine.wrap charges for comes back when its function and its coroutine are collected.
+func TestWrappedCoroutinesGiveTheirChargeBack(test *testing.T) {
+	state := newTestState(test)
+	function := compileCoroutineSource(test, state, `for index = 1, 500 do
+			local ended = coroutine.wrap(function(a) return a end)
+			ended(index)
+			local unrun = coroutine.wrap(function(a) return a end)
+		end`)
+	retainTestValue(test, state, function)
+	if _, err := state.Call(function, nil, nil); err != nil {
+		test.Fatal(err)
+	}
+	collectTestState(test, state)
+	before := state.memoryUsed
+	for range 3 {
+		if _, err := state.Call(function, nil, nil); err != nil {
+			test.Fatal(err)
+		}
+		collectTestState(test, state)
+	}
+	if state.memoryUsed != before {
+		test.Fatalf("%d bytes charged after the coroutines are gone, %d before them", state.memoryUsed, before)
+	}
+}
