@@ -1,0 +1,1308 @@
+{
+  "binaries": {
+    "after": {
+      "sha256": "5508d5eb959dd617ae43715b253178fb3084f2eb33a88cb88446070550bb5e16",
+      "go_version": "go1.27.1",
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "DefaultGODEBUG": "tracebacklabels=0,x509sslcertoverrideplatform=0",
+        "GOARCH": "arm64",
+        "GOARM64": "v8.0",
+        "GOOS": "darwin"
+      }
+    },
+    "before": {
+      "sha256": "81fb592c4ec5282a0d67f40647ca4a8874ea910bb732ea623dab3367c9127346",
+      "go_version": "go1.27.1",
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "DefaultGODEBUG": "tracebacklabels=0,x509sslcertoverrideplatform=0",
+        "GOARCH": "arm64",
+        "GOARM64": "v8.0",
+        "GOOS": "darwin"
+      }
+    }
+  },
+  "records": {
+    "after": {
+      "version": 1,
+      "recorded_at": "2026-12-08T23:20:45Z",
+      "go_version": "go1.27.1",
+      "operating_system": "darwin",
+      "architecture": "arm64",
+      "cpu": "Apple M4 Pro",
+      "machine": "yamato",
+      "processors": 1,
+      "pattern": "^BenchmarkLibrary",
+      "duration": "200ms",
+      "source_digest": "",
+      "settings": {
+        "CGO_ENABLED": "",
+        "GODEBUG": "",
+        "GOEXPERIMENT": "",
+        "GOFLAGS": "",
+        "GOGC": "",
+        "GOMEMLIMIT": ""
+      },
+      "benchmarks": {
+        "BenchmarkLibrary/MathFunctions": [
+          {
+            "nanoseconds": 79464,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79577,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 80204,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 82973,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79814,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79833,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79432,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79512,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 80476,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/MathRandom": [
+          {
+            "nanoseconds": 31229,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 30429,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 31363,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 31453,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 30689,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 31364,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 29399,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 30944,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 30463,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/StringPack": [
+          {
+            "nanoseconds": 136998,
+            "bytes": 8106,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 138082,
+            "bytes": 8107,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 144558,
+            "bytes": 8105,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 137866,
+            "bytes": 8107,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 138080,
+            "bytes": 8105,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 137854,
+            "bytes": 8106,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 136814,
+            "bytes": 8105,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 137349,
+            "bytes": 8106,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 137872,
+            "bytes": 8107,
+            "allocations": 1000
+          }
+        ],
+        "BenchmarkLibrary/TableConcat": [
+          {
+            "nanoseconds": 11779,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10718,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 11735,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10508,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10810,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10612,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10448,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10512,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10270,
+            "bytes": 33792,
+            "allocations": 9
+          }
+        ],
+        "BenchmarkLibrary/TableInsertFront": [
+          {
+            "nanoseconds": 327506,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 316407,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 321421,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 324125,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 316567,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 315702,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 316657,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 324768,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 326011,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TableInsertRemove": [
+          {
+            "nanoseconds": 96481,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 93262,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 95384,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 94257,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 93182,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92601,
+            "bytes": 16,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92781,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92420,
+            "bytes": 16,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92988,
+            "bytes": 16,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TableMove": [
+          {
+            "nanoseconds": 6942,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6731,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6715,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6780,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6772,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6680,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6698,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6913,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6924,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TablePack": [
+          {
+            "nanoseconds": 121243,
+            "bytes": 570,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 123883,
+            "bytes": 573,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 123784,
+            "bytes": 573,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 127602,
+            "bytes": 571,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 121267,
+            "bytes": 569,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 123506,
+            "bytes": 571,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 121213,
+            "bytes": 568,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 123945,
+            "bytes": 574,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 122259,
+            "bytes": 570,
+            "allocations": 4
+          }
+        ],
+        "BenchmarkLibrary/TableSort": [
+          {
+            "nanoseconds": 167079,
+            "bytes": 29,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 159065,
+            "bytes": 26,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 159620,
+            "bytes": 30,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 158656,
+            "bytes": 28,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 155300,
+            "bytes": 28,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 159941,
+            "bytes": 29,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 154772,
+            "bytes": 29,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 157194,
+            "bytes": 27,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 162947,
+            "bytes": 29,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TableSortComparator": [
+          {
+            "nanoseconds": 428500,
+            "bytes": 76,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 416686,
+            "bytes": 68,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 425612,
+            "bytes": 69,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 416180,
+            "bytes": 76,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 413141,
+            "bytes": 68,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 414882,
+            "bytes": 68,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 413643,
+            "bytes": 75,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 415724,
+            "bytes": 68,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 419574,
+            "bytes": 76,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TableUnpack": [
+          {
+            "nanoseconds": 133217,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 126714,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 126059,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 129212,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 129804,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 125576,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 126054,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 129996,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 132583,
+            "bytes": 18,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/UTF8Codes": [
+          {
+            "nanoseconds": 28628,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28511,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28413,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28648,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28214,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28528,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28194,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28697,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28674,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/UTF8Length": [
+          {
+            "nanoseconds": 295071,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 334045,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 309372,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 320451,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 291107,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 291390,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 314585,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 299485,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 299910,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ]
+      }
+    },
+    "before": {
+      "version": 1,
+      "recorded_at": "2026-12-08T23:20:45Z",
+      "go_version": "go1.27.1",
+      "operating_system": "darwin",
+      "architecture": "arm64",
+      "cpu": "Apple M4 Pro",
+      "machine": "yamato",
+      "processors": 1,
+      "pattern": "^BenchmarkLibrary",
+      "duration": "200ms",
+      "source_digest": "",
+      "settings": {
+        "CGO_ENABLED": "",
+        "GODEBUG": "",
+        "GOEXPERIMENT": "",
+        "GOFLAGS": "",
+        "GOGC": "",
+        "GOMEMLIMIT": ""
+      },
+      "benchmarks": {
+        "BenchmarkLibrary/MathFunctions": [
+          {
+            "nanoseconds": 81746,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 78963,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79438,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79340,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79209,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79308,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 79424,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 80165,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 82230,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/MathRandom": [
+          {
+            "nanoseconds": 32709,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 31132,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 30946,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 29922,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 30373,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 30328,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 30032,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 31527,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 32155,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/StringPack": [
+          {
+            "nanoseconds": 146314,
+            "bytes": 8114,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 137835,
+            "bytes": 8106,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 142266,
+            "bytes": 8108,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 138546,
+            "bytes": 8105,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 138479,
+            "bytes": 8105,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 137619,
+            "bytes": 8106,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 137565,
+            "bytes": 8105,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 142070,
+            "bytes": 8109,
+            "allocations": 1000
+          },
+          {
+            "nanoseconds": 142480,
+            "bytes": 8110,
+            "allocations": 1000
+          }
+        ],
+        "BenchmarkLibrary/TableConcat": [
+          {
+            "nanoseconds": 10344,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10813,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 11863,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10396,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10643,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10788,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10633,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10609,
+            "bytes": 33792,
+            "allocations": 9
+          },
+          {
+            "nanoseconds": 10324,
+            "bytes": 33792,
+            "allocations": 9
+          }
+        ],
+        "BenchmarkLibrary/TableInsertFront": [
+          {
+            "nanoseconds": 364086,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 361241,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 366885,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 360519,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 356792,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 360409,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 354687,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 371375,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 351578,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TableInsertRemove": [
+          {
+            "nanoseconds": 92656,
+            "bytes": 16,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 93260,
+            "bytes": 16,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 95155,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92477,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92203,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92425,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92201,
+            "bytes": 15,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 92837,
+            "bytes": 16,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 93191,
+            "bytes": 16,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TableMove": [
+          {
+            "nanoseconds": 7112,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6898,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 7024,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6878,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6928,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6892,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6707,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6970,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 6803,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TablePack": [
+          {
+            "nanoseconds": 128285,
+            "bytes": 579,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 124018,
+            "bytes": 573,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 125652,
+            "bytes": 572,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 120732,
+            "bytes": 566,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 123102,
+            "bytes": 573,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 120491,
+            "bytes": 568,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 121188,
+            "bytes": 570,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 124341,
+            "bytes": 574,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 121029,
+            "bytes": 573,
+            "allocations": 4
+          }
+        ],
+        "BenchmarkLibrary/TableSort": [
+          {
+            "nanoseconds": 158048,
+            "bytes": 26,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 157041,
+            "bytes": 26,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 157433,
+            "bytes": 26,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 156952,
+            "bytes": 26,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 157818,
+            "bytes": 26,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 159296,
+            "bytes": 26,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 157341,
+            "bytes": 26,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 158420,
+            "bytes": 29,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 160133,
+            "bytes": 29,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TableSortComparator": [
+          {
+            "nanoseconds": 413291,
+            "bytes": 75,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 415423,
+            "bytes": 75,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 417729,
+            "bytes": 75,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 415328,
+            "bytes": 69,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 415122,
+            "bytes": 68,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 416240,
+            "bytes": 75,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 414176,
+            "bytes": 68,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 413737,
+            "bytes": 68,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 423176,
+            "bytes": 77,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/TableUnpack": [
+          {
+            "nanoseconds": 133807,
+            "bytes": 18,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 130737,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 133705,
+            "bytes": 18,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 126355,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 126138,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 129510,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 126179,
+            "bytes": 17,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 134433,
+            "bytes": 18,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 128158,
+            "bytes": 17,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/UTF8Codes": [
+          {
+            "nanoseconds": 29714,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28280,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28624,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28539,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28601,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28430,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 28574,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 29119,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 29512,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ],
+        "BenchmarkLibrary/UTF8Length": [
+          {
+            "nanoseconds": 345080,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 302637,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 295346,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 287181,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 323634,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 291095,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 320103,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 297630,
+            "bytes": 0,
+            "allocations": 0
+          },
+          {
+            "nanoseconds": 315667,
+            "bytes": 0,
+            "allocations": 0
+          }
+        ]
+      }
+    }
+  }
+}

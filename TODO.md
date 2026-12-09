@@ -98,15 +98,20 @@ of `main.lua` in C Lua's suite, with these differences:
 
 Measured against C Lua 5.5.1 on the shared workloads; see [performance](performance/README.md).
 
-- The median over the 33 shared workloads is 1.76 times C. The largest gaps: appending to a table 3.16, the
-  float loop 3.02, host calls 2.29, host reentry 2.21, a string method 2.19, a sparse table 2.08,
-  `string.sub` 2.01, tail calls 1.97, Lua calls 1.97, and `string.byte` 1.96.
-- **Making a coroutine and running it takes 2.8 µs against C's 0.17.** Its stack and frames come from Go's
-  allocator each time, as a table's storage did. See
-  [the measurements](performance/table-storage.md#what-else-was-found), which list what follows too.
+- The median over the 35 shared workloads is 1.77 times C. The largest gaps: appending to a table 3.21, the
+  float loop 3.06, host calls 2.32, host reentry 2.28, a string method 2.17, tail calls 2.07, a sparse
+  table 2.04, `string.byte` 1.95, varargs 1.95, and branches 1.93.
+- **A coroutine dropped while it is suspended takes 411 ns to make against C's 166**, where one that runs
+  to its end takes 164 against 106. A stack holds a window of 256 registers past its top, so a suspended
+  coroutine is charged 5.2 KB at the least, where C's stack is about 1 KB, and a program that drops them
+  reaches the collector's threshold about five times as often. See
+  [the measurements](performance/coroutine-storage.md#what-else-was-found).
+- **A coroutine is charged 256 bytes and its thread is 504**, so a state under a memory limit holds about
+  250 bytes more of Go's memory for each coroutine than its limit counts.
 - **`t[#t + 1] = v` is 3.2 times C's**, 18 ns against 5.5. The length, the sum and the store are three
   instructions that each take the general path, and an array part past 32 elements is not made of kept
-  storage.
+  storage. See [the measurements](performance/table-storage.md#what-else-was-found), which list what
+  follows too.
 - **An operator with a constant operand takes two instructions**, but for `+`: `i - 1`, `i * 2`, `i % 3`,
   `i // 2` and `i / 2` load the constant first and are 2.0 to 2.4 times C's. `t[1]` with a constant index is
   2.9 times C's to read and 3.7 to write: it goes the way a constant name does and misses.

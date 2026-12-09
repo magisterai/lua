@@ -4,9 +4,20 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Coroutine storage
+
+The latest record is of [coroutine storage kept for reuse](coroutine-storage.md). A coroutine took its
+stack, 5.2 KB, its thread and its frames from Go's allocator and gave them back to Go's collector, and one
+made with `coroutine.wrap` and run took 2.6 µs against C Lua's 0.13. The state's reserve now keeps the stack
+and frames of a coroutine that ends and the thread of one the collector frees, and the next coroutine is
+made of them. Making a coroutine and running it takes 184 ns, and a generator of ten values a third of the
+time it took. Two workloads with coroutines joined the comparison with C Lua 5.5.1: over its 35 workloads
+the median is 1.77 times C, and `CoroutineWrap` goes from 6.5 times C to 1.2. `coroutine.wrap` charged
+32 bytes that were never given back, which the change brought out.
+
 ## The sweep
 
-The latest record is of [the sweep, and a state after a peak](arena-sweep.md). A sweep read every slot a
+The record before is of [the sweep, and a state after a peak](arena-sweep.md). A sweep read every slot a
 state had ever used, so a state that had held 100,000 tables and dropped them made a table of two fields in
 248 ns where a new state made it in 49. An arena now keeps its flags apart from its slots, a sweep reads the
 slots it releases and no other, and the chunks at the high end of an arena that held nothing for a cycle are
@@ -17,7 +28,7 @@ memory limit now gets a collection, which the change brought out.
 
 ## Table storage
 
-The record before is of [table storage kept for reuse](table-storage.md). No shared workload made a table,
+An earlier record is of [table storage kept for reuse](table-storage.md). No shared workload made a table,
 and a constructor of two fields took 2.3 times C Lua's time, for the storage it took from Go's allocator and
 gave back to Go's collector. A state now keeps the storage of the tables its collector frees, up to a bound,
 and makes the next tables of it. A constructor of one to eight fields takes about half the time it took,

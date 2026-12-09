@@ -27,9 +27,9 @@ This runtime addresses the three requirements:
 - The runtime conforms to C Lua 5.5.1. It passes all 27 files of the C Lua test suite that test the language,
   the standard libraries and the standalone interpreter. It gives the same result as C Lua for 2,460
   comparison chunks. See [Conformance](#conformance).
-- The runtime is fast. The median time is 1.76 times the time of C Lua 5.5.1 in 33 workloads. The median
+- The runtime is fast. The median time is 1.77 times the time of C Lua 5.5.1 in 35 workloads. The median
   time is approximately one fifth of the time of the two Go implementations. A workload that has run before
-  allocates no memory in 28 of the 33 workloads. See [Performance](#performance).
+  allocates no memory in 28 of the 35 workloads. See [Performance](#performance).
 - The application controls the script. A script has only the libraries that the application lists. A script
   cannot catch the instruction limit or the memory limit. A call stops when its context ends. See
   [A controlled environment](#a-controlled-environment).
@@ -80,52 +80,54 @@ differences are these:
 
 ## Performance
 
-The table compares four engines. Each engine compiles and runs the same 33 workloads. The engines are this
+The table compares four engines. Each engine compiles and runs the same 35 workloads. The engines are this
 runtime, C Lua 5.5.1, GopherLua (Lua 5.1), and Shopify go-lua (Lua 5.2). The times are in
 microseconds for one call of the workload. Each time is the median of nine samples.
 
 | Workload | This runtime | C Lua 5.5.1 | Times C | GopherLua | Shopify go-lua |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Numeric | 12.4 | 7.7 | 1.60 | 96.1 | 108.8 |
-| Array | 19.1 | 10.4 | 1.84 | 125.2 | 139.3 |
-| Field | 19.4 | 10.3 | 1.89 | 147.3 | 172.4 |
-| LuaCall | 62.1 | 31.6 | 1.97 | 319.8 | 324.0 |
-| HostCall | 68.4 | 29.8 | 2.29 | 288.4 | 214.3 |
-| WhileLoop | 18.5 | 13.5 | 1.37 | 91.7 | 105.4 |
-| Float | 17.6 | 5.8 | 3.02 | 96.8 | 109.1 |
-| Branches | 32.0 | 17.0 | 1.89 | 388.4 | 423.2 |
-| ArrayWrite | 31.1 | 17.7 | 1.76 | 230.7 | 235.3 |
-| HashMiss | 42.1 | 23.7 | 1.78 | 201.5 | 194.9 |
-| Sparse | 28.0 | 13.5 | 2.08 | 167.7 | 253.5 |
-| GenericFor | 36.1 | 38.3 | 0.94 | 382.7 | 207.1 |
-| ClosureCall | 67.5 | 37.2 | 1.81 | 341.4 | 318.7 |
-| MethodCall | 113.0 | 71.4 | 1.58 | 572.3 | 693.5 |
-| TailCall | 2.2 | 1.1 | 1.97 | 4.2 | 4.7 |
-| Varargs | 126.8 | 65.2 | 1.95 | 495.1 | 503.8 |
-| MultipleResults | 72.5 | 43.0 | 1.69 | 387.6 | 369.4 |
-| StringCompare | 31.8 | 42.9 | 0.74 | 167.0 | 135.0 |
-| ProtectedSuccess | 166.4 | 97.8 | 1.70 | 581.9 | 856.7 |
-| ProtectedFailure | 25.2 | 16.6 | 1.51 | 462.3 | n/a |
-| HostReentry | 188.5 | 85.2 | 2.21 | 570.8 | 667.7 |
-| TableFields | 252.7 | 221.4 | 1.14 | 1444.2 | 1031.9 |
-| TableList | 159.4 | 186.7 | 0.85 | 423.6 | 521.8 |
-| TableAppend | 65.9 | 20.8 | 3.16 | 257.3 | 380.4 |
-| StringMethod | 107.0 | 48.8 | 2.19 | 420.5 | 413.6 |
-| StringByte | 132.4 | 67.4 | 1.96 | 625.4 | 680.2 |
-| StringSub | 204.8 | 101.9 | 2.01 | 919.2 | 1022.4 |
-| StringFormat | 72.2 | 130.6 | 0.55 | 763.5 | 355.5 |
-| StringFind | 126.4 | 121.5 | 1.04 | 1135.1 | n/a |
-| StringMatch | 118.8 | 78.5 | 1.51 | 995.5 | n/a |
-| StringGsub | 165.1 | 128.8 | 1.28 | 1009.5 | n/a |
-| StringGmatch | 305.4 | 175.4 | 1.74 | 974.8 | n/a |
-| StringUpper | 49.6 | 72.9 | 0.68 | 200.4 | 210.4 |
+| Numeric | 12.3 | 7.8 | 1.59 | 96.5 | 108.7 |
+| Array | 19.0 | 10.4 | 1.83 | 124.5 | 139.1 |
+| Field | 19.5 | 10.3 | 1.89 | 146.2 | 173.2 |
+| LuaCall | 59.8 | 31.2 | 1.92 | 312.1 | 297.4 |
+| HostCall | 68.8 | 29.6 | 2.32 | 285.9 | 211.2 |
+| WhileLoop | 18.8 | 13.5 | 1.39 | 92.0 | 105.7 |
+| Float | 17.6 | 5.8 | 3.06 | 96.3 | 107.2 |
+| Branches | 32.7 | 16.9 | 1.93 | 383.0 | 418.1 |
+| ArrayWrite | 31.0 | 17.5 | 1.78 | 219.5 | 224.9 |
+| HashMiss | 42.2 | 22.9 | 1.85 | 193.1 | 174.8 |
+| Sparse | 27.4 | 13.4 | 2.04 | 166.6 | 252.0 |
+| GenericFor | 35.3 | 38.3 | 0.92 | 374.7 | 204.7 |
+| ClosureCall | 66.2 | 37.0 | 1.79 | 330.2 | 304.5 |
+| MethodCall | 112.2 | 70.0 | 1.60 | 595.8 | 714.4 |
+| TailCall | 2.2 | 1.1 | 2.07 | 4.1 | 4.8 |
+| Varargs | 126.8 | 65.0 | 1.95 | 483.3 | 472.4 |
+| MultipleResults | 76.1 | 43.3 | 1.76 | 404.4 | 408.2 |
+| StringCompare | 34.1 | 43.2 | 0.79 | 169.8 | 136.9 |
+| ProtectedSuccess | 163.8 | 99.0 | 1.66 | 586.8 | 860.6 |
+| ProtectedFailure | 25.0 | 17.0 | 1.47 | 461.9 | n/a |
+| HostReentry | 187.6 | 82.1 | 2.28 | 562.5 | 669.6 |
+| TableFields | 253.1 | 219.6 | 1.15 | 1452.7 | 1032.6 |
+| TableList | 161.0 | 186.2 | 0.86 | 428.7 | 525.6 |
+| TableAppend | 66.6 | 20.8 | 3.21 | 253.3 | 376.5 |
+| CoroutineWrap | 213.8 | 181.8 | 1.18 | 4336.1 | n/a |
+| CoroutineSwitch | 251.4 | 224.6 | 1.12 | 725.0 | n/a |
+| StringMethod | 107.6 | 49.6 | 2.17 | 438.3 | 434.1 |
+| StringByte | 133.1 | 68.1 | 1.95 | 655.3 | 700.4 |
+| StringSub | 196.3 | 103.3 | 1.90 | 944.5 | 1052.6 |
+| StringFormat | 71.8 | 130.5 | 0.55 | 769.7 | 361.2 |
+| StringFind | 125.1 | 120.2 | 1.04 | 1172.6 | n/a |
+| StringMatch | 119.0 | 78.3 | 1.52 | 1059.8 | n/a |
+| StringGsub | 161.7 | 128.8 | 1.25 | 1054.5 | n/a |
+| StringGmatch | 309.3 | 174.9 | 1.77 | 988.8 | n/a |
+| StringUpper | 50.4 | 72.7 | 0.69 | 200.4 | 210.7 |
 
-- The median time of this runtime is 1.76 times the time of C Lua. The range is 0.55 to 3.16.
+- The median time of this runtime is 1.77 times the time of C Lua. The range is 0.55 to 3.21.
 - The runtime is faster than C Lua in five workloads: StringFormat, StringUpper, StringCompare, TableList
   and GenericFor.
-- GopherLua takes 1.9 to 18 times as long as this runtime. The median is 5.1 times.
+- GopherLua takes 1.8 to 20 times as long as this runtime. The median is 5.2 times.
 - Shopify go-lua takes 2.2 to 13 times as long as this runtime in the 28 workloads that it can run. The
-  median is 5.1 times.
+  median is 5.3 times.
 - The table shows a build without a profile for the compiler. The [`lua` command](#the-lua-command) is
   built with a profile.
 
@@ -141,17 +143,21 @@ The four-engine comparison also records the Go memory that each call of a worklo
 | Engine | Smallest | Median | Largest |
 | --- | ---: | ---: | ---: |
 | This runtime | 0 | 0 | 152 KB |
-| GopherLua | 1 KB | 128 KB | 3,406 KB |
+| GopherLua | 1 KB | 128 KB | 114,866 KB |
 | Shopify go-lua, 28 workloads | 2 KB | 131 KB | 1,966 KB |
 
-- A workload that has run before allocates no Go memory when it runs again, in 28 of the 33 workloads. The
+- A workload that has run before allocates no Go memory when it runs again, in 28 of the 35 workloads. The
   tests check this.
 - Two of the workloads that allocate are ProtectedFailure and StringGmatch. A failed protected call
   allocates 128 bytes. A `gmatch` loop allocates 144 bytes when it starts.
-- The other three workloads make tables. The runtime makes a new table from the storage of a table that
+- Three workloads make tables. The runtime makes a new table from the storage of a table that
   the collector has freed. TableFields makes 4,096 tables and allocates Go memory 20 times. TableList makes
   4,096 tables and allocates Go memory 10 times. TableAppend allocates Go memory when its table grows past
   32 items, 14 times for 4,096 items.
+- Two workloads use coroutines. The runtime makes a new coroutine from the stack of a coroutine that has
+  ended and from the thread of a coroutine that the collector has freed. CoroutineWrap makes 1,024 coroutines
+  with `coroutine.wrap`. Each call of `coroutine.wrap` allocates 64 bytes for the function that it returns.
+  CoroutineSwitch makes one coroutine and allocates Go memory two times.
 - A new state uses approximately 2 KB of Go memory. A state with the base library uses approximately 14 KB.
   A state with the base, string, table and math libraries uses approximately 35 KB. A state with all ten
   libraries uses approximately 64 KB.
