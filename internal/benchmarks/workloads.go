@@ -10,6 +10,7 @@ type Workload struct {
 	Expected   int64
 	Base       bool
 	Strings    bool
+	Coroutines bool
 	Collect    bool
 }
 

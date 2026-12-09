@@ -12,6 +12,8 @@ func prepareExtendedWorkload(test testing.TB, specification benchmarks.Workload)
 	var chunk Value
 	if specification.Strings {
 		chunk = stringSource(test, state, specification.Source, nil)
+	} else if specification.Coroutines {
+		chunk = compileCoroutineSource(test, state, specification.Source)
 	} else if specification.Base {
 		chunk = compileControlSource(test, state, specification.Source, nil)
 	} else {

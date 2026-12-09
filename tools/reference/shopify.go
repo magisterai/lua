@@ -13,6 +13,8 @@ var shopifyUnsupported = map[string]string{
 	"StringMatch":      "string patterns are not implemented",
 	"StringGsub":       "string patterns are not implemented",
 	"StringGmatch":     "string patterns are not implemented",
+	"CoroutineWrap":    "coroutines are not implemented",
+	"CoroutineSwitch":  "coroutines are not implemented",
 }
 
 func prepareShopify(name string) (func(), func()) {

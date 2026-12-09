@@ -70,10 +70,13 @@ func TestWarmedSourceCallsDoNotAllocate(test *testing.T) {
 // gmatch creates a function, with its state and the two values it captures, for every loop.
 // formatting grows its buffer when a result first exceeds it. a table is made of the storage an
 // earlier one left, but for a few in a cycle of the collector, and an array part that grows
-// past what is kept is allocated each time it doubles.
+// past what is kept is allocated each time it doubles. a coroutine is given the stack of one
+// that ended and the thread of one that was collected, when one is kept, and coroutine.wrap
+// allocates the value its function captures.
 var allowedWorkloadAllocations = map[string]float64{
 	"StringGmatch": 4.1 * 512, "StringFormat": 0.1 * 1024,
 	"TableFields": 0.02 * 4096, "TableList": 0.02 * 4096, "TableAppend": 16,
+	"CoroutineWrap": 1.1 * 1024, "CoroutineSwitch": 8,
 }
 
 func TestWarmedExtendedWorkloadsDoNotAllocate(test *testing.T) {

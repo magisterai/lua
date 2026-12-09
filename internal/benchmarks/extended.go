@@ -68,6 +68,13 @@ func init() {
 			total=total+item[1]+item[3] end; return total end`},
 		Workload{Name: "TableAppend", Iterations: 4096, Expected: 4096, Source: `return function(limit)
 			local items={}; for index=1,limit do items[#items+1]=index end; return #items end`},
+		Workload{Name: "CoroutineWrap", Coroutines: true, Iterations: 1024, Expected: 1024*1025/2 + 1024,
+			Source: `return function(limit) local body=function(value) return value+1 end; local total=0
+			for index=1,limit do total=total+coroutine.wrap(body)(index) end; return total end`},
+		Workload{Name: "CoroutineSwitch", Coroutines: true, Iterations: 4096, Expected: 4096 * 4097 / 2,
+			Source: `return function(limit) local step=coroutine.wrap(function() local value=0
+			while true do value=value+1; coroutine.yield(value) end end)
+			local total=0; for index=1,limit do total=total+step() end; return total end`},
 		Workload{Name: "ClosureAllocation", Collect: true, Iterations: 128, Expected: 8128,
 			Source: `return function(limit) local total=0; for index=0,limit-1 do
 			local value=index; local read=function() return value end; total=total+read() end

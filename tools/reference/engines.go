@@ -13,8 +13,11 @@ func prepareCurrent(name string) (func(), func()) {
 	program, err := implementation.Compile("benchmark.lua", specification.Source)
 	check(err)
 	var libraries []implementation.Library
-	if specification.Base || specification.Strings {
+	if specification.Base || specification.Strings || specification.Coroutines {
 		libraries = append(libraries, implementation.Base)
+	}
+	if specification.Coroutines {
+		libraries = append(libraries, implementation.Coroutine)
 	}
 	if specification.Strings {
 		libraries = append(libraries, library.String)
