@@ -25,7 +25,7 @@ workloads.
 This runtime addresses the three requirements:
 
 - The runtime conforms to C Lua 5.5.1. It passes all 27 files of the C Lua test suite that test the language,
-  the standard libraries and the standalone interpreter. It gives the same result as C Lua for 2,453
+  the standard libraries and the standalone interpreter. It gives the same result as C Lua for 2,460
   comparison chunks. See [Conformance](#conformance).
 - The runtime is fast. The median time is 1.76 times the time of C Lua 5.5.1 in 33 workloads. The median
   time is approximately one fifth of the time of the two Go implementations. A workload that has run before
@@ -58,7 +58,7 @@ suite that test the language, the standard libraries and the standalone interpre
 
 ### Comparison with C Lua
 
-- The tests run 2,453 chunks in this runtime and compare each result with the result from C Lua. The results
+- The tests run 2,460 chunks in this runtime and compare each result with the result from C Lua. The results
   must be the same. If C Lua raises an error, the error message and the position must be the same.
 - The tests run 77 command lines in the `lua` command and compare the output, the error output and the exit
   status with the `lua` program of C Lua.
@@ -413,7 +413,7 @@ select:
 LUA_REFERENCE=/absolute/path/to/lua-5.5 go test -run TestReference -v . ./library ./cmd/lua
 ```
 
-The standard test suite does not need the interpreter. The repository stores the C Lua results for the 2,453
+The standard test suite does not need the interpreter. The repository stores the C Lua results for the 2,460
 chunks in the `testdata/conformance.json` file of the root package and of `library`. It stores the results
 for the command lines in `cmd/lua/testdata/commands.json`.
 

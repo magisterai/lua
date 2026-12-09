@@ -89,7 +89,7 @@ Records of the reviews that shaped it, kept as they were written:
 ## Conformance boundaries
 
 The language and every standard library are complete apart from the points in [what is missing](../../TODO.md).
-Every run compares 2,453 chunks with the results C Lua 5.5.1 gave for them, and 77 command lines of the
+Every run compares 2,460 chunks with the results C Lua 5.5.1 gave for them, and 77 command lines of the
 [`lua` command](command.md) with what C Lua's `lua` did for them. All 27 files of
 [C Lua's own suite](official-suite.md) that are run finish, three with an assertion about string identity
 struck and one, the tests of the interpreter, with two tests struck.

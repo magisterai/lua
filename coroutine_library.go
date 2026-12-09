@@ -107,22 +107,23 @@ func coroutineWrap(call CallContext) (int, error) {
 		return 0, err
 	}
 	target := state.hold(state.newCoroutine(call.argument(0)))
-	function := state.hold(state.newFunction(functionObject{
-		host: func(call CallContext) (int, error) {
-			results, failed, err := call.resumeInto(target, 0, 0, true)
-			if err != nil {
-				return 0, err
-			}
-			if failed != nil {
-				// an error passes through as if raised here: a message gains this position.
-				return 0, call.raiseAt(failed.value, 1)
-			}
-			return results, nil
-		},
-		// the coroutine is held as a captured value, which is how the collector finds it.
-		upvalues: []*upvalue{{value: target}},
-	}))
-	return call.setResults(function)
+	// the coroutine is held as a captured value, which is how the collector finds it.
+	few := new(capturedFew)
+	few.cells[0].value, few.pointers[0] = target, &few.cells[0]
+	return call.setResults(state.hold(state.newFunction(functionObject{host: resumeWrapped, upvalues: few.pointers[:1]})))
+}
+
+// resumeWrapped is the function coroutine.wrap returns, which resumes the coroutine it captured.
+func resumeWrapped(call CallContext) (int, error) {
+	results, failed, err := call.resumeInto(call.Captured(0), 0, 0, true)
+	if err != nil {
+		return 0, err
+	}
+	if failed != nil {
+		// an error passes through as if raised here: a message gains this position.
+		return 0, call.raiseAt(failed.value, 1)
+	}
+	return results, nil
 }
 
 func (thread *executionThread) statusOf(coroutine *coroutineObject) string {

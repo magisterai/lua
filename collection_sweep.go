@@ -45,6 +45,13 @@ func (state *State) sweepStep(budget int) bool {
 				thread.closeUpvalues(0)
 				state.release(coroutineOverheadBytes + cap(thread.stack)*valueBytes + cap(thread.frames)*frameBytes +
 					len(thread.hostRoots)*valueBytes)
+				stack, frames := thread.stack, thread.frames
+				thread.stack, thread.frames = nil, nil
+				// the main thread is part of the state and is no coroutine's to be given.
+				if !state.collection.running && thread != &state.thread {
+					state.keepThreadStorage(stack, frames)
+					state.keepThread(thread)
+				}
 			})
 		}
 		budget -= int(count)

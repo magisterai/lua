@@ -248,6 +248,9 @@ func (thread *executionThread) resizeStack(size int) {
 //go:noinline
 func (thread *executionThread) growFrames() {
 	before := cap(thread.frames)
+	if before == 0 {
+		thread.frames = thread.spare.takeFrames()
+	}
 	thread.frames = slices.Grow(thread.frames, 1)
 	thread.charge((cap(thread.frames) - before) * frameBytes)
 	if thread.memoryError() != nil {
@@ -260,6 +263,7 @@ func (thread *executionThread) growFrames() {
 // would leave the state over the limit with nothing a collection could release.
 func (thread *executionThread) shedStack() {
 	thread.release(cap(thread.stack)*valueBytes + cap(thread.frames)*frameBytes)
+	thread.keepThreadStorage(thread.stack, thread.frames)
 	thread.stack, thread.frames, thread.stackTop, thread.swollen = nil, nil, 0, false
 }
 
@@ -274,9 +278,16 @@ func (thread *executionThread) growStack(required int) {
 	if required > before {
 		// a new thread's first call asks twice, for its arguments and then its registers.
 		// without headroom the second request would reallocate the first allocation.
-		thread.stack = slices.Grow(thread.stack, required-len(thread.stack)+stackHeadroom)
+		if before == 0 {
+			thread.stack = thread.spare.takeStack(required + stackHeadroom)
+		}
+		if required > cap(thread.stack) {
+			thread.stack = slices.Grow(thread.stack, required-len(thread.stack)+stackHeadroom)
+		}
 	}
-	thread.stack = append(thread.stack, make([]Value, required-len(thread.stack))...)
+	// what lies past the top is never read before it is written, so a stack another thread has
+	// used is not cleared.
+	thread.stack = thread.stack[:required]
 	thread.charge((cap(thread.stack) - before) * valueBytes)
 	if required > thread.stackValueLimit()+registerWindow && thread.budget() != 0 {
 		thread.stackExhausted = true

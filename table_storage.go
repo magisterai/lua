@@ -19,6 +19,11 @@ import (
 type spareStorage struct {
 	slots  spareList[tableEntry]
 	arrays spareList[Value]
+	// stacks and frames are the storage of threads that have ended, and threads those of
+	// coroutines the collector has freed.
+	stacks  spareRuns[[]Value]
+	frames  spareRuns[[]callFrame]
+	threads spareRuns[*executionThread]
 	// share is a quarter of what the state held when the last sweep ended, in bytes.
 	share int
 }
@@ -95,6 +100,9 @@ func (spare *spareStorage) age() {
 	if spare != nil {
 		spare.slots.age()
 		spare.arrays.age()
+		spare.stacks.age()
+		spare.frames.age()
+		spare.threads.age()
 	}
 }
 
@@ -109,7 +117,8 @@ func (spare *spareStorage) bytes() int {
 	if spare == nil {
 		return 0
 	}
-	return spare.slots.held*tableEntryBytes + spare.arrays.held*valueBytes
+	return spare.slots.held*tableEntryBytes + (spare.arrays.held+spare.stacks.held)*valueBytes +
+		spare.frames.held*frameBytes + spare.threads.held*threadBytes
 }
 
 // takeSlots gives the cleared storage of a hash part of exactly size slots, or nil.

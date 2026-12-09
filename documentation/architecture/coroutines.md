@@ -121,6 +121,42 @@ barrier:
 When a coroutine is collected its captured variables are closed first, so that a closure that outlives it holds
 the value and not a slot in a stack that is gone. A coroutine that finishes gives back its stack at once.
 
+## Storage kept for the next coroutine
+
+A coroutine is three pieces of Go memory: its thread, 504 bytes; its stack, which holds a window of 256
+registers past its top and so is 5.2 KB at the least; and its frames. Until this change each came from Go's
+allocator and went back to Go's collector, and a coroutine made, run and dropped took 2.6 µs against C Lua's
+0.13. Measurements are in the [performance record](../../performance/coroutine-storage.md).
+
+The state's [reserve](table-storage.md#the-reserve), which keeps the storage of tables, keeps all three,
+within the same bound and by the same rule of age:
+
+- **The stack and the frames of a coroutine that ends** are kept when it returns or is closed, at once, and
+  the first call of the next coroutine takes them. A stack with room for more than 1,024 values and frame
+  storage for more than 64 frames are not kept: a coroutine that ran deep leaves more than the next one needs.
+- **The stack, the frames and the thread of a coroutine the sweep frees**, which was dropped suspended, or
+  dead with its thread. A thread is kept at the sweep and not when its coroutine ends, because the coroutine,
+  which is dead and may be referred to, still has it.
+- **A stack is not cleared**, when it is kept or when it is taken. Only the values below a thread's top are
+  live, and a call writes its registers before anything reads them, which is what a thread that has made a
+  call and returned from it relies on already. Frames are cleared when they are kept, because a frame holds
+  pointers.
+- **A thread is reset** to what a new one is, but for one field. Host calls in a thread are numbered, and a
+  `CallContext` is active while its number is that of the call running. The numbers go on from those of the
+  coroutine before, so that a context a host kept past its call stays inactive in the coroutine that is given
+  the thread.
+
+Nothing else can refer to a kept thread. A thread is pointed to by its coroutine, by the open captured
+variables of its stack, which the sweep closes first, by a coroutine it is resuming and by the state while it
+runs. A coroutine that runs or resumes another is a root and is not freed.
+
+`coroutine.wrap` returned a function made for each call, with a closure of Go's and a list of one captured
+value. It returns one function of the library's now, which captures the coroutine as a Lua closure captures a
+local: one allocation where there were three.
+
+What is kept is charged to no limit, as with tables. A coroutine is charged what it was: 256 bytes, and its
+stack and frames as they grow, whether Go's allocator or the reserve gave them.
+
 ## Limits
 
 A coroutine costs 256 bytes and its stack, charged as the stack grows. A program that keeps creating coroutines
@@ -136,6 +172,13 @@ runs into the memory limit; one that abandons them does not, since they are coll
   moving a value between holders at each point of it, once for each of the three rules above; check that the
   budget is shared, that memory returns exactly after abandoned coroutines are collected, that a limit inside
   nested coroutines leaves the state clean, and that a state closes with coroutines suspended.
+- Seven chunks make coroutines of the storage of others and agree with C Lua 5.5.1: a coroutine reads no
+  value of the one before it in its locals, its varargs or the results of a call, after coroutines that ended,
+  failed, were closed and were dropped suspended, and closures keep what they captured in a coroutine that is
+  gone. Go tests check that a kept thread is as new and that a call context kept from its last coroutine is
+  inactive, that a thousand coroutines ask Go's allocator for less than one piece of storage each, that the
+  charge returns to where it was, and that the reserve stays within its bound and is empty after a full
+  collection.
 - `host_yield_test.go` yields from host functions: to a script and to a host that answers, with more values
   out than came in and with none, through a protected call, a hundred times with a collector step between,
   under a hook, under the context of each resume, and at the two places it is refused.

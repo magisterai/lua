@@ -38,6 +38,9 @@ this way is given memory the program used a moment ago, and Go's allocator and c
   keep out the sizes it makes now. A full collection that the host or a script asks for lets go of all of it,
   so a state that is put aside holds nothing.
 
+The reserve also keeps the stacks, frames and threads of coroutines, within the same bound; see
+[coroutines](coroutines.md#storage-kept-for-the-next-coroutine).
+
 What is kept is charged to no limit. It is no part of what the script holds, and it is bounded by what the
 script held. A state has no reserve until its collector first frees a table with storage to keep, so a new
 state is the size it was.
