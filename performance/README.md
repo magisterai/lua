@@ -4,9 +4,17 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Script environments
+
+[Building a script environment](environment.md) takes less time and allocates less Go memory.
+The runtime reads function names and values together and sorts them in local buffers. Each script
+still gets its own library tables. Five Invoker workloads took 13 to 17% less time inside the worker,
+including compilation, execution and teardown. The measurements exclude process launch and network
+requests. The paired suite now measures environment creation separately from running compiled code.
+
 ## Coroutine storage
 
-The latest record is of [coroutine storage kept for reuse](coroutine-storage.md). A coroutine took its
+The preceding record is of [coroutine storage kept for reuse](coroutine-storage.md). A coroutine took its
 stack, 5.2 KB, its thread and its frames from Go's allocator and gave them back to Go's collector, and one
 made with `coroutine.wrap` and run took 2.6 µs against C Lua's 0.13. The state's reserve now keeps the stack
 and frames of a coroutine that ends and the thread of one the collector frees, and the next coroutine is
@@ -356,7 +364,6 @@ go test -c -o /tmp/lua-before.test .
 go test -c -o /tmp/lua-after.test .
 go run ./tools/performance pair \
   -before /tmp/lua-before.test -after /tmp/lua-after.test \
-  -bench '^Benchmark(Value|Table|Kernel|Collection|Source|Compile)' \
   -output performance/results/paired.json
 ```
 

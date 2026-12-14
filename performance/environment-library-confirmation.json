@@ -1,0 +1,160 @@
+{
+  "binaries": {
+    "after": {
+      "sha256": "9538946d6c6fb55d6fb1cf8f971b2df600b23167862b3ff075443a308ae3c18a",
+      "go_version": "go1.27.1",
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "DefaultGODEBUG": "tracebacklabels=0,x509sslcertoverrideplatform=0",
+        "GOARCH": "arm64",
+        "GOARM64": "v8.0",
+        "GOOS": "darwin"
+      }
+    },
+    "before": {
+      "sha256": "f5fc7aaf182b1b555d39f7de91e757eb56024289d7af2719f84205effd410b5d",
+      "go_version": "go1.27.1",
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "DefaultGODEBUG": "tracebacklabels=0,x509sslcertoverrideplatform=0",
+        "GOARCH": "arm64",
+        "GOARM64": "v8.0",
+        "GOOS": "darwin"
+      }
+    }
+  },
+  "records": {
+    "after": {
+      "version": 1,
+      "recorded_at": "2026-12-14T23:30:32Z",
+      "go_version": "go1.27.1",
+      "operating_system": "darwin",
+      "architecture": "arm64",
+      "cpu": "Apple M4 Pro",
+      "machine": "yamato",
+      "processors": 1,
+      "pattern": "^BenchmarkLibrary$/^TablePack$",
+      "duration": "250ms",
+      "source_digest": "",
+      "settings": {
+        "CGO_ENABLED": "",
+        "GODEBUG": "",
+        "GOEXPERIMENT": "",
+        "GOFLAGS": "",
+        "GOGC": "",
+        "GOMEMLIMIT": ""
+      },
+      "benchmarks": {
+        "BenchmarkLibrary/TablePack": [
+          {
+            "nanoseconds": 122862,
+            "bytes": 535,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 125341,
+            "bytes": 534,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 124010,
+            "bytes": 535,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 122427,
+            "bytes": 533,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 125651,
+            "bytes": 539,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 123475,
+            "bytes": 535,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 121403,
+            "bytes": 534,
+            "allocations": 4
+          }
+        ]
+      }
+    },
+    "before": {
+      "version": 1,
+      "recorded_at": "2026-12-14T23:30:32Z",
+      "go_version": "go1.27.1",
+      "operating_system": "darwin",
+      "architecture": "arm64",
+      "cpu": "Apple M4 Pro",
+      "machine": "yamato",
+      "processors": 1,
+      "pattern": "^BenchmarkLibrary$/^TablePack$",
+      "duration": "250ms",
+      "source_digest": "",
+      "settings": {
+        "CGO_ENABLED": "",
+        "GODEBUG": "",
+        "GOEXPERIMENT": "",
+        "GOFLAGS": "",
+        "GOGC": "",
+        "GOMEMLIMIT": ""
+      },
+      "benchmarks": {
+        "BenchmarkLibrary/TablePack": [
+          {
+            "nanoseconds": 125869,
+            "bytes": 542,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 123775,
+            "bytes": 533,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 125420,
+            "bytes": 540,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 123238,
+            "bytes": 532,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 126939,
+            "bytes": 540,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 121224,
+            "bytes": 532,
+            "allocations": 4
+          },
+          {
+            "nanoseconds": 134856,
+            "bytes": 535,
+            "allocations": 4
+          }
+        ]
+      }
+    }
+  }
+}
