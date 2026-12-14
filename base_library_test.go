@@ -176,3 +176,54 @@ func TestCollectGarbageControlsTheCollector(test *testing.T) {
 		return finished, collectgarbage("isrunning")`)
 	requireResults(test, values, []Value{Boolean(true), Boolean(true)}, err)
 }
+
+// a host compiles a chunk as large as it chooses to, and a script loads one megabyte at most:
+// the host knows what it hands the compiler, and a script must not choose that for it.
+func TestTheHostCompilesMoreSourceThanAScriptLoads(test *testing.T) {
+	state := newTestState(test)
+	if err := state.SetLimits(1<<40, 200); err != nil {
+		test.Fatal(err)
+	}
+	// two megabytes of source, most of it a comment.
+	large := "local total = 0\n--" + strings.Repeat("x", 2<<20) + "\nreturn total + 7"
+	results, err := runBaseSource(test, state, large)
+	if err != nil {
+		test.Fatalf("a chunk of %d bytes was refused: %v", len(large), err)
+	}
+	if number, _ := results[0].Integer(); number != 7 {
+		test.Fatalf("the chunk returned %v", results[0])
+	}
+
+	chunk := compileControlSource(test, state, `
+		local source, piece, small = ...
+		local whole = load(source)
+		local given = 0
+		local pieces = load(function()
+			given = given + 1
+			return given <= 17 and piece or nil
+		end)
+		return whole, select(2, load(source)), pieces, load(small)()`, nil)
+	arguments := make([]Value, 0, 3)
+	for _, text := range []string{
+		"return 1 --" + strings.Repeat("x", 1<<20), strings.Repeat("-", 64<<10), "return 1 --" + strings.Repeat("x", 1000),
+	} {
+		value, err := state.String(text)
+		if err != nil {
+			test.Fatal(err)
+		}
+		arguments = append(arguments, value)
+	}
+	if results, err = state.Call(chunk, arguments, nil); err != nil {
+		test.Fatal(err)
+	}
+	message, _ := state.ToText(results[1])
+	if results[0].Kind() != NilKind || message != "chunk exceeds the source size limit" {
+		test.Fatalf("load of more than a megabyte gave %v and %q", results[0].TypeName(), message)
+	}
+	if results[2].Kind() != NilKind {
+		test.Fatal("load took more than a megabyte from a reader function")
+	}
+	if number, _ := results[3].Integer(); number != 1 {
+		test.Fatal("load refused a small chunk")
+	}
+}

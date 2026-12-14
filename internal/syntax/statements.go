@@ -53,6 +53,11 @@ func (reader *parser) loopWith(count int) []Statement {
 	return reader.loop()
 }
 
+// MaximumSourceBytes is the most source one chunk may be: what a string may be. a host bounds
+// the source it compiles by what it expects of it, and what a script loads has a limit of its
+// own.
+const MaximumSourceBytes = 1 << 30
+
 // Parse returns a bounded syntax tree: the chunk as the variadic function it is. Only deliberate
 // syntax failures are recovered.
 func Parse(source string) (chunk *Function, err error) {
@@ -65,8 +70,8 @@ func Parse(source string) (chunk *Function, err error) {
 			}
 		}
 	}()
-	if len(source) > 1<<20 {
-		return nil, &Error{At: Position{Line: 1, Column: 1}, Message: "source exceeds 1 MiB limit"}
+	if len(source) > MaximumSourceBytes {
+		return nil, &Error{At: Position{Line: 1, Column: 1}, Message: "source exceeds 1 GiB limit"}
 	}
 	reader := parser{scanner: lexer{source: source, line: 1, column: 1}}
 	// one allocation for the tokens of most chunks. they are kept because a statement that

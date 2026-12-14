@@ -26,7 +26,7 @@ func (failure *SourceError) Error() string {
 func (failure *SourceError) Unwrap() error { return failure.Cause }
 
 // Position stores a line and column without repeating the routine's source name.
-// The parser's 1 MiB source limit keeps both comfortably within uint32.
+// The parser's 1 GiB source limit keeps both within uint32.
 type Position struct{ Line, Column uint32 }
 
 func (routine *Routine) Location(index int) SourceLocation {

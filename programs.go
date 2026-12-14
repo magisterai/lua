@@ -10,7 +10,8 @@ import (
 type Program struct{ code *bytecode.Program }
 
 // Compile compiles a chunk of Lua 5.5 source. name is the chunk name its error messages carry. A syntax
-// error is a SourceError.
+// error is a SourceError. A host bounds the source it compiles by what it expects of it: Compile
+// refuses only a source larger than a string may be, MaximumStringBytes.
 func Compile(name, source string) (*Program, error) {
 	return compileChunk(name, "@"+name, source)
 }

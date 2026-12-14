@@ -129,6 +129,9 @@ func baseLoad(call CallContext) (int, error) {
 func (call CallContext) loadChunk(source, name, mode string, environment Value) (function Value, failure string,
 	err error) {
 	thread := call.thread
+	if len(source) > maximumLoadedSource {
+		return Nil(), "chunk exceeds the source size limit", nil
+	}
 	// a binary chunk begins with a byte no source text begins with, as in the reference.
 	binary, kind := strings.HasPrefix(source, bytecode.Signature[:1]), "text"
 	if binary {
@@ -179,5 +182,6 @@ func (call CallContext) loadChunk(source, name, mode string, environment Value) 
 	return thread.hold(function), "", nil
 }
 
-// maximumLoadedSource matches the compiler's own limit on one source input.
+// maximumLoadedSource is the most a script may load as one chunk, through load, loadfile, dofile
+// or require. a host compiles as much as it chooses to; a script does not choose for it.
 const maximumLoadedSource = 1 << 20

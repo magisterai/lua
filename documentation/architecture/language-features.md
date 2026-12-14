@@ -27,9 +27,9 @@ instruction budget instead, and the interpreter's budget exit names the memory l
 
 Garbage stays charged until a collection releases it. [Automatic collection](collection.md) paces itself by
 this charge and completes a cycle before the limit is reported, so the limit bounds live memory rather than
-total allocation. Uncharged storage is bounded by other
-limits: loaded constants by the 1 MiB source limit, the tail-call argument buffer by the 65,536-value call limit,
-and open-capture bookkeeping by the stack it mirrors.
+total allocation. Uncharged storage is bounded by other limits: loaded constants by the source the host chooses
+to compile and by the 1 MiB limit on a chunk a script loads, the tail-call argument buffer by the 65,536-value
+call limit, and open-capture bookkeeping by the stack it mirrors.
 
 ## Loops
 
