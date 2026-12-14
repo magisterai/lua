@@ -1,6 +1,6 @@
 module github.com/magisterai/lua/tools/reference
 
-go 1.26.0
+go 1.26
 
 require (
 	github.com/Shopify/go-lua v0.0.0-20261007132305-3f823f845ff9
