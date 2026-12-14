@@ -3,9 +3,12 @@ package lua
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
+	"strings"
 )
+
+// the standard libraries fit in these local buffers. append grows them for larger host libraries.
+const libraryBufferSize = 32
 
 // Library is a set of named values a script can be given: one of Lua's standard libraries, or
 // functions of the host's own. a script has the libraries its environment was made with and
@@ -61,12 +64,19 @@ func (state *State) NewEnvironment(libraries ...Library) (Value, error) {
 	if err != nil {
 		return Nil(), err
 	}
+	// only a library with a finish step needs the list of names for package.loaded.
 	var names []string
+	for index := range libraries {
+		if libraries[index].finish != nil {
+			names = make([]string, 0, len(libraries))
+			break
+		}
+	}
 	for _, library := range libraries {
 		if err := state.openLibrary(library, environment); err != nil {
 			return Nil(), err
 		}
-		if library.name != "" {
+		if names != nil && library.name != "" {
 			names = append(names, library.name)
 		}
 	}
@@ -96,12 +106,11 @@ func (state *State) openLibrary(library Library, environment Value) error {
 			return err
 		}
 	}
-	prefix := ""
 	if library.name != "" {
-		prefix = library.name + "."
 		if err := state.Set(environment, state.intern(library.name), members); err != nil {
 			return err
 		}
+		return state.nameMembers(members, library.name+".")
 	}
 	names, err := state.memberNames(members)
 	if err != nil {
@@ -113,13 +122,10 @@ func (state *State) openLibrary(library Library, environment Value) error {
 		if err != nil {
 			return err
 		}
-		if value.Kind() == FunctionKind {
-			state.nameFunction(value, prefix+name)
-		}
-		if library.name != "" {
-			continue
-		}
-		if value.Kind() == TableKind {
+		switch value.Kind() {
+		case FunctionKind:
+			state.nameFunction(value, name)
+		case TableKind:
 			// a table among a library's globals is a library within it, as package is.
 			if err := state.nameMembers(value, name+"."); err != nil {
 				return err
@@ -133,13 +139,33 @@ func (state *State) openLibrary(library Library, environment Value) error {
 }
 
 func (state *State) nameMembers(table Value, prefix string) error {
-	names, err := state.memberNames(table)
-	for _, name := range names {
-		if value, _ := state.Get(table, state.intern(name)); value.Kind() == FunctionKind {
-			state.nameFunction(value, prefix+name)
-		}
+	object, err := state.table(table)
+	if err != nil {
+		return err
 	}
-	return err
+	// string keys live in the hash part. no callback or collection runs during this scan.
+	type member struct {
+		name     string
+		function Value
+	}
+	var local [libraryBufferSize]member
+	members := local[:0]
+	for _, entry := range object.entries.slots {
+		if entry.key.Kind() != StringKind || entry.value.Kind() != FunctionKind {
+			continue
+		}
+		name, err := state.Text(entry.key)
+		if err != nil {
+			return err
+		}
+		members = append(members, member{name, entry.value})
+	}
+	// for a function with aliases the last name in alphabetical order wins.
+	slices.SortFunc(members, func(left, right member) int { return strings.Compare(left.name, right.name) })
+	for _, member := range members {
+		state.nameFunction(member.function, prefix+member.name)
+	}
+	return nil
 }
 
 // memberNames lists a library's members in name order, so that a state is built the same way
@@ -191,7 +217,13 @@ func (state *State) SetFunctions(table Value, functions map[string]HostFunction)
 	if _, err := state.table(table); err != nil {
 		return err
 	}
-	for _, name := range slices.Sorted(maps.Keys(functions)) {
+	var local [libraryBufferSize]string
+	names := slices.Grow(local[:0], len(functions))
+	for name := range functions {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
 		function, err := state.NewHostFunction(functions[name])
 		if err != nil {
 			return err

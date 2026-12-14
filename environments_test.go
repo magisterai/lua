@@ -2,6 +2,7 @@ package lua_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/magisterai/lua"
@@ -9,6 +10,82 @@ import (
 
 func functions(named map[string]lua.HostFunction) func(*lua.State, lua.Value) error {
 	return func(state *lua.State, members lua.Value) error { return state.SetFunctions(members, named) }
+}
+
+// names in a table have no fixed traversal order. when several names refer to a function,
+// a call through pcall reports the last name in alphabetical order after filtering.
+func TestLibraryFunctionAliasesAfterFiltering(test *testing.T) {
+	check := func(call lua.CallContext) (int, error) {
+		_, err := call.IntegerArgument(0)
+		return 0, err
+	}
+	named := make(map[string]lua.HostFunction)
+	for index := range 64 {
+		named[fmt.Sprintf("check%d", index)] = check
+	}
+	tools := lua.NewLibrary("tools", func(state *lua.State, members lua.Value) error {
+		if err := state.SetFunctions(members, named); err != nil {
+			return err
+		}
+		key, err := state.String("check0")
+		if err != nil {
+			return err
+		}
+		function, err := state.Get(members, key)
+		if err != nil {
+			return err
+		}
+		for _, alias := range []string{"removed", "number"} {
+			key, err := state.String(alias)
+			if err != nil {
+				return err
+			}
+			if err := state.Set(members, key, function); err != nil {
+				return err
+			}
+		}
+		return state.Set(members, lua.Integer(1), function)
+	})
+	state, environment := newEnvironment(test, lua.Base, tools.Without("removed"))
+	results, err := runHostSource(test, state, environment, `
+		assert(tools.removed == nil and tools.check63 and tools[1] == tools.number)
+		return select(2, pcall(tools.check0, {}))`)
+	if err != nil {
+		test.Fatal(err)
+	}
+	const expected = "bad argument #1 to 'tools.number' (number expected, got table)"
+	if text := hostText(test, state, results[0]); text != expected {
+		test.Fatalf("unexpected function name in %q", text)
+	}
+}
+
+func TestLibraryTablesAndFunctionsArePrivateToEachEnvironment(test *testing.T) {
+	tools := lua.NewLibrary("tools", functions(map[string]lua.HostFunction{
+		"read":  func(call lua.CallContext) (int, error) { return call.Return(lua.Integer(1)) },
+		"write": func(call lua.CallContext) (int, error) { return call.Return(lua.Integer(2)) },
+	}))
+	state, first := newEnvironment(test, lua.Base, tools)
+	results, err := runHostSource(test, state, first, `
+		read = tools.read
+		tools.read = tools.write
+		return read`)
+	if err != nil {
+		test.Fatal(err)
+	}
+	second, err := state.NewEnvironment(lua.Package(nil), lua.Base, tools, tools.Only("read"))
+	if err != nil {
+		test.Fatal(err)
+	}
+	other, err := runHostSource(test, state, second, `
+		assert(package.loaded.tools == tools and package.loaded[""] == nil)
+		assert(tools.write == nil and tools.read() == 1)
+		return tools.read`)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if results[0] == other[0] {
+		test.Fatal("two environments share a library function")
+	}
 }
 
 func newEnvironment(test *testing.T, libraries ...lua.Library) (*lua.State, lua.Value) {

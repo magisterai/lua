@@ -12,7 +12,7 @@ import (
 )
 
 const defaultPattern = "^Benchmark(Value|Table|Kernel|Collection|Source|Compile|Extended|Lifecycle|" +
-	"Boundary|CapturedRecursion|Control|ErrorBoundary|Activation)"
+	"Boundary|CapturedRecursion|Control|ErrorBoundary|Activation|Environment)"
 
 func main() {
 	if len(os.Args) < 2 {
