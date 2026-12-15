@@ -1,0 +1,456 @@
+{
+  "binaries": {
+    "after": {
+      "sha256": "0cffcd931e51ea5a5dfdfff54d4b524d1df205d80bfd01d3a449d20bc293c50a",
+      "go_version": "go1.27.1",
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "DefaultGODEBUG": "tracebacklabels=0,x509sslcertoverrideplatform=0",
+        "GOARCH": "arm64",
+        "GOARM64": "v8.0",
+        "GOOS": "darwin"
+      }
+    },
+    "before": {
+      "sha256": "ffa9c956fa5ff8c208a1620827e7894f79b0001508f791080765f1610686316e",
+      "go_version": "go1.27.1",
+      "build_settings": {
+        "-buildmode": "exe",
+        "-compiler": "gc",
+        "CGO_CFLAGS": "",
+        "CGO_CPPFLAGS": "",
+        "CGO_CXXFLAGS": "",
+        "CGO_ENABLED": "1",
+        "CGO_LDFLAGS": "",
+        "DefaultGODEBUG": "tracebacklabels=0,x509sslcertoverrideplatform=0",
+        "GOARCH": "arm64",
+        "GOARM64": "v8.0",
+        "GOOS": "darwin"
+      }
+    }
+  },
+  "records": {
+    "after": {
+      "version": 1,
+      "recorded_at": "2026-12-15T00:01:02Z",
+      "go_version": "go1.27.1",
+      "operating_system": "darwin",
+      "architecture": "arm64",
+      "cpu": "Apple M4 Pro",
+      "machine": "yamato",
+      "processors": 1,
+      "pattern": "^BenchmarkLuaReview$",
+      "duration": "160ms",
+      "source_digest": "",
+      "settings": {
+        "CGO_ENABLED": "",
+        "GODEBUG": "",
+        "GOEXPERIMENT": "",
+        "GOFLAGS": "",
+        "GOGC": "",
+        "GOMEMLIMIT": ""
+      },
+      "benchmarks": {
+        "BenchmarkLuaReview/EightNested": [
+          {
+            "nanoseconds": 768678,
+            "bytes": 847761,
+            "allocations": 3689
+          },
+          {
+            "nanoseconds": 756994,
+            "bytes": 847761,
+            "allocations": 3689
+          },
+          {
+            "nanoseconds": 840314,
+            "bytes": 847761,
+            "allocations": 3689
+          },
+          {
+            "nanoseconds": 873651,
+            "bytes": 847760,
+            "allocations": 3689
+          },
+          {
+            "nanoseconds": 862997,
+            "bytes": 847761,
+            "allocations": 3689
+          },
+          {
+            "nanoseconds": 830320,
+            "bytes": 847760,
+            "allocations": 3689
+          },
+          {
+            "nanoseconds": 753103,
+            "bytes": 847760,
+            "allocations": 3689
+          }
+        ],
+        "BenchmarkLuaReview/Loop": [
+          {
+            "nanoseconds": 146070,
+            "bytes": 185807,
+            "allocations": 683
+          },
+          {
+            "nanoseconds": 136224,
+            "bytes": 185664,
+            "allocations": 683
+          },
+          {
+            "nanoseconds": 148417,
+            "bytes": 185690,
+            "allocations": 683
+          },
+          {
+            "nanoseconds": 157062,
+            "bytes": 185828,
+            "allocations": 683
+          },
+          {
+            "nanoseconds": 161818,
+            "bytes": 185781,
+            "allocations": 683
+          },
+          {
+            "nanoseconds": 137585,
+            "bytes": 185733,
+            "allocations": 683
+          },
+          {
+            "nanoseconds": 135596,
+            "bytes": 185697,
+            "allocations": 683
+          }
+        ],
+        "BenchmarkLuaReview/Module": [
+          {
+            "nanoseconds": 211008,
+            "bytes": 277249,
+            "allocations": 1076
+          },
+          {
+            "nanoseconds": 191808,
+            "bytes": 277214,
+            "allocations": 1076
+          },
+          {
+            "nanoseconds": 204658,
+            "bytes": 277228,
+            "allocations": 1076
+          },
+          {
+            "nanoseconds": 221060,
+            "bytes": 277236,
+            "allocations": 1076
+          },
+          {
+            "nanoseconds": 217269,
+            "bytes": 277156,
+            "allocations": 1076
+          },
+          {
+            "nanoseconds": 198830,
+            "bytes": 277247,
+            "allocations": 1076
+          },
+          {
+            "nanoseconds": 187772,
+            "bytes": 277185,
+            "allocations": 1076
+          }
+        ],
+        "BenchmarkLuaReview/Nested": [
+          {
+            "nanoseconds": 197966,
+            "bytes": 286439,
+            "allocations": 1114
+          },
+          {
+            "nanoseconds": 196129,
+            "bytes": 286474,
+            "allocations": 1114
+          },
+          {
+            "nanoseconds": 266978,
+            "bytes": 286447,
+            "allocations": 1114
+          },
+          {
+            "nanoseconds": 247734,
+            "bytes": 286445,
+            "allocations": 1114
+          },
+          {
+            "nanoseconds": 218651,
+            "bytes": 286500,
+            "allocations": 1114
+          },
+          {
+            "nanoseconds": 224291,
+            "bytes": 286439,
+            "allocations": 1114
+          },
+          {
+            "nanoseconds": 197790,
+            "bytes": 286476,
+            "allocations": 1114
+          }
+        ],
+        "BenchmarkLuaReview/Tiny": [
+          {
+            "nanoseconds": 134804,
+            "bytes": 183644,
+            "allocations": 654
+          },
+          {
+            "nanoseconds": 128035,
+            "bytes": 183713,
+            "allocations": 654
+          },
+          {
+            "nanoseconds": 125582,
+            "bytes": 183612,
+            "allocations": 654
+          },
+          {
+            "nanoseconds": 135680,
+            "bytes": 183580,
+            "allocations": 654
+          },
+          {
+            "nanoseconds": 139020,
+            "bytes": 183633,
+            "allocations": 654
+          },
+          {
+            "nanoseconds": 129581,
+            "bytes": 183671,
+            "allocations": 654
+          },
+          {
+            "nanoseconds": 120382,
+            "bytes": 183643,
+            "allocations": 654
+          }
+        ]
+      }
+    },
+    "before": {
+      "version": 1,
+      "recorded_at": "2026-12-15T00:01:02Z",
+      "go_version": "go1.27.1",
+      "operating_system": "darwin",
+      "architecture": "arm64",
+      "cpu": "Apple M4 Pro",
+      "machine": "yamato",
+      "processors": 1,
+      "pattern": "^BenchmarkLuaReview$",
+      "duration": "160ms",
+      "source_digest": "",
+      "settings": {
+        "CGO_ENABLED": "",
+        "GODEBUG": "",
+        "GOEXPERIMENT": "",
+        "GOFLAGS": "",
+        "GOGC": "",
+        "GOMEMLIMIT": ""
+      },
+      "benchmarks": {
+        "BenchmarkLuaReview/EightNested": [
+          {
+            "nanoseconds": 773637,
+            "bytes": 851665,
+            "allocations": 3692
+          },
+          {
+            "nanoseconds": 777688,
+            "bytes": 851665,
+            "allocations": 3692
+          },
+          {
+            "nanoseconds": 757036,
+            "bytes": 851665,
+            "allocations": 3692
+          },
+          {
+            "nanoseconds": 853468,
+            "bytes": 851665,
+            "allocations": 3692
+          },
+          {
+            "nanoseconds": 923443,
+            "bytes": 851665,
+            "allocations": 3692
+          },
+          {
+            "nanoseconds": 773882,
+            "bytes": 851664,
+            "allocations": 3692
+          },
+          {
+            "nanoseconds": 749735,
+            "bytes": 851664,
+            "allocations": 3692
+          }
+        ],
+        "BenchmarkLuaReview/Loop": [
+          {
+            "nanoseconds": 142677,
+            "bytes": 188810,
+            "allocations": 685
+          },
+          {
+            "nanoseconds": 134231,
+            "bytes": 188790,
+            "allocations": 685
+          },
+          {
+            "nanoseconds": 148329,
+            "bytes": 188806,
+            "allocations": 685
+          },
+          {
+            "nanoseconds": 156049,
+            "bytes": 188779,
+            "allocations": 685
+          },
+          {
+            "nanoseconds": 158799,
+            "bytes": 188863,
+            "allocations": 685
+          },
+          {
+            "nanoseconds": 138778,
+            "bytes": 188887,
+            "allocations": 685
+          },
+          {
+            "nanoseconds": 136298,
+            "bytes": 188882,
+            "allocations": 685
+          }
+        ],
+        "BenchmarkLuaReview/Module": [
+          {
+            "nanoseconds": 216038,
+            "bytes": 278532,
+            "allocations": 1078
+          },
+          {
+            "nanoseconds": 187120,
+            "bytes": 278541,
+            "allocations": 1078
+          },
+          {
+            "nanoseconds": 200952,
+            "bytes": 278575,
+            "allocations": 1078
+          },
+          {
+            "nanoseconds": 220048,
+            "bytes": 278579,
+            "allocations": 1078
+          },
+          {
+            "nanoseconds": 222177,
+            "bytes": 278492,
+            "allocations": 1078
+          },
+          {
+            "nanoseconds": 191342,
+            "bytes": 278596,
+            "allocations": 1078
+          },
+          {
+            "nanoseconds": 187958,
+            "bytes": 278547,
+            "allocations": 1078
+          }
+        ],
+        "BenchmarkLuaReview/Nested": [
+          {
+            "nanoseconds": 205819,
+            "bytes": 289598,
+            "allocations": 1117
+          },
+          {
+            "nanoseconds": 193703,
+            "bytes": 289523,
+            "allocations": 1117
+          },
+          {
+            "nanoseconds": 207948,
+            "bytes": 289573,
+            "allocations": 1117
+          },
+          {
+            "nanoseconds": 231794,
+            "bytes": 289651,
+            "allocations": 1117
+          },
+          {
+            "nanoseconds": 238482,
+            "bytes": 289523,
+            "allocations": 1117
+          },
+          {
+            "nanoseconds": 202451,
+            "bytes": 289506,
+            "allocations": 1117
+          },
+          {
+            "nanoseconds": 194518,
+            "bytes": 289534,
+            "allocations": 1117
+          }
+        ],
+        "BenchmarkLuaReview/Tiny": [
+          {
+            "nanoseconds": 124352,
+            "bytes": 184106,
+            "allocations": 655
+          },
+          {
+            "nanoseconds": 121976,
+            "bytes": 184142,
+            "allocations": 655
+          },
+          {
+            "nanoseconds": 129939,
+            "bytes": 184089,
+            "allocations": 655
+          },
+          {
+            "nanoseconds": 142523,
+            "bytes": 184144,
+            "allocations": 655
+          },
+          {
+            "nanoseconds": 145789,
+            "bytes": 184057,
+            "allocations": 655
+          },
+          {
+            "nanoseconds": 132082,
+            "bytes": 184061,
+            "allocations": 655
+          },
+          {
+            "nanoseconds": 122056,
+            "bytes": 184182,
+            "allocations": 655
+          }
+        ]
+      }
+    }
+  }
+}

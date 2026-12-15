@@ -4,6 +4,12 @@ Measurements cover the supported source workloads and matching hand-authored ker
 implementation. The refreshed four-engine comparison compiles identical source in every engine. Historical
 kernel comparisons remain below, with their original methodology. None establishes general engine superiority.
 
+## Parser memory
+
+[Token storage](parser.md) stays the same size as a chunk grows. The lexer also skips the text of
+long comments while counting lines. Compilation allocated 36 to 42% fewer bytes over three sets of
+Lua sources. The syntax tree and the compiled program still grow with the code they represent.
+
 ## Script environments
 
 [Building a script environment](environment.md) takes less time and allocates less Go memory.

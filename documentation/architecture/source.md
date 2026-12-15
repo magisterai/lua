@@ -111,6 +111,11 @@ internal constructor for independent bytecode verification. Line/column pairs oc
 the source name is stored once per routine. Syntax and
 runtime errors carry the source name, line, and byte column; wrapped runtime errors preserve `errors.Is` identity.
 
+The parser scans on demand. It keeps the current token, one lookahead token and the previous token's
+start position and final line. A rule that needs an opening token after parsing a body keeps a copy.
+For `global <const>`, the parser reads the attribute once. It then applies it to `*` or passes it to the
+name list. The lexer counts lines in long comments without building a string from their contents.
+
 Locals occupy stable registers within their scope. Temporary registers are reused after expressions/statements,
 and scope exit releases local registers. Capture descriptors distinguish an enclosing local from an enclosing
 upvalue. Only captured locals get shared cells. An assignment computes all its values before it writes, and reads
