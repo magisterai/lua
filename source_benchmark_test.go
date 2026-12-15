@@ -1,8 +1,10 @@
 package lua
 
 import (
-	"github.com/magisterai/lua/internal/benchmarks"
+	"strings"
 	"testing"
+
+	"github.com/magisterai/lua/internal/benchmarks"
 )
 
 var sourceWorkloads = func() map[string]string {
@@ -66,6 +68,25 @@ func BenchmarkCompile(benchmark *testing.B) {
 			benchmark.ReportAllocs()
 			for iteration := 0; iteration < benchmark.N; iteration++ {
 				if _, err := Compile("benchmark.lua", sourceWorkloads[name]); err != nil {
+					benchmark.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// comments make the source long with few tokens. semicolons add many tokens without
+// growing the syntax tree. all three chunks compile to the same instructions.
+func BenchmarkCompileStorage(benchmark *testing.B) {
+	for _, workload := range []struct{ name, source string }{
+		{"Comment", "--" + strings.Repeat("x", 1<<20) + "\nreturn 42"},
+		{"LongComment", "--[=[" + strings.Repeat("x", 1<<20) + "]=]\nreturn 42"},
+		{"Semicolons", strings.Repeat(";", 1<<15) + "return 42"},
+	} {
+		benchmark.Run(workload.name, func(benchmark *testing.B) {
+			benchmark.ReportAllocs()
+			for benchmark.Loop() {
+				if _, err := Compile("benchmark.lua", workload.source); err != nil {
 					benchmark.Fatal(err)
 				}
 			}

@@ -5,13 +5,17 @@ import (
 	"strconv"
 )
 
-// the parser asks for tokens as it needs them, so that of two errors in a chunk the one that
-// comes first in the text is reported, whether the scanner or the parser finds it.
+// the parser needs the previous token's position and one token beyond the current one
+// to distinguish a global declaration or a named table field. scan only on demand so a
+// later error from the lexer cannot hide an earlier syntax error.
 type parser struct {
 	scanner lexer
-	tokens  []token
-	index   int
-	depth   int
+	pending [2]token
+	count   int
+	// a multiline token starts at previous and ends on lastLine.
+	previous Position
+	lastLine int32
+	depth    int
 	// loops counts the loops around the statement being read, within its function.
 	loops int
 	// variables counts the local variables in scope in the function being read, which began on
@@ -74,33 +78,46 @@ func Parse(source string) (chunk *Function, err error) {
 		return nil, &Error{At: Position{Line: 1, Column: 1}, Message: "source exceeds 1 GiB limit"}
 	}
 	reader := parser{scanner: lexer{source: source, line: 1, column: 1}}
-	// one allocation for the tokens of most chunks. they are kept because a statement that
-	// begins like an assignment is read twice.
-	reader.tokens = make([]token, 0, len(source)/5+8)
 	chunk = &Function{Variadic: true}
 	chunk.Body = reader.block()
 	// a chunk ends at its last token, not after the lines that may follow it.
-	chunk.End = Position{Line: 1, Column: 1}
-	if reader.index > 0 {
-		chunk.End = reader.token(reader.index - 1).at
+	chunk.End = reader.previous
+	if chunk.End.Line == 0 {
+		chunk.End = Position{Line: 1, Column: 1}
 	}
 	reader.expect(tokenEnd)
 	return chunk, nil
 }
 
-// token scans as far as index. the result points into storage that later scanning may replace,
-// but never changes: a token is not written again once scanned.
-func (reader *parser) token(index int) *token {
-	for len(reader.tokens) <= index {
-		reader.tokens = append(reader.tokens, reader.scanner.next())
-	}
-	return &reader.tokens[index]
+func (reader *parser) scan() {
+	reader.pending[reader.count] = reader.scanner.next()
+	reader.count++
 }
 
-func (reader *parser) current() *token { return reader.token(reader.index) }
+// return tokens by value. an opening token can outlive the entire body it opens.
+func (reader *parser) current() token {
+	if reader.count == 0 {
+		reader.scan()
+	}
+	return reader.pending[0]
+}
+
+func (reader *parser) following() tokenKind {
+	for reader.count < len(reader.pending) {
+		reader.scan()
+	}
+	return reader.pending[1].kind
+}
 
 // last is the position of the last token read, or of the first token when none has been.
-func (reader *parser) last() Position { return reader.token(max(reader.index-1, 0)).reported() }
+func (reader *parser) last() Position {
+	if reader.lastLine == 0 {
+		return reader.current().reported()
+	}
+	position := reader.previous
+	position.Line = reader.lastLine
+	return position
+}
 
 // bound records where an expression that has just been read ends.
 func (reader *parser) bound(expression Expression) Expression {
@@ -108,10 +125,15 @@ func (reader *parser) bound(expression Expression) Expression {
 	return expression
 }
 
-func (reader *parser) take() *token {
+func (reader *parser) take() token {
 	current := reader.current()
 	if current.kind != tokenEnd {
-		reader.index++
+		reader.previous, reader.lastLine = current.at, current.line
+		reader.count--
+		if reader.count != 0 {
+			reader.pending[0] = reader.pending[1]
+			reader.pending[1].text = ""
+		}
 	}
 	return current
 }
@@ -142,8 +164,7 @@ func (reader *parser) reject(message string) {
 // rejectMeaning reports an error about what was read, not about the token that comes next: its
 // line is that of the last token read, as the reference's is.
 func (reader *parser) rejectMeaning(message string) {
-	last := reader.token(max(reader.index-1, 0))
-	panic(&Error{At: Position{Offset: last.at.Offset, Line: last.line, Column: last.at.Column}, Message: message})
+	panic(&Error{At: reader.last(), Message: message})
 }
 
 func expected(kind tokenKind) string {
@@ -156,7 +177,7 @@ func expected(kind tokenKind) string {
 	return "'" + spellings[kind] + "' expected"
 }
 
-func (reader *parser) expect(kind tokenKind) *token {
+func (reader *parser) expect(kind tokenKind) token {
 	if reader.current().kind != kind {
 		reader.fail(expected(kind))
 	}
@@ -165,7 +186,7 @@ func (reader *parser) expect(kind tokenKind) *token {
 
 // closing expects the token that ends a construct, and says which construct when it began on
 // another line.
-func (reader *parser) closing(kind tokenKind, opener *token) {
+func (reader *parser) closing(kind tokenKind, opener token) {
 	if reader.current().kind == kind {
 		reader.take()
 		return
@@ -226,7 +247,7 @@ func (reader *parser) statement() Statement {
 			function := reader.function(opener)
 			return &Local{StatementNode: node, Names: []string{name.text}, Values: []Expression{function}, Recursive: true}
 		}
-		names, attributes := reader.attributedNames(true)
+		names, attributes := reader.attributedNames(true, reader.attribute())
 		var values []Expression
 		if reader.accept(symbolAssign) {
 			values = reader.expressions()
@@ -312,11 +333,12 @@ func (reader *parser) statement() Statement {
 	case tokenName:
 		// like the reference implementation's compatibility mode, "global" is an ordinary name
 		// except where it can only begin a declaration.
-		following := reader.token(reader.index + 1).kind
-		if current.text == "global" && (following == tokenName || following == symbolLess || following == symbolStar ||
-			following == keywordFunction) {
-			reader.take()
-			return reader.global(node)
+		if current.text == "global" {
+			switch reader.following() {
+			case tokenName, symbolLess, symbolStar, keywordFunction:
+				reader.take()
+				return reader.global(node)
+			}
 		}
 	case keywordGoto:
 		reader.take()
@@ -372,8 +394,8 @@ func (reader *parser) attribute() Attribute {
 // attributedNames reads a name list in which an attribute may precede the list, applying to
 // every name, and may follow any name. only a local list may hold a to-be-closed variable, and
 // only one.
-func (reader *parser) attributedNames(local bool) (names []string, attributes []Attribute) {
-	shared, closing := reader.attribute(), 0
+func (reader *parser) attributedNames(local bool, shared Attribute) (names []string, attributes []Attribute) {
+	closing := 0
 	for {
 		name := reader.expect(tokenName)
 		attribute := reader.attribute()
@@ -403,7 +425,6 @@ func (reader *parser) global(node StatementNode) Statement {
 		return &Global{StatementNode: node, Names: []string{name.text}, Attributes: []Attribute{NoAttribute},
 			Values: []Expression{function}, Initialized: true}
 	}
-	position := reader.index
 	attribute := reader.attribute()
 	if reader.accept(symbolStar) {
 		if attribute == ToBeClosed {
@@ -411,16 +432,15 @@ func (reader *parser) global(node StatementNode) Statement {
 		}
 		return &Global{StatementNode: node, Attributes: []Attribute{attribute}, Collective: true}
 	}
-	reader.index = position
 	statement := &Global{StatementNode: node}
-	statement.Names, statement.Attributes = reader.attributedNames(false)
+	statement.Names, statement.Attributes = reader.attributedNames(false, attribute)
 	if reader.accept(symbolAssign) {
 		statement.Values, statement.Initialized = reader.expressions(), true
 	}
 	return statement
 }
 
-func (reader *parser) forLoop(node StatementNode, opener *token) Statement {
+func (reader *parser) forLoop(node StatementNode, opener token) Statement {
 	names := []string{reader.expect(tokenName).text}
 	if reader.accept(symbolAssign) {
 		loop := &NumericFor{StatementNode: node, Variable: names[0], Start: reader.expression(0)}

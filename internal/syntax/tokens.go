@@ -19,7 +19,7 @@ type token struct {
 
 // reported is the position the reference has in mind once it has read this token: where the
 // token begins, on the line where it ends.
-func (current *token) reported() Position {
+func (current token) reported() Position {
 	return Position{Offset: current.at.Offset, Line: current.line, Column: current.at.Column}
 }
 
@@ -125,6 +125,7 @@ func (scanner *lexer) longString(level int, at Position, what string) string {
 		scanner.advance()
 	}
 	var result strings.Builder
+	keep := what == "string"
 	closing := "]" + strings.Repeat("=", level) + "]"
 	for scanner.offset < len(scanner.source) {
 		if strings.HasPrefix(scanner.source[scanner.offset:], closing) {
@@ -133,7 +134,10 @@ func (scanner *lexer) longString(level int, at Position, what string) string {
 			}
 			return result.String()
 		}
-		result.WriteByte(scanner.advance())
+		character := scanner.advance()
+		if keep {
+			result.WriteByte(character)
+		}
 	}
 	scanner.fail(fmt.Sprintf("unfinished long %s (starting at line %d)", what, at.Line), "<eof>")
 	return ""

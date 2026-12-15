@@ -164,7 +164,7 @@ func (reader *parser) arguments() []Expression {
 }
 
 // function reads a function body; opener is the function keyword that began it.
-func (reader *parser) function(opener *token) *Function {
+func (reader *parser) function(opener token) *Function {
 	reader.expect(symbolLeftParenthesis)
 	function := &Function{ExpressionNode: ExpressionNode{At: opener.at}}
 	if !reader.accept(symbolRightParenthesis) {
@@ -201,7 +201,7 @@ func (reader *parser) function(opener *token) *Function {
 	return function
 }
 
-func (reader *parser) table(opener *token) *Table {
+func (reader *parser) table(opener token) *Table {
 	table := &Table{ExpressionNode: ExpressionNode{At: opener.at}}
 	for reader.current().kind != symbolRightBrace {
 		var field Field
@@ -210,7 +210,7 @@ func (reader *parser) table(opener *token) *Table {
 			reader.expect(symbolRightBracket)
 			reader.expect(symbolAssign)
 			field.Value = reader.expression(0)
-		} else if reader.current().kind == tokenName && reader.token(reader.index+1).kind == symbolAssign {
+		} else if reader.current().kind == tokenName && reader.following() == symbolAssign {
 			name := reader.take()
 			reader.take()
 			field.Key = &Literal{ExpressionNode: ExpressionNode{At: name.at}, Kind: StringLiteral, Text: name.text}
